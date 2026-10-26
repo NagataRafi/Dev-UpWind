@@ -1,22 +1,22 @@
 # -*- coding: utf-8 -*-
 """
 Modul Pembuat Dataset Tanpa Label (P3a) untuk Model Segmentasi Asap Himawari.
-Sesuai PRD.md P3a dan kebijakan grid di Changelog.md:
+Sesuai PRD.md P3a dan pedoman verifikasi fisik Upwind:
 1. Resampling semua band ke grid bersama 1 km (0.01 derajat):
    - Band kasar 2 km (R20): Bilinear
    - Band halus 0.5 km (R05, B03 Himawari-9): Area-averaging (BOX)
    - Band 1 km (R10): Bilinear
-2. Tumpukan 15 kanal fitur satelit:
-   - t0 (6 band): B01 (Biru), B02 (Hijau), B03 (Merah), B04 (NIR), B07 (SWIR/TB), B13 (TIR/TB)
-   - t-10m (3 band): B03, B04, B13
-   - t-30m (3 band): B03, B04, B13
-   - t-40m (3 band): B03, B04, B13
-3. Penanda tambahan:
-   - Topeng awan dingin (TB13 < 265 K pada t0)
-   - Penanda siang/malam (daylight)
-   - Fraksi awan dingin per potongan
-4. Pemotongan ke ukuran 256x256 untuk kotak Riau dan Kalimantan Tengah.
-5. Tersimpan di D:\\upwind_data\\dataset_p3a\\ sebagai berkas .npz berkecepatan tinggi.
+2. Tumpukan 15 kanal fitur satelit dalam SATUAN FISIK MURNI:
+   - Kanal optik B01, B02, B03, B04: Reflektansi TOA / Albedo fisik murni [c' * (Count * gain + offset)]
+   - Kanal inframerah B07, B13: Brightness Temperature dalam Kelvin [K]
+   - TANPA peregangan data-dependen / min-max clipping lokal di berkas npz.
+3. Metadata lengkap per potongan:
+   - Resolusi sumber riil per kanal per bingkai (R05 / R10 / R20)
+   - Offset baris dan kolom (row_offset, col_offset) serta grid_shape untuk mosaicing
+   - Opsi eksperimen b03_efektif ("native" [default] atau "r20_ekuivalen")
+   - Sudut zenit surya (SZA) dan status daylight (SZA < 85 deg)
+   - Topeng awan dingin biner (TB13 < 265 K pada t0)
+4. Pemotongan 256x256 sistem tumpang tindih (overlap 100% piksel valid, tanpa padding).
 """
 
 import os
@@ -33,7 +33,9 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from config import DATA_ROOT
 from unduh_pilot_8_adegan import PILOT_SCENES
-from olah_himawari_fm1 import baca_hsd, tb_ir, selip, potong_lalo
+from olah_himawari_fm1 import baca_hsd, tb_ir, potong_lalo
+
+DATASET_DIR = os.path.join(DATA_ROOT, "dataset_p3a")
 
 def hitung_sudut_zenit_surya(dt_utc, lat, lon):
     """
@@ -57,15 +59,13 @@ def hitung_sudut_zenit_surya(dt_utc, lat, lon):
     sza = math.degrees(math.acos(cos_sza))
     return sza, sza < 85.0
 
-DATASET_DIR = os.path.join(DATA_ROOT, "dataset_p3a")
-
 # Definisi kotak dan ukuran grid bersama 1 km (0.01 derajat per piksel)
 KOTAK_GRID = {
     "kalteng": {
         "bbox": (-0.2, -4.8, 109.8, 116.2), # latN, latS, lonW, lonE (4.6 deg x 6.4 deg)
         "grid_shape": (460, 640),            # (H, W) pada 0.01 deg/px (~1 km)
         "slices": [
-            # 2 baris x 3 kolom = 6 potongan 256x256 mencakup seluruh wilayah
+            # 2 baris x 3 kolom = 6 potongan 256x256 (overlap: baris 52 px, kolom 64 px)
             (0, 256, 0, 256),
             (0, 256, 192, 448),
             (0, 256, 384, 640),
@@ -78,7 +78,7 @@ KOTAK_GRID = {
         "bbox": (2.4, -2.6, 97.5, 106.5),   # latN, latS, lonW, lonE (5.0 deg x 9.0 deg)
         "grid_shape": (500, 900),            # (H, W) pada 0.01 deg/px (~1 km)
         "slices": [
-            # 2 baris x 4 kolom = 8 potongan 256x256 mencakup seluruh wilayah
+            # 2 baris x 4 kolom = 8 potongan 256x256 (overlap: baris 12 px, kolom 42/40 px)
             (0, 256, 0, 256),
             (0, 256, 214, 470),
             (0, 256, 428, 684),
@@ -127,8 +127,13 @@ def muat_satu_berkas_band(arg):
     if not byres:
         return (time_str, band, None, None, None)
         
-    # Pilih resolusi terbanyak (misal R05/R10)
-    res = max(byres, key=lambda r: len(byres[r]))
+    # Prioritas resolusi tajam: R05 > R10 > R20
+    for pref in ["R05", "R10", "R20"]:
+        if pref in byres and len(byres[pref]) > 0:
+            res = pref
+            break
+    else:
+        res = max(byres, key=lambda r: len(byres[r]))
     paths = byres[res]
     
     infos, tiles = [], []
@@ -145,7 +150,7 @@ def muat_satu_berkas_band(arg):
     
     return (time_str, band, info, plane, res)
 
-def proses_satu_adegan(sc, out_dir):
+def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
     sid = sc["id"]
     sat = sc["sat"]
     folder = os.path.join(DATA_ROOT, sat, sid)
@@ -153,30 +158,30 @@ def proses_satu_adegan(sc, out_dir):
     ctx_times = sc["context_times"] # [t-40, t-30, t-10]
     date_str = sc["date"].replace("/", "-")
     
-    # Pemetaan waktu
     t_0 = kt
-    t_m40 = ctx_times[0]
-    t_m30 = ctx_times[1]
-    t_m10 = ctx_times[2]
+    t_m10, t_m30, t_m40 = ctx_times[2], ctx_times[1], ctx_times[0]
     
+    print(f"\n[MEMPROSES ADEGAN] {sid} (Key: {kt} UTC, Konteks: {ctx_times}, Satelit: {sat}, Mode B03: {b03_efektif})", flush=True)
     t0_benchmark = time.time()
-    print(f"\nMemproses ekstraksi dataset adegan: {sid} ({date_str} {kt} UTC)...", flush=True)
     
-    # Siapkan daftar target pemuatan band
-    pekerjaan_muat = []
-    # 6 band t0
-    for b in (1, 2, 3, 4, 7, 13):
-        pekerjaan_muat.append((folder, t_0, b))
-    # 3 band t-10
-    for b in (3, 4, 13):
-        pekerjaan_muat.append((folder, t_m10, b))
-    # 3 band t-30
-    for b in (3, 4, 13):
-        pekerjaan_muat.append((folder, t_m30, b))
-    # 3 band t-40
-    for b in (3, 4, 13):
-        pekerjaan_muat.append((folder, t_m40, b))
-        
+    pekerjaan_muat = [
+        (folder, t_0, 1),
+        (folder, t_0, 2),
+        (folder, t_0, 3),
+        (folder, t_0, 4),
+        (folder, t_0, 7),
+        (folder, t_0, 13),
+        (folder, t_m10, 3),
+        (folder, t_m10, 4),
+        (folder, t_m10, 13),
+        (folder, t_m30, 3),
+        (folder, t_m30, 4),
+        (folder, t_m30, 13),
+        (folder, t_m40, 3),
+        (folder, t_m40, 4),
+        (folder, t_m40, 13),
+    ]
+    
     loaded_bands = {}
     with ThreadPoolExecutor(max_workers=6) as ex:
         for t_str, b, info, plane, res in ex.map(muat_satu_berkas_band, pekerjaan_muat):
@@ -190,7 +195,6 @@ def proses_satu_adegan(sc, out_dir):
         
     hasil_patches = []
     
-    # Urutan 15 kanal yang baku
     urutan_kanal = [
         (t_0, 1), (t_0, 2), (t_0, 3), (t_0, 4), (t_0, 7), (t_0, 13),
         (t_m10, 3), (t_m10, 4), (t_m10, 13),
@@ -198,55 +202,69 @@ def proses_satu_adegan(sc, out_dir):
         (t_m40, 3), (t_m40, 4), (t_m40, 13),
     ]
     
+    # Simpan peta resolusi sumber per kanal
+    source_res_map = {}
+    for (t_str, b), ch_name in zip(urutan_kanal, KANAL_DESKRIPSI):
+        _, _, r_src = loaded_bands[(t_str, b)]
+        source_res_map[ch_name] = r_src
+        
     for reg_id, g_info in KOTAK_GRID.items():
         ltu, lsl, loB, loT = g_info["bbox"]
         H_target, W_target = g_info["grid_shape"]
         
         # Resampling 15 kanal ke grid bersama 1 km (H_target, W_target)
         kanals_resampled = []
-        info_t0_b13 = None
         crop_t0_b13 = None
         
         for t_str, b in urutan_kanal:
             info, plane, res = loaded_bands[(t_str, b)]
             box, sub = potong_lalo(info, plane, ltu, lsl, loB, loT)
             
-            # Konversi nilai fisik
+            # Konversi nilai fisik murni
             if b in (1, 2, 3, 4):
-                # Reflektansi albedo [0.0 .. 1.0]
-                val_arr = selip(sub).astype(np.float32)
+                # Radiansi: Count * gain + offset
+                rad = sub.astype(np.float32) * float(info["gain"]) + float(info["off"])
+                # Albedo / TOA Reflectance: c' * Radiance
+                c_prime = float(info.get("c_prime", 0.0) or 0.0)
+                val_arr = np.maximum(0.0, rad * c_prime).astype(np.float32)
             else:
                 # Suhu kecerahan Kelvin [180 .. 340 K]
                 val_arr = tb_ir(info, sub).astype(np.float32)
                 
             if (t_str, b) == (t_0, 13):
-                info_t0_b13 = info
                 crop_t0_b13 = val_arr
                 
-            # Pemilihan algoritma resampling sesuai aturan kebijakan grid di Changelog:
-            # - R05 (0.5 km) -> BOX (Area averaging)
-            # - R20 (2.0 km) -> BILINEAR
-            # - R10 (1.0 km) -> BILINEAR
-            pil_mode = Image.Resampling.BOX if res == "R05" else Image.Resampling.BILINEAR
-            pil_img = Image.fromarray(val_arr).resize((W_target, H_target), pil_mode)
-            kanals_resampled.append(np.asarray(pil_img, dtype=np.float32))
+            # Opsi b03_efektif: jika "r20_ekuivalen", B03 resolusi tajam (R05/R10)
+            # diturunkan ke 2 km (Area-averaging) lalu di-upsample kembali ke 1 km (Bilinear)
+            if b == 3 and b03_efektif == "r20_ekuivalen" and res in ("R05", "R10"):
+                h_2km, w_2km = max(1, H_target // 2), max(1, W_target // 2)
+                img_2km = Image.fromarray(val_arr).resize((w_2km, h_2km), Image.Resampling.BOX)
+                img_back = img_2km.resize((W_target, H_target), Image.Resampling.BILINEAR)
+                val_arr = np.asarray(img_back, dtype=np.float32)
+                pil_mode = None
+            else:
+                pil_mode = Image.Resampling.BOX if res == "R05" else Image.Resampling.BILINEAR
+                
+            if pil_mode is not None:
+                pil_img = Image.fromarray(val_arr).resize((W_target, H_target), pil_mode)
+                kanals_resampled.append(np.asarray(pil_img, dtype=np.float32))
+            else:
+                kanals_resampled.append(val_arr)
             
         stack_penuh = np.stack(kanals_resampled, axis=0) # Shape: (15, H_target, W_target)
         
         # Hitung topeng awan dingin pada t0 kanal 13 (TB13 < 265 K)
-        # Resampling TB13 ke grid bersama
         pil_tb13 = Image.fromarray(crop_t0_b13).resize((W_target, H_target), Image.Resampling.BILINEAR)
         tb13_grid = np.asarray(pil_tb13, dtype=np.float32)
         topeng_awan_penuh = (tb13_grid < 265.0).astype(np.uint8) # Shape: (H_target, W_target)
         
-        # Pemotongan ke ukuran 256x256
+        # Pemotongan ke ukuran 256x256 (overlap murni)
         for p_idx, (r0, r1, c0, c1) in enumerate(g_info["slices"]):
             patch_feat = stack_penuh[:, r0:r1, c0:c1].copy() # Shape: (15, 256, 256)
             patch_mask = topeng_awan_penuh[r0:r1, c0:c1].copy() # Shape: (256, 256)
             
             cloud_fraction = float(np.mean(patch_mask))
             
-            # Hitung lat/lon bounding box potongan
             dlat = (ltu - lsl) / H_target
             dlon = (loT - loB) / W_target
             patch_lat_n = round(ltu - r0 * dlat, 4)
@@ -254,7 +272,6 @@ def proses_satu_adegan(sc, out_dir):
             patch_lon_w = round(loB + c0 * dlon, 4)
             patch_lon_e = round(loB + c1 * dlon, 4)
             
-            # Hitung sudut zenit surya di pusat patch
             patch_lat_c = (patch_lat_n + patch_lat_s) / 2.0
             patch_lon_c = (patch_lon_w + patch_lon_e) / 2.0
             dt_key = datetime.strptime(f"{date_str} {kt}", "%Y-%m-%d %H%M").replace(tzinfo=timezone.utc)
@@ -271,12 +288,18 @@ def proses_satu_adegan(sc, out_dir):
                 "key_time_utc": kt,
                 "region": reg_id,
                 "patch_idx": p_idx,
+                "row_offset": r0,
+                "col_offset": c0,
                 "row_slice": [r0, r1],
                 "col_slice": [c0, c1],
+                "patch_size": [r1 - r0, c1 - c0],
+                "grid_shape": [H_target, W_target],
                 "bbox": [patch_lon_w, patch_lat_s, patch_lon_e, patch_lat_n],
                 "cloud_fraction": round(cloud_fraction, 4),
                 "solar_zenith_angle": round(float(sza_deg), 2),
                 "daylight": bool(is_daylight),
+                "source_resolutions": source_res_map,
+                "b03_efektif": b03_efektif,
                 "shape": list(patch_feat.shape),
                 "channels": KANAL_DESKRIPSI
             }
@@ -284,39 +307,42 @@ def proses_satu_adegan(sc, out_dir):
             np.savez_compressed(
                 out_file,
                 features=patch_feat,
-                cloud_mask=patch_mask,
-                meta=json.dumps(meta)
+                cloud_mask=patch_mask
             )
-            
             hasil_patches.append(meta)
             
-    print(f"  -> Berhasil menghasilkan {len(hasil_patches)} potongan 256x256 untuk adegan {sid}.", flush=True)
     return hasil_patches
 
-def bangun_dataset_p3a():
-    os.makedirs(DATASET_DIR, exist_ok=True)
-    print("=" * 70, flush=True)
-    print("MEMULAI PEMBUATAN DATASET TANPA LABEL (P3a)", flush=True)
-    print(f"Direktori output: {DATASET_DIR}", flush=True)
-    print("=" * 70, flush=True)
+def buat_seluruh_dataset(out_dir=None, b03_efektif="native"):
+    if out_dir is None:
+        out_dir = DATASET_DIR
+    os.makedirs(out_dir, exist_ok=True)
     
-    t_global = time.time()
+    print("=" * 70)
+    print(f"PEMBUAT DATASET TANPA LABEL UPWIND (P3a - SATUAN FISIK MURNI)")
+    print(f"Direktori Keluaran: {out_dir}")
+    print(f"Mode B03 Efektif  : {b03_efektif}")
+    print("=" * 70)
+    
     semua_meta = []
+    t_mulai = time.time()
     
-    for idx, sc in enumerate(PILOT_SCENES, start=1):
-        res = proses_satu_adegan(sc, DATASET_DIR)
-        semua_meta.extend(res)
+    for sc in PILOT_SCENES:
+        meta_patches = proses_satu_adegan(sc, out_dir, b03_efektif=b03_efektif)
+        semua_meta.extend(meta_patches)
         
-    index_file = os.path.join(DATASET_DIR, "dataset_index.json")
+    index_file = os.path.join(out_dir, "dataset_index.json")
     with open(index_file, "w", encoding="utf-8") as f:
-        json.dump(semua_meta, f, indent=2)
+        json.dump(semua_meta, f, indent=2, ensure_ascii=False)
         
-    durasi = time.time() - t_global
-    print("\n" + "=" * 70, flush=True)
-    print(f"SELESAI MEMBUAT DATASET: {len(semua_meta)} potongan dalam {durasi/60:.2f} menit.", flush=True)
-    print(f"Indeks tersimpan di: {index_file}", flush=True)
-    print("=" * 70, flush=True)
+    print("\n" + "=" * 70)
+    print(f"DATASET SELESAI DIBUAT DALAM {time.time() - t_mulai:.1f} DETIK")
+    print(f"Total Potongan Berhasil : {len(semua_meta)}")
+    print(f"Berkas Indeks Tersimpan : {index_file}")
+    print("=" * 70)
     return semua_meta
 
 if __name__ == "__main__":
-    bangun_dataset_p3a()
+    mode = sys.argv[1] if len(sys.argv) > 1 else "native"
+    target = sys.argv[2] if len(sys.argv) > 2 else os.path.join(DATA_ROOT, "dataset_p3a_v2")
+    buat_seluruh_dataset(out_dir=target, b03_efektif=mode)

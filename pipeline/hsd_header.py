@@ -22,12 +22,16 @@ def parse_header_full(b, upto=None):
     if upto is None or upto < hdl:
         b3 = np.frombuffer(b[pos:pos+PROJ.itemsize], dtype=PROJ)[0]; pos += int(b3["blocklength"])
         b4 = np.frombuffer(b[pos:pos+NAV.itemsize], dtype=NAV)[0]; pos += int(b4["blocklength"])
-        b5 = np.frombuffer(b[pos:pos+CALB.itemsize], dtype=CALB)[0]; pos += int(b5["blocklength"])
+        b5 = np.frombuffer(b[pos:pos+CALB.itemsize], dtype=CALB)[0]; pos += CALB.itemsize
         band = int(b5["band_number"])
+        c_prime = 0.0
         if band < 7:
-            cal = np.frombuffer(b[pos:pos+VISCAL.itemsize], dtype=VISCAL)[0]; pos += int(VISCAL.itemsize)
+            cal = np.frombuffer(b[pos:pos+VISCAL.itemsize], dtype=VISCAL)[0]
+            c_prime = float(cal["coeff_rad2albedo_conversion"])
+            pos += int(b5["blocklength"]) - CALB.itemsize
         else:
-            cal = np.frombuffer(b[pos:pos+IRCAL.itemsize], dtype=IRCAL)[0]; pos += int(IRCAL.itemsize)
+            cal = np.frombuffer(b[pos:pos+IRCAL.itemsize], dtype=IRCAL)[0]
+            pos += int(b5["blocklength"]) - CALB.itemsize
         # blok 6 intercalibrasi
         b6 = np.frombuffer(b[pos:pos+1], dtype=np.uint8)[0]
         if int(b6) == 6:
@@ -61,6 +65,7 @@ def parse_header_full(b, upto=None):
         dist_center=float(b3["distance_from_earth_center"]), a=float(b3["earth_equatorial_radius"]), b=float(b3["earth_polar_radius"]),
         band=int(b5["band_number"]), cwl=float(b5["central_wave_length"]),
         gain=float(b5["gain_count2rad_conversion"]), off=float(b5["offset_count2rad_conversion"]),
+        c_prime=float(c_prime),
         count_err=int(b5["count_value_error_pixels"]), count_out=int(b5["count_value_outside_scan_pixels"]),
         total_header=int(h1["total_header_length"]), total_data=int(h1["total_data_length"]),
         header_pos=pos,
