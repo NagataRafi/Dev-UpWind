@@ -1,0 +1,12 @@
+{
+    "schema_version": 2,
+    "commit": "f18e34ca4152ded82bf9facc58e79ed7a948ea4b",
+    "indexed_at": "2026-10-24T11:05:18Z",
+    "project": "C-Users-ADMIN-upwind_proj",
+    "nodes": 3555,
+    "edges": 4124,
+    "original_size": 26279936,
+    "compressed_size": 1104931,
+    "compression_level": 3,
+    "reconcile_basis": "git-clean-head"
+}

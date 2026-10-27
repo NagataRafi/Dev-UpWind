@@ -1,37 +1,49 @@
-node_modules/
-dist/
-node_modules_old/
-*.pyc
 
-# Dokumen internal (dibaca AI tiap sesi, tidak ikut repo)
-/PRD.md
-/Tujuan.md
-/ARSITEKTUR.md
-/Arsitektur.md
-/Agents.md
-
-# Rahasia dan lingkungan
-.env
-.env.*
-.venv/
-
-# Data mentah besar dan hasil unduhan
-data/raw/
-data/mentah/
-*.nc
-*.tif
-*.tiff
-
-# Bobot dan hasil pelatihan model
-model/**/bobot/
-model/**/weights/
-*.pt
-*.pth
-*.ckpt
-checkpoint*/
-
-# Hasil build Python
+#dist/
+#node_modules_old/
+#*.pyc
+#
+## Dokumen internal (dibaca AI tiap sesi, tidak ikut repo)
+#/PRD.md
+#/Tujuan.md
+#/ARSITEKTUR.md
+#/Arsitektur.md
+#/Agents.md
+#
+## Rahasia dan lingkungan
+#.env
+#.env.*
+#.venv/
+#
+## Data mentah besar dan hasil unduhan
+#data/raw/
+#data/mentah/
+#*.nc
+#*.tif
+#*.tiff
+#
+## Bobot dan hasil pelatihan model
+#model/**/bobot/
+#model/**/weights/
+#*.pt
+#*.pth
+#*.ckpt
+#checkpoint*/
+#
+## Hasil build Python
+#__pycache__/
+#
+## Codebase Memory MCP database dan artifacts lokal
+#.codebase-memory/
+#
+# Mengabaikan folder data besar dan cache python
+data/
+data_real/
+mock/
+mock_out/
 __pycache__/
+*.log
+node_modules/
 
-# Codebase Memory MCP database dan artifacts lokal
-.codebase-memory/
+# Dataset citra satelit besar — tetap tersimpan lokal, tidak masuk Git
+/data/raw/noaa-himawari8/
