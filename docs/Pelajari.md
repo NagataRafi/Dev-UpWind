@@ -233,7 +233,7 @@ Disusun dari riwayat resmi `Changelog.md` dan `git log` pada repositori `origin/
 | Fase | Ringkasan Hasil Pekerjaan | Berkas yang Terlibat | Hash Commit |
 | :---: | :--- | :--- | :---: |
 | **Pra-P0** | Perubahan arah proyek mengikuti arahan dosen pembimbing menjadi segmentasi asap Himawari dan peringatan hulu asap. | `Tujuan.md` | Inisial |
-| **P0** | Perumusan dokumen fondasi, spesifikasi kebutuhan PRD, dokumen arsitektur 3-lapisan, dan kontrak data awal. | `PRD.md`, `Arsitektur.md`, `Agents.md`, `docs/KONTRAK_DATA.md` | Inisial / `84aa0b9` |
+| **P0** | Perumusan dokumen fondasi, spesifikasi kebutuhan PRD, dokumen arsitektur 3-lapisan, dan kontrak data awal. | `PRD.md`, `ARSITEKTUR.md`, `Agents.md`, `docs/KONTRAK_DATA.md` | Inisial / `84aa0b9` |
 | **P1** | Pembangunan antarmuka web dasbor interaktif (React + Leaflet), generator data tiruan, penanganan skenario data basi/malam, dan uji responsif ponsel/desktop. | `web/src/*`, `mock/generate_mock_data.py`, `docs/tangkapan/*` | `04bd5fc`, `9e09f79` |
 | **P2** | Audit data satelit Himawari AWS, verifikasi struktur biner HSD, perbaikan rumus radiometrik TB Kelvin, dan renderer adegan kotak Kalteng & Riau dengan batas pantai 10 m. | `pipeline/hsd_header.py`, `pipeline/olah_himawari_fm1.py`, `pipeline/kotak_fm1.py` | `11c268e`, `9e3fac8`, `13191df` |
 | **P2** | Penyelesaian uji kelayakan asap FM-1 (skor kelayakan visual 8/10 oleh pengguna); verifikasi ketersediaan data FIRMS dan atribusi Open-Meteo; penyusunan protokol anotasi QGIS. | `docs/PROTOKOL_ANOTASI.md`, `pipeline/pipeline_h9.py`, `pipeline/siapkan_anotasi.py`, `data_real/*` | `0986f42`, `a3063c4` |
@@ -277,7 +277,7 @@ Agar proses belajar terstruktur dan tidak membingungkan, pelajari berkas proyek 
   3. Mengapa kebutuhan latensi sistem (NFR1) menetapkan batas maksimal 60 menit dari saat satelit memotret bumi hingga hasil tampil di dasbor?
 
 ### Langkah 2: Memahami Pemisahan Lapisan dan Batas Kontrak Data
-- **Berkas yang dibaca:** [`Arsitektur.md`](file:///C:/Users/ADMIN/upwind_proj/Arsitektur.md) dan [`docs/KONTRAK_DATA.md`](file:///C:/Users/ADMIN/upwind_proj/docs/KONTRAK_DATA.md).
+- **Berkas yang dibaca:** [`ARSITEKTUR.md`](file:///C:/Users/ADMIN/upwind_proj/ARSITEKTUR.md) dan [`docs/KONTRAK_DATA.md`](file:///C:/Users/ADMIN/upwind_proj/docs/KONTRAK_DATA.md).
 - **Apa yang dicari di dalamnya:**
   - Konsep arsitektur 3-lapisan (Pengolahan Citra, Model AI, dan Web Dasbor).
   - Mengapa antarmuka web dilarang menghitung segmentasi dan model AI dilarang mengunduh data mentah secara langsung (*separation of concerns*)?

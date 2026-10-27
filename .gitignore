@@ -10,10 +10,11 @@
 #/Arsitektur.md
 #/Agents.md
 #
-## Rahasia dan lingkungan
-#.env
-#.env.*
-#.venv/
+# Rahasia dan lingkungan
+.env
+.env.*
+!.env.example
+.venv/
 #
 ## Data mentah besar dan hasil unduhan
 #data/raw/

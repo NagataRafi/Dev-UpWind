@@ -11,7 +11,7 @@
 2. **Data Tiruan Wajib Berlabel**: Setiap data contoh wajib membawa `is_mock: true`. UI wajib menampilkan spanduk permanen data contoh (FR-W10). Data tiruan dilarang dilaporkan sebagai hasil model/evaluasi.
 3. **Integritas Repositori & Kontrak**:
    - Dilarang keras melakukan *force-push* atau menulis ulang riwayat git tanpa persetujuan eksplisit pengguna.
-   - Dilarang mengubah kontrak data ([Arsitektur.md](file:///C:/Users/ADMIN/upwind_proj/Arsitektur.md) Bagian 3) tanpa persetujuan pengguna dan entri Changelog.
+   - Dilarang mengubah kontrak data ([ARSITEKTUR.md](file:///C:/Users/ADMIN/upwind_proj/ARSITEKTUR.md) Bagian 3) tanpa persetujuan pengguna dan entri Changelog.
    - Dilarang melintasi lapisan (Web tidak menghitung inferensi; Model tidak mengambil data mentah; Pipeline citra tidak merender UI dasbor).
 4. **Kejujuran Hasil & Batasan**: Laporkan hasil negatif apa adanya (asap tidak terlihat, baseline kalah, latensi lambat). Jangan menjanjikan metrik sebelum baseline terukur.
 5. **Kerahasiaan & Lisensi**: Jangan menyimpan kunci API/token di kode/log. Patuhi lisensi data (Himawari AWS, JAXA, OSM, FIRMS).
@@ -53,7 +53,7 @@ Berhenti dan tanyakan opsi kepada pengguna bila:
 ## 5. Tautan Dokumen Otoritatif
 
 - [Tujuan.md](file:///C:/Users/ADMIN/upwind_proj/Tujuan.md): Tujuan proyek, kriteria sukses, batasan ruang lingkup.
-- [Arsitektur.md](file:///C:/Users/ADMIN/upwind_proj/Arsitektur.md): Arsitektur 3 lapis, alur data, kontrak data (SmokeFrame dkk).
+- [ARSITEKTUR.md](file:///C:/Users/ADMIN/upwind_proj/ARSITEKTUR.md): Arsitektur 3 lapis, alur data, kontrak data (SmokeFrame dkk).
 - [Agents.md](file:///C:/Users/ADMIN/upwind_proj/Agents.md): Aturan kerja, pembagian peran, etika & kejujuran (*otoritatif*).
 - [PRD.md](file:///C:/Users/ADMIN/upwind_proj/PRD.md): Rincian kebutuhan fungsional (FR-W, FR-D, FR-M, FR-S) dan syarat keluar tiap fase.
 - [Changelog.md](file:///C:/Users/ADMIN/upwind_proj/Changelog.md): Riwayat perubahan kronologis dengan jam sistem.
