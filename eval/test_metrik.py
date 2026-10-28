@@ -162,7 +162,7 @@ class TestMetrikSegmentasiSintetis(unittest.TestCase):
         for r in (1, 2):
             for c in (1, 2):
                 self.assertEqual(count_arr[r][c], 2, f"Piksel ({r}, {c}) harus terhitung oleh 2 patch")
-                self.assertAlmostEqual(prob_arr[r][c], 0.6, places=5, f"Piksel ({r}, {c}) harus rata-rata 0.6")
+                self.assertAlmostEqual(prob_arr[r][c], 0.6, places=5, msg=f"Piksel ({r}, {c}) harus rata-rata 0.6")
 
     def test_rekap_multi_seed_sintetis(self):
         """Uji pelaporan statistik rerata dan deviasi standar multi-seed secara jujur."""
