@@ -9,6 +9,8 @@ Keputusan penting diberi awalan `KEPUTUSAN:`. Jam diambil dari jam sistem.
 
 ## Entri
 
+2026-10-30 18:32 WIB (11:32 UTC) | Dokumentasi (laptop-1) | P2 / P3 | Penerimaan dan penyimpanan panduan komprehensif docs/KONTEKS_DAN_LANGKAH.md v2 dari pengguna sebagai acuan otoritatif fase P3 | docs/KONTEKS_DAN_LANGKAH.md, Changelog.md | Penyusunan ROADMAP.md dan pengerjaan tahapan teknis P3a
+
 2026-10-30 17:56 WIB (10:56 UTC) | Data dan citra / QA dan kejujuran (laptop-1) | P2 / P3 | Pembersihan sampel SmokeViz: 5.832 berkas tanpa pasangan dihapus (1.939 data, 3.893 truth; 5,69 GiB dibebaskan), manifest di D:\smokeviz_manifest\tanpa_pasangan_2026-10-30.txt; sisa 15.678 berkas (7.839 pasang tepat); verifikasi 500 sampel acak membuktikan data tidak lossless uint8 karena pembagi dinamis; koreksi label klaim [Asumsi] di laporan | docs/laporan/2026-10-30_audit-smokeviz.md, Changelog.md | Keputusan pengguna terkait pengemasan data SmokeViz untuk baseline spasial
 
 2026-10-30 17:47 WIB (10:47 UTC) | Data dan citra / QA dan kejujuran (laptop-1) | P2 / P3 | Audit sampel SmokeViz di D:\smokeviz_sampel (21.510 berkas .tif, 7.839 pasangan data-truth cocok, data RGB float64 [0,1], truth int32 3 kanal kepadatan Heavy/Medium/Light, tanpa georeferensi/README/lisensi; lingkungan Python 3.14.7 + PyTorch 2.13.0 CPU terverifikasi) | docs/laporan/2026-10-30_audit-smokeviz.md, docs/laporan/smokeviz_sampel_heavy.png, docs/laporan/smokeviz_sampel_medium.png, docs/laporan/smokeviz_sampel_light.png, Changelog.md | Keputusan pengguna atas relevansi adaptasi transfer domain SmokeViz sebagai baseline RGB pembanding
