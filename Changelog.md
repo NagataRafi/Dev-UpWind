@@ -9,7 +9,7 @@ Keputusan penting diberi awalan `KEPUTUSAN:`. Jam diambil dari jam sistem.
 
 ## Entri
 
-2026-10-30 19:01 WIB (12:01 UTC) | Dokumentasi / QA dan kejujuran (laptop-1) | P3b / Tahap 1.6-1.7 | Pembaruan docs/PROTOKOL_ANOTASI.md (usulan kelas ragu ignore_index & katalog pengacau), docs/Pelajari.md (bahaya normalisasi per potongan), dan pembuktian 100% pemulihan rasional kode 8-bit SmokeViz pada 500 sampel (modus d=255 61,93%, sisanya d=max_val lokal) | docs/PROTOKOL_ANOTASI.md, docs/Pelajari.md, eval/uji_rekonstruksi_smokeviz.py, docs/laporan/2026-10-30_dokumen.md, Changelog.md | Persetujuan pengguna terhadap usulan kelas ragu pada protokol anotasi
+2026-10-30 19:04 WIB (12:04 UTC) | Dokumentasi / QA dan kejujuran (laptop-1) | P3b / Tahap 1.6-1.7 | Pembaruan docs/PROTOKOL_ANOTASI.md (usulan kelas ragu ignore_index & katalog pengacau), docs/Pelajari.md (bahaya normalisasi per potongan), verifikasi 100% rasional kode 8-bit SmokeViz pada 500 sampel, dan verifikasi titik panas NASA FIRMS via API (14 Okt 2015 11.558 hotspot, 13 Sep 2019 7.143 hotspot, 14 Sep 2019 6.969 hotspot terbukti akurat) | docs/PROTOKOL_ANOTASI.md, docs/Pelajari.md, eval/uji_rekonstruksi_smokeviz.py, docs/laporan/2026-10-30_dokumen.md, Changelog.md | Persetujuan pengguna terhadap usulan kelas ragu pada protokol anotasi
 
 2026-10-30 18:58 WIB (11:58 UTC) | Data dan citra (laptop-1) | P3b / Tahap 1.5 | Penyiapan paket anotasi QGIS Kalteng 0.01 deg WGS84 untuk 3 adegan pilot (rgb albedo 0.0-0.75 gamma 1.2, tb13 200-310K, awan dingin <265K, garis pantai RGBA, template GeoJSON) dan verifikasi visual georef pantai | pipeline/siapkan_anotasi.py, docs/anotasi/kalteng/, docs/laporan/2026-10-30_anotasi-paket.md, Changelog.md | Anotasi manusia di QGIS oleh pengguna/relawan
 
