@@ -170,7 +170,41 @@ Pemeriksaan status lingkungan lokal:
 
 ---
 
-## 8. Hal-hal yang Belum Dapat Dipastikan
+## 8. Pembersihan Sampel Tanpa Pasangan (30 Oktober 2026)
+
+Pembersihan berkas tanpa pasangan (*unpaired files*) telah dieksekusi atas persetujuan pengguna untuk menghemat ruang disk dan merapikan integritas dataset:
+
+### A. Lokasi Manifest
+Seluruh daftar berkas yang dihapus beserta ukuran aslinya dicatat pada manifest di luar repo dan di luar folder sampel:
+- **Lokasi Berkas Manifest:** `D:\smokeviz_manifest\tanpa_pasangan_2026-10-30.txt`
+- Berkas manifest berformat tab-delimited (`<rel_path>\t<bytes>`) dan tidak dilacak oleh git.
+
+### B. Perbandingan Angka Sebelum dan Sesudah Pembersihan
+
+| Parameter Inventaris | Sebelum Pembersihan | Berkas Dihapus | Sesudah Pembersihan |
+| :--- | :---: | :---: | :---: |
+| **Total Berkas** | 21.510 berkas | 5.832 berkas | **15.678 berkas** |
+| **Berkas Data** | 9.778 berkas | 1.939 berkas | **7.839 berkas** |
+| **Berkas Truth** | 11.732 berkas | 3.893 berkas | **7.839 berkas** |
+| - *Kategori Heavy* | Data: 1.643 \| Truth: 1.968 | Data: 325 \| Truth: 650 | **Data: 1.318 \| Truth: 1.318** |
+| - *Kategori Medium* | Data: 2.745 \| Truth: 3.296 | Data: 548 \| Truth: 1.099 | **Data: 2.197 \| Truth: 2.197** |
+| - *Kategori Light* | Data: 5.390 \| Truth: 6.468 | Data: 1.066 \| Truth: 2.144 | **Data: 4.324 \| Truth: 4.324** |
+| **Berkas Tanpa Pasangan Tersisa** | 5.832 berkas | - | **0 berkas (100% Berpasangan)** |
+| **Ukuran Total di Disk** | 24.612.079.296 byte (~22,92 GiB) | 6.113.042.688 byte (~5,69 GiB) | **18.499.036.608 byte (~17,23 GiB)** |
+
+### C. Analisis Lossless uint8 & Estimasi Paket Latih (Hanya-Baca)
+1. **Uji Nilai Kelipatan $k/255$ pada 500 Berkas Data Acak (Seed 42):**
+   - **Hasil:** **TIDAK SEMUA** bernilai kelipatan $k/255$ dalam toleransi $10^{-9}$. Dari 500 sampel, 240 berkas cocok, sedangkan 260 berkas memiliki deviasi hingga 0,5 (gagal uji).
+   - **Penyebab:** Citra SmokeViz dinormalisasi dengan pembagi dinamis berupa nilai piksel maksimum lokal per kanal/patch (misal penyebut 211, 215, 194) dan bukan pembagi statis 255. Oleh karena itu, kuantisasi langsung ke `uint8` ($x \times 255$) **tidak bersifat lossless** tanpa menyimpan faktor skala/nilai maksimum aslinya. **[Asumsi]**
+2. **Estimasi Ukuran Paket Latih jika Dikonversi ke `uint8`:**
+   - Saat ini (float64 data + int32 truth): **17,22 GiB** (18.494.521.344 byte) untuk 7.839 pasang.
+   - Bila disimpan sebagai `uint8` murni (3 kanal data + 3 kanal truth): **2,87 GiB** (3.082.420.224 byte), menghemat ruang sebesar **83,3%**.
+   - Bila kanal truth dikemas menjadi 1 kanal kelas diskret $\{0, 1, 2, 3\}$: **1,91 GiB** (2.054.946.816 byte).
+   - Bila dikompresi arsip (`.npz` atau zstandard): diperkirakan berkurang lebih lanjut menjadi ~600–900 MiB karena dominasi nilai nol pada masker asap. **[Usulan desain]**
+
+---
+
+## 9. Hal-hal yang Belum Dapat Dipastikan
 
 1. **Koordinat Geografis Pasti Tiap Tile SmokeViz:** Karena berkas `.tif` tidak memuat tag georeferensi GeoTIFF, posisi lintang/bujur absolut dari setiap potongan tile `_0.tif` s.d. `_155.tif` tidak dapat ditentukan dari berkas lokal di folder ini tanpa berkas katalog metadata eksternal. **[Asumsi]**
-2. **Kesesuaian Domain Transfer (Domain Shift):** Sejauh mana model yang dilatih pada citra RGB GOES benua Amerika dapat mendeteksi asap kabut gambut tipis (*peatland haze*) di atas kanopi kelapa sawit / hutan rawa gambut Kalimantan dan Sumatra belum dapat dipastikan sebelum eksperimen inferensi perbandingan dijalankan pada fase P3. **[Literatur]**
+2. **Kesesuaian Domain Transfer (Domain Shift):** Sejauh mana model yang dilatih pada citra RGB GOES benua Amerika dapat mendeteksi asap kabut gambut tipis (*peatland haze*) di atas kanopi kelapa sawit / hutan rawa gambut Kalimantan dan Sumatra belum dapat dipastikan sebelum eksperimen inferensi perbandingan dijalankan pada fase P3. **[Asumsi]**
