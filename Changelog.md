@@ -9,6 +9,8 @@ Keputusan penting diberi awalan `KEPUTUSAN:`. Jam diambil dari jam sistem.
 
 ## Entri
 
+2026-10-30 18:58 WIB (11:58 UTC) | Data dan citra (laptop-1) | P3b / Tahap 1.5 | Penyiapan paket anotasi QGIS Kalteng 0.01 deg WGS84 untuk 3 adegan pilot (rgb albedo 0.0-0.75 gamma 1.2, tb13 200-310K, awan dingin <265K, garis pantai RGBA, template GeoJSON) dan verifikasi visual georef pantai | pipeline/siapkan_anotasi.py, docs/anotasi/kalteng/, docs/laporan/2026-10-30_anotasi-paket.md, Changelog.md | Anotasi manusia di QGIS oleh pengguna/relawan
+
 2026-10-30 18:51 WIB (11:51 UTC) | QA dan kejujuran (laptop-1) | Tahap 0 | Dokumentasi lingkungan Laptop-1 di docs/lingkungan_laptop1.md (Python 3.14.7, torch 2.13.0+cpu tanpa GPU) dan pembuatan requirements.txt minimalis hasil pemindaian impor aktual (numpy, pillow, python-dotenv) | docs/lingkungan_laptop1.md, requirements.txt, docs/laporan/2026-10-30_lingkungan.md, Changelog.md | Pengujian requirements.txt di Laptop-2 dan Colab
 
 2026-10-30 18:49 WIB (11:49 UTC) | Data dan citra (laptop-1) | P3a | Pembuatan ulang dataset P3a satuan fisik di D:\upwind_data\dataset_p3a_fisik (112 potongan 15-kanal, reflektansi kalibrasi & TB Kelvin, metadata R05/R10/R20, verifikasi 900 kolom Riau tertutup, LOEO lulus uji) dan pembuktian ketiadaan segmen H8 di AWS S3 (wajib S0101 524 MB vs H9 70 MB) | pipeline/pembuat_dataset.py, eval/uji_dataset_p3a.py, eval/uji_nilai_fisik.py, docs/kandidat_hari_asap.md, docs/laporan/2026-10-30_p3a-fisik.md, Changelog.md | Reviu independen G1 oleh Laptop-2
