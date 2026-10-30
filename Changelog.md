@@ -9,6 +9,8 @@ Keputusan penting diberi awalan `KEPUTUSAN:`. Jam diambil dari jam sistem.
 
 ## Entri
 
+2026-10-30 18:49 WIB (11:49 UTC) | Data dan citra (laptop-1) | P3a | Pembuatan ulang dataset P3a satuan fisik di D:\upwind_data\dataset_p3a_fisik (112 potongan 15-kanal, reflektansi kalibrasi & TB Kelvin, metadata R05/R10/R20, verifikasi 900 kolom Riau tertutup, LOEO lulus uji) dan pembuktian ketiadaan segmen H8 di AWS S3 (wajib S0101 524 MB vs H9 70 MB) | pipeline/pembuat_dataset.py, eval/uji_dataset_p3a.py, eval/uji_nilai_fisik.py, docs/kandidat_hari_asap.md, docs/laporan/2026-10-30_p3a-fisik.md, Changelog.md | Reviu independen G1 oleh Laptop-2
+
 2026-10-30 18:34 WIB (11:34 UTC) | Koordinator / Arsitek (laptop-1) | P0-P6 | Penyusunan dokumen komprehensif docs/ROADMAP.md memuat batasan klaim ilmiah, tabel fase P0-P6, diagram ketergantungan gerbang G0-G5, 3 jalur paralel, matriks risiko, dan catatan perbedaan antar-dokumen | docs/ROADMAP.md, docs/laporan/2026-10-30_roadmap.md, Changelog.md | Pengerjaan perbaikan dataset fisik P3a (B1 & B2)
 
 2026-10-30 18:32 WIB (11:32 UTC) | Dokumentasi (laptop-1) | P2 / P3 | Penerimaan dan penyimpanan panduan komprehensif docs/KONTEKS_DAN_LANGKAH.md v2 dari pengguna sebagai acuan otoritatif fase P3 | docs/KONTEKS_DAN_LANGKAH.md, Changelog.md | Penyusunan ROADMAP.md dan pengerjaan tahapan teknis P3a
