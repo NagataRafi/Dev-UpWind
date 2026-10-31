@@ -1,6 +1,6 @@
 # Konteks Proyek Upwind dan Rencana Kerja
 
-Snapshot v2: 2026-10-30 18:30 WIB (11:30 UTC); v1 dibuat 28 Okt 21:15 WIB. Disusun dari ingatan percakapan antara pemilik proyek (Nagata) dan Claude, BUKAN dari pemeriksaan repo. Jika isi dokumen ini berbeda dengan repo (Changelog.md, kode, git log), repo yang benar dan dokumen ini harus dikoreksi.
+Snapshot v3: 2026-10-31 08:30 WIB (01:30 UTC); v2 30 Okt 18:30 WIB; v1 28 Okt 21:15 WIB. Disusun dari ingatan percakapan antara pemilik proyek (Nagata) dan Claude, BUKAN dari pemeriksaan repo. Jika isi dokumen ini berbeda dengan repo (Changelog.md, kode, git log), repo yang benar dan dokumen ini harus dikoreksi.
 
 Cara memakai dokumen ini (wajib dibaca agen):
 1. Baca seluruhnya sebelum bekerja. Lalu baca Changelog.md (entri terbaru di atas) untuk melihat apa yang berubah sejak snapshot ini.
@@ -119,6 +119,8 @@ Laptop dan repo:
 
 ## 6. Peran dua laptop dan sinkronisasi
 
+MODE SEMENTARA (sejak 31 Okt, keputusan pemilik): semua pekerjaan dilakukan di laptop-1. Laptop-2 hanya cadangan. Semua cabang laptop-2 sudah di remote Dev-UpWind dan cukup di-fetch oleh laptop-1; tidak ada berkas lain yang perlu dipindah kecuali pemilik menyebutnya. Tugas yang semula untuk laptop-2 dikerjakan di laptop-1 pada cabang laptop1/<topik>. Aturan tetap: satu cabang per topik, jangan push ke main, penggabungan ke main hanya oleh pemilik (boleh lewat satu PR dari cabang integrasi yang disiapkan agen). Sampai pemilik mengaktifkan lagi laptop-2, abaikan pembagian kepemilikan area di bawah.
+
 - Satu repo kanonik. Sampai pemilik menyebut lain, perlakukan Dev-UpWind sebagai tempat kerja kedua laptop dan Upwind sebagai arsip. Pemilik yang memutuskan.
 - Hanya pemilik yang menggabungkan ke main. Agen bekerja di cabang laptop1/<topik> atau laptop2/<topik>.
 - Kepemilikan area (supaya tidak bentrok):
@@ -197,7 +199,7 @@ Yang boleh diputuskan agen sendiri: nama berkas dan fungsi kecil dalam lingkup t
 
 Alur:
 1. Agen penulis menyelesaikan langkah, menulis laporan di docs/laporan/YYYY-MM-DD_<kode>.md memakai template bagian 11, commit di cabangnya, push, dan menambah entri Changelog.
-2. Pemilik cukup berkata kepada agen laptop lain: "reviu cabang <nama>". Agen pereviu melakukan git fetch, membuat git worktree di luar repo, MENJALANKAN ULANG uji dan perintah penting sendiri (tidak mempercayai laporan), lalu menulis docs/reviu/YYYY-MM-DD_<kode>_oleh-<laptop>.md.
+2. (Mode satu laptop: reviu dilakukan oleh SESI AGEN BARU di laptop-1, memakai alat atau model berbeda dari penulis, tanpa membaca percakapan penulis. Karena data ada di laptop-1, pereviu boleh menjalankan ulang uji dan pemeriksaan pada data nyata.) Pemilik cukup berkata kepada agen pereviu: "reviu cabang <nama>". Agen pereviu melakukan git fetch, membuat git worktree di luar repo, MENJALANKAN ULANG uji dan perintah penting sendiri (tidak mempercayai laporan), lalu menulis docs/reviu/YYYY-MM-DD_<kode>_oleh-<laptop>.md.
 3. Putusan: LULUS, LULUS DENGAN CATATAN, atau DITOLAK, beserta daftar perbaikan wajib. Penulis memperbaiki di cabang yang sama.
 4. Pemilik menggabungkan ke main hanya pada LULUS, dan hanya bila gerbang terkait terpenuhi.
 
