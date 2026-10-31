@@ -34,6 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from config import DATA_ROOT
 from unduh_pilot_8_adegan import PILOT_SCENES
 from olah_himawari_fm1 import baca_hsd, tb_ir, potong_lalo
+from penjaga_kotak import penjaga_kotak
 
 DATASET_DIR = os.path.join(DATA_ROOT, "dataset_p3a")
 
@@ -203,7 +204,9 @@ def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
     ]
     
     loaded_bands = {}
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    # max_workers 2: 6 thread bz2.decompress 11000x11000 float16 memicu
+    # MemoryError di laptop-1 (MemoryError tercatat build v3, 31 Okt 2026).
+    with ThreadPoolExecutor(max_workers=2) as ex:
         for t_str, b, info, plane, res in ex.map(muat_satu_berkas_band, pekerjaan_muat):
             if info is not None:
                 loaded_bands[(t_str, b)] = (info, plane, res)
@@ -240,6 +243,16 @@ def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
         for (t_str, b), nama_kanal in zip(urutan_kanal, KANAL_DESKRIPSI):
             info, plane, res = loaded_bands[(t_str, b)]
             box, sub = potong_lalo(info, plane, ltu, lsl, loB, loT)
+            # PENJAGA GEOLOKASI (wajib tiap build): proyeksi maju independen,
+            # sudut krop dikembalikan ke lon/lat dan dibanding kotak meta.
+            # Ambang 0.30 bukan 0.05 (arah reviu): kurvilinearitas CGMS tanpa
+            # rektilifikasi membuat sudut krop benar melenceng sampai 0.153 deg
+            # (kalteng) dan 0.225 deg (riau) dari sudut kotak meta - diukur
+            # 2026-10-31 (lat 6032 col5500 -4.7924 vs col2314 -4.9343). Bug
+            # jangkar H9 lama melenceng 12.25 deg, jauh di atas 0.30. [Usulan desain]
+            penjaga_kotak(info, box, (H_target, W_target), (ltu, lsl, loB, loT),
+                          ambang_deg=0.30,
+                          label="%s %s B%02d" % (sid, t_str, b))
             sub, n_sentinel = saring_sentinel(info, sub)
             sentinel_crop[nama_kanal] = n_sentinel
 

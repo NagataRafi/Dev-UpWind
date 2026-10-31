@@ -26,6 +26,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from config import DATA_ROOT
 from olah_himawari_fm1 import baca_hsd, tb_ir, potong_lalo
+from penjaga_kotak import penjaga_kotak
 
 PROJ_ROOT = Path(__file__).resolve().parent.parent
 ANOTASI_DIR = PROJ_ROOT / "docs" / "anotasi" / "kalteng"
@@ -141,6 +142,10 @@ def siapkan_paket_adegan(sid, sat, kt, img_pantai):
     for b in [1, 2, 3, 13]:
         info, plane, res = muat_band_adegan(folder, kt, b)
         box, sub = potong_lalo(info, plane, LTU, LSL, LOB, LOT)
+        # Penjaga geolokasi sama dengan pembuat dataset (ambang 0.30 utk
+        # kurvilinearitas CGMS, lihat catatan di pembuat_dataset).
+        penjaga_kotak(info, box, (H, W), (LTU, LSL, LOB, LOT),
+                      ambang_deg=0.30, label="%s anotasi B%02d" % (sid, b))
         if b in [1, 2, 3]:
             rad = sub.astype(np.float32) * float(info["gain"]) + float(info["off"])
             c_prime = float(info.get("c_prime", 0.0) or 0.0)

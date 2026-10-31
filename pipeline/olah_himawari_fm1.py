@@ -72,7 +72,10 @@ def box_potong(info, px):
         return k
     l_top = terdekat(lat_at, LAT_MAX)
     l_bot = terdekat(lat_at, LAT_MIN)
-    lc = min(lines - 1, int(info["loff"]))
+    # Sama kelas bug _cari_col_lon: baris disk (int loff) harus dikurangi
+    # line0 agar sah pada plane multi-segmen.
+    line0 = int(info.get("line0", 0) or 0)
+    lc = min(lines - 1, max(0, int(info["loff"]) - line0))
     lon_at = {}
     stepc = max(1, cols // 300)
     for c in range(0, cols, stepc):
@@ -296,11 +299,22 @@ def _cari_line_lat(px, info, target_lat):
 
 
 def _cari_col_lon(px, info, target_lon):
-    """Kolom pertama yang lon pusat baris tengah >= target_lon."""
+    """Kolom pertama yang lon pusat baris tengah >= target_lon.
+
+    Baris jangkar = baris DISK tengah (int(loff)) dipetakan ke INDEKS
+    BARIS PLANE: int(loff) - line0. Untuk segmen tunggal line0=0 sehingga
+    nilai lama tetap; untuk plane multi-segmen (mis. H9 B01 2x1100,
+    line0=4400) tanpa pengurangan ini jangkar melompat ke baris disk
+    jauh selatan dan jangkar kolom salah area (temuan reviu putaran 2).
+    Kolom tidak pernah dibelah segmen (cols = lebar penuh disk) sehingga
+    tidak ada padanan 'col0'.
+    """
+    line0 = int(info.get("line0", 0) or 0)
+    lref = int(info["loff"]) - line0
     lo, hi = 0, info["cols"] - 1
     for _ in range(60):
         mid = (lo + hi) // 2
-        v = px(int(info["loff"]), mid)[1]
+        v = px(lref, mid)[1]
         if v is None or v < target_lon:
             lo = mid + 1
         else:
