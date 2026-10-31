@@ -17,10 +17,12 @@ import numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "pipeline")))
 from config import DATA_ROOT
 
-DATASET_DIR = os.path.join(DATA_ROOT, "dataset_p3a")
+DATASET_DIR = sys.argv[1] if len(sys.argv) > 1 else os.path.join(DATA_ROOT, "dataset_p3a")
 
-def uji_dataset():
-    index_file = os.path.join(DATASET_DIR, "dataset_index.json")
+def uji_dataset(dataset_dir=None):
+    if dataset_dir is None:
+        dataset_dir = DATASET_DIR
+    index_file = os.path.join(dataset_dir, "dataset_index.json")
     if not os.path.exists(index_file):
         raise FileNotFoundError(f"Indeks dataset belum ditemukan di: {index_file}")
         
@@ -74,7 +76,7 @@ def uji_dataset():
         
         # Ambil sampel H8 dan H9 untuk perbandingan shape langsung dari berkas npz
         for p in patches:
-            npz_path = os.path.join(DATASET_DIR, f"{p['patch_id']}.npz")
+            npz_path = os.path.join(dataset_dir, f"{p['patch_id']}.npz")
             assert os.path.exists(npz_path), f"Berkas tidak ada: {npz_path}"
             
             data = np.load(npz_path)
