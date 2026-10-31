@@ -80,3 +80,37 @@ Proyek menyediakan skrip pembantu [`pipeline/siapkan_anotasi.py`](file:///C:/Use
   - 1–3 adegan variasi Himawari-9 terkini.
 - **Estimasi Waktu Pengerjaan per Adegan**:
   - Diperkirakan membutuhkan **20 hingga 45 menit per adegan** bagi seorang penganotasi (bergantung pada luas dan percabangan gumpalan asap serta fraksi awan).
+
+---
+
+## 6. USUL PERUBAHAN, menunggu persetujuan pengguna
+
+> [!IMPORTANT]
+> Bagian ini memuat usulan perubahan protokol anotasi untuk meningkatkan reliabilitas dataset ground-truth. Aturan yang berlaku saat ini di Bagian 1–5 **tidak diubah** sebelum usulan di bawah disetujui secara tertulis oleh pengguna / koordinator. **[Usulan desain]**
+
+### A. Formalisasi Kelas "Ragu" (`ignore_index`)
+- **Usulan Desain**: Menambahkan kelas `"ragu"` secara eksplisit dalam topeng biner ground-truth dengan kode nilai khusus (misalnya `255` / `ignore_index`).
+- **Perlakuan Komputasi**:
+  1. Pada *loss function* (misal Binary Cross-Entropy / Dice Loss), piksel bertanda `"ragu"` diberi bobot nol (diabaikan, tidak dipenalti apakah model memprediksi 0 atau 1).
+  2. Pada metrik evaluasi (IoU, F1-score, Precision, Recall), piksel `"ragu"` dieksklusi sepenuhnya dari penyebut dan pembilang.
+- **Rasional**: Penganotasi manusia sering menghadapi tepi difus gumpalan asap di mana batas antara asap tipis dan atmosfer latar belakang tidak tegas. Memaksa keputusan biner keras (0 atau 1) pada area difus ini menyuntikkan noise label yang merusak gradien model. Dengan kelas `"ragu"`, penganotasi dapat menandai area ambigu tanpa khawatir merusak pelatihan model. **[Asumsi]**
+
+### B. Katalog Pengacau Visual (*Distractors / False Positives*)
+Anotator diwajibkan mencermati lima tipe objek pengacau spektral dan spasial berikut agar tidak dilabeli sebagai asap:
+
+1. **Awan Kumulus Rendah (*Fair-weather popcorn cumulus*)**:
+   - *Karakter*: Gumpalan putih berbutir dengan tepi kontras tinggi yang tajam. Sering memiliki suhu $TB_{13} > 265\text{ K}$ sehingga lolos dari topeng awan dingin.
+   - *Pembeda*: Menghasilkan bayangan awan gelap di permukaan tanah pada sisi yang berlawanan dengan azimuth matahari. Asap biasanya memiliki tepi menyebar (*diffuse boundary*) dan tidak menampakkan bayangan awan yang tajam.
+2. **Air Laut Keruh & Sedimen Muara (*Coastal & Estuarine Turbidity*)**:
+   - *Karakter*: Reflektansi spektral air keruh bermuatan sedimen di muara sungai pantai timur Sumatra atau pantai selatan Kalimantan tampak kelabu kecokelatan pada komposit RGB semu.
+   - *Pembeda*: Berada persis di muara dan tidak bergeser mengikuti arah angin; gunakan peta garis pantai untuk memverifikasi apakah objek berada di perairan.
+3. **Sirus Tipis (*Thin Cirrus Clouds*)**:
+   - *Karakter*: Awan es transparan di lapisan troposfer atas. Karena tipis, radiasi termal dari permukaan bumi menembus sirus sehingga $TB_{13}$ terbaca lebih hangat dari $265\text{ K}$ (lolos dari topeng awan dingin sederhana).
+   - *Pembeda*: Pola filamen serat memanjang, bergerak sangat cepat pada perbedaan bingkai konteks $t-40$ hingga $t_0$, dan memiliki nilai reflektansi tinggi di kanal B01 (biru) dibanding B03 (merah).
+4. **Parut Bakar (*Burn Scars*)**:
+   - *Karakter*: Lahan bekas terbakar tampak gelap kecokelatan atau kehitaman di daratan.
+   - *Pembeda*: Berada statis di permukaan daratan; tidak menunjukkan penyebaran kepulan ke hilir angin (*plume dynamics*).
+5. **Gumpalan Terang Ambigu (*Ambiguous Bright Patches*)**:
+   - *Karakter*: Tanah terbuka berpasir, tambang terbuka, tutupan atap seng pemukiman, atau kabut radiasi pagi (*radiation fog*).
+   - *Pembeda*: Lakukan *cross-check* side-by-side dengan citra kontrol bersih pada tanggal bebas asap di jam yang sama. Objek daratan permanen akan selalu muncul terang di kedua citra.
+

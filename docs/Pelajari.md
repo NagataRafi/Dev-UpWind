@@ -344,7 +344,31 @@ Dokumen ini mencatat secara jujur beberapa hal teknis yang belum dapat dipastika
    Integrasi titik panas saat ini bergantung pada layanan NASA FIRMS API. Ketersediaan kunci API pengguna (*FIRMS MAP_KEY*), kuota batas unduhan harian, serta latensi waktu edar satelit kutub orbit rendah (S-NPP / NOAA-20 VIIRS yang hanya melintas 1–2 kali per hari pada suatu wilayah) menjadi faktor pembatas utama dalam pelacakan titik panas seketika (*near-real-time*). **[Asumsi]**
 4. **Lisensi dan Batasan Kuota Penggunaan Prakiraan Angin Open-Meteo:**
    Pipeline real-time saat ini menggunakan layanan Open-Meteo untuk komponen angin 10 meter ($u, v$). Layanan ini mensyaratkan atribusi lisensi CC BY 4.0 dan memiliki batasan panggilan per jam (*rate limit*). Kebijakan *caching* lokal dan opsi cadangan reanalisis (seperti ERA5-Land dari ECMWF CDS) untuk analisis retrospektif belum diintegrasikan secara otomatis. **[Literatur]**
-5. **Relevansi Dataset Pembanding Eksternal (SmokeViz):**
-   Penggunaan bobot awal (*pre-trained weights*) dari dataset publik seperti SmokeViz (NeurIPS 2025) belum dapat dipastikan kecocokannya karena SmokeViz dibangun menggunakan instrumen sensor ABI pada satelit GOES yang memantau wilayah benua Amerika Utara (vegetasi hutan konifer/semak subtropis), yang memiliki karakteristik spektral berbeda nyata dengan kebakaran lahan gambut tropis di Indonesia. **[Literatur]**
+5. **Relevansi Dataset Pembanding Eksternal (SmokeViz) dan Temuan Audit:**
+   Audit langsung terhadap sampel SmokeViz (NeurIPS 2025) di `D:\smokeviz_sampel` membuktikan beberapa ketidakcocokan mendasar dengan arsitektur Upwind:
+   - Format data: Hanya berupa komposit RGB 3-kanal tanpa kanal inframerah termal (B07/B13) dan tanpa dimensi temporal ($t_0, t-10, t-30, t-40$). **[Literatur]**
+   - Metadata: Tidak memiliki georeferensi spasial (koordinat EPSG) dan nama berkas tidak menyandikan waktu atau posisi satelit.
+   - Label: Label anotasi berupa poligon kasar 3 tingkat kepadatan (Heavy, Medium, Light) pada vegetasi Amerika Utara (GOES-16 ABI), berbeda nyata dengan dinamika asap gambut tropis Indonesia.
+   - Normalisasi: Nilai pikselnya telah mengalami peregangan kontras lokal per potongan (*per-patch min-max stretch*), bukan skala fisik global. **[Asumsi]** bahwa transfer domain tanpa kalibrasi spektral akan efektif kini digugurkan; SmokeViz hanya layak digunakan sebagai baseline arsitektur spasial RGB pembanding (bukan sumber bobot transfer domain langsung).
 6. **Kalibrasi Ambang Batas Topeng Awan Dingin Tropis:**
    Ambang batas TB13 < 265 K saat ini ditetapkan sebagai aturan heuristik desain awal. Karakteristik awan sirus tipis (*cirrus*) di atmosfer tropis Indonesia yang sering kali bertemperatur relatif hangat (265 K - 273 K) namun tetap membingungkan deteksi visual asap belum dievaluasi batas toleransinya secara kuantitatif. **[Usulan desain]**
+
+---
+
+## 8. Pelajaran Penting: Bahaya Normalisasi per Potongan (*Per-Patch Normalization*)
+
+Salah satu temuan penting dari audit SmokeViz dan perbaikan dataset P3a Upwind adalah bahaya penggunaan normalisasi per potongan (*per-patch contrast stretching* / *local min-max*).
+
+### Mengapa Normalisasi per Potongan Berbahaya untuk Segmentasi Satelit?
+1. **Kehilangan Makna Fisis Absolut**:
+   - Citra satelit cuaca geostasioner mengukur besaran fisis nyata: albedo reflektansi surya ($0.0 - 1.0$) dan temperatur kecerahan Kelvin ($200\text{ K} - 330\text{ K}$).
+   - Bila setiap potongan $256 \times 256$ direntangkan secara independen dengan $\frac{x - \min(x)}{\max(x) - \min(x)}$:
+     - Potongan yang berisi laut tenang bersih (nilai albedo rendah dan variasi sempit) akan "dipaksa" merentang dari 0 ke 1, sehingga noise sensor yang sangat halus tampak seperti pola kontras tinggi yang membingungkan model.
+     - Potongan yang sepenuhnya tertutup asap pekat tebal akan kehilangan informasi bahwa wilayah tersebut memiliki albedo tinggi yang seragam.
+2. **Artefak Jahitan pada Rekonstruksi Mosaik (*Seamline Artifacts*)**:
+   - Saat inferensi operasional, citra satu pulau (misalnya Kalimantan Tengah $500 \times 700$ piksel) dipotong menjadi petak-petak $256 \times 256$ dengan tumpang tindih (*overlap*).
+   - Jika model dilatih pada data yang dinormalisasi per potongan, probabilitas prediksi di batas potongan tidak akan bersambung mulus karena skala kontras tiap petak berbeda-beda. Rekonstruksi mosaik penuh akan menghasilkan batas garis jahitan (*checkerboard effect*). **[Literatur]**
+3. **Prinsip Normalisasi Proyek Upwind**:
+   - Dataset P3a Upwind (`D:\upwind_data\dataset_p3a_fisik`) menyimpan **nilai fisik murni tanpa peregangan**: kanal optik B01–B04 dalam albedo reflektansi kalibrasi header HSD, dan kanal termal B07 & B13 dalam Kelvin. **[Usulan desain]**
+   - Normalisasi hanya dilakukan pada tahap *data loader* menggunakan parameter skalar global (rata-rata dan simpangan baku) yang dihitung **hanya dari kumpulan data latih** (*training set only*) untuk mencegah kebocoran data (*data leakage*). **[Usulan desain]**
+
