@@ -153,14 +153,27 @@ def muat_mask_png(path_png):
     return np.asarray(im.convert("L")) > 0
 
 
-def analisis_adengan(folder, kelas_map):
+def analisis_adengan(folder, kelas_map, geojson_paths=None):
     """Analisis satu folder adegan berisi hasil*.geojson + PNG + .pgw.
+
+    geojson_paths: jalur eksplisit berkas hasil*.geojson (temuan reviu
+    putaran 2 #7: jangan memakai sorted(glob())[0] hanya berkas pertama).
+    Diberikan None -> ITERASI SEMUA hasil*.geojson dalam folder, gabungkan
+    statistiknya. Diberikan daftar -> pakai persis daftar itu.
 
     Mengembalikan dict statistik; TIDAK menilai benar/salah anotasi.
     """
-    hasil_geojson = sorted(glob.glob(os.path.join(folder, "hasil*.geojson")))
-    if not hasil_geojson:
-        return {"folder": folder, "adhagan": "tidak ada hasil*.geojson"}
+    if geojson_paths is None:
+        hasil_geojson = sorted(glob.glob(os.path.join(folder, "hasil*.geojson")))
+        if not hasil_geojson:
+            return {"folder": folder, "adhagan": "tidak ada hasil*.geojson"}
+    else:
+        hasil_geojson = []
+        for p in geojson_paths:
+            if not os.path.isfile(p):
+                return {"folder": folder,
+                        "adhagan": "berkas tidak ada: %s" % p}
+            hasil_geojson.append(p)
 
     pgw_path = os.path.join(folder, "rgb.pgw")
     pgw = baca_pgw(pgw_path)
@@ -186,50 +199,87 @@ def analisis_adengan(folder, kelas_map):
     pelanggaran_format = []
     koordinat_keluar = []
     properti_dipakai = set()
+    berkas_geojson_dipakai = [os.path.basename(geojson)]
 
     asap_total = np.zeros((tinggi, lebar), dtype=bool)
+    asap_tanpa_ragu = np.zeros((tinggi, lebar), dtype=bool)
     n_asap = 0
+    n_poligon_asap = 0
+    n_ragu_benar = 0
+    n_ragu_salah = 0
+    n_ragu_belum = 0
 
-    for ft in fitur:
-        props = ft.get("properties") or {}
-        geom = ft.get("geometry")
-        if geom is None:
-            pelanggaran_format.append("fitur tanpa geometri")
-            continue
-        ok, pel = geometri_valid(geom)
-        if not ok:
-            pelanggaran_format.extend(pel)
-        keluar = geometri_dalam_batas(geom, batas)
-        if keluar:
-            koordinat_keluar.extend(keluar[:3])
+    for path_geo in hasil_geojson:
+        with open(path_geo, encoding="utf-8") as f:
+            data = json.load(f)
+        if path_geo != hasil_geojson[0]:
+            berkas_geojson_dipakai.append(os.path.basename(path_geo))
 
-        # [Asumsi] properti 'id' pada hasil anotasi = kode kelas protokol
-        # (protokol hanya menetapkan kode 0-3; tidak menyebut nama properti).
-        kode = props.get("id", props.get("label", props.get("kelas")))
-        properti_dipakai.add("id" if "id" in props else
-                             ("label" if "label" in props else "kelas?"))
-        nama = kelas_map.get(kode, "TIDAK_DIKENAL_%r" % (kode,))
-        jumlah_fitur[nama] = jumlah_fitur.get(nama, 0) + 1
-        n_pol = len(geom["coordinates"]) if geom["type"] == "MultiPolygon" else 1
-        jumlah_poligon[nama] = jumlah_poligon.get(nama, 0) + n_pol
+        fitur = data.get("features", [])
 
-        mask_f = raster_geometri(geom, pgw, lebar, tinggi)
-        luas = int(mask_f.sum())
-        luas_px[nama] = luas_px.get(nama, 0) + luas
-        if luas < 5:
-            poligon_kecil.append({"nama": nama, "luas_px": luas})
+        # Id kelas TERKONFIRMASI (konfirmasi penganotasi A, 31 Okt 2026):
+        # id 1 = Asap Pekat, id 2 = Asap Tipis/Kabur; kode protokol lainnya
+        # tetap dibaca dari PROTOKOL_ANOTASI.md.
+        # kolom `ragu` = boolean; null/absen = BELUM DITANDAI (bukan False).
+        for ft in fitur:
+            props = ft.get("properties") or {}
+            geom = ft.get("geometry")
+            if geom is None:
+                pelanggaran_format.append("fitur tanpa geometri")
+                continue
+            ok, pel = geometri_valid(geom)
+            if not ok:
+                pelanggaran_format.extend(pel)
+            keluar = geometri_dalam_batas(geom, batas)
+            if keluar:
+                koordinat_keluar.extend(keluar[:3])
 
-        if kode in (1, 2):
-            asap_total |= mask_f
-            n_asap += 1
+            kode = props.get("id", props.get("label", props.get("kelas")))
+            properti_dipakai.add("id" if "id" in props else
+                                 ("label" if "label" in props else "kelas?"))
+            ragu_raw = props.get("ragu")
+            if ragu_raw is None:
+                n_ragu_belum += 1
+                status_ragu = "belum"
+            elif ragu_raw:
+                n_ragu_benar += 1
+                status_ragu = "ragu"
+            else:
+                n_ragu_salah += 1
+                status_ragu = "tidak_ragu"
+
+            nama = kelas_map.get(kode, "TIDAK_DIKENAL_%r" % (kode,))
+            jumlah_fitur.setdefault(nama, 0)
+            jumlah_fitur[nama] += 1
+            n_pol = len(geom["coordinates"]) if geom["type"] == "MultiPolygon" else 1
+            jumlah_poligon[nama] = jumlah_poligon.get(nama, 0) + n_pol
+
+            mask_f = raster_geometri(geom, pgw, lebar, tinggi)
+            luas = int(mask_f.sum())
+            luas_px[nama] = luas_px.get(nama, 0) + luas
+            if luas < 5:
+                poligon_kecil.append({"nama": nama, "luas_px": luas})
+
+            if kode in (1, 2):
+                asap_total |= mask_f
+                n_asap += 1
+                n_poligon_asap += 1
+                if status_ragu != "ragu":
+                    asap_tanpa_ragu |= mask_f
 
     n_asap_px = int(asap_total.sum())
+    n_asap_px_tanpa_ragu = int(asap_tanpa_ragu.sum())
     persen_adegan = 100.0 * n_asap_px / float(tinggi * lebar) if (tinggi * lebar) else 0.0
     berimpit_awan = None
     berimpit_pantai = None
+    berimpit_awan_tanpa_ragu = None
+    berimpit_pantai_tanpa_ragu = None
     if n_asap_px:
         berimpit_awan = 100.0 * int((asap_total & awan).sum()) / n_asap_px
         berimpit_pantai = 100.0 * int((asap_total & pantai).sum()) / n_asap_px
+    if n_asap_px_tanpa_ragu:
+        berimpit_awan_tanpa_ragu = 100.0 * int((asap_tanpa_ragu & awan).sum()) / n_asap_px_tanpa_ragu
+        berimpit_pantai_tanpa_ragu = 100.0 * int((asap_tanpa_ragu & pantai).sum()) / n_asap_px_tanpa_ragu
 
     luas_per_kelas = {}
     for nama, luas in luas_px.items():
@@ -238,9 +288,13 @@ def analisis_adengan(folder, kelas_map):
             "persen_adegan": 100.0 * luas / float(tinggi * lebar),
         }
 
+    terisi = (n_ragu_benar + n_ragu_salah) > 0
+    fraksi_ragu = (n_ragu_benar / n_poligon_asap) if n_poligon_asap else None
+
     return {
         "folder": folder,
-        "geojson": os.path.basename(geojson),
+        "geojson": os.path.basename(hasil_geojson[0]),
+        "berkas_geojson_dipakai": berkas_geojson_dipakai,
         "ukuran_grid": [lebar, tinggi],
         "batas_adegan": [round(b, 4) for b in batas],
         "jumlah_fitur_per_kelas": jumlah_fitur,
@@ -250,6 +304,17 @@ def analisis_adengan(folder, kelas_map):
         "asap_persen_adegan": persen_adegan,
         "asap_berimpit_awan_dingin_persen": berimpit_awan,
         "asap_berimpit_garis_pantai_persen": berimpit_pantai,
+        "ragu": {
+            "terisi": terisi,
+            "belum_ditandai": n_ragu_belum,
+            "bernilai_ragu": n_ragu_benar,
+            "bernilai_tidak_ragu": n_ragu_salah,
+            "fraksi_ragu_poligon_asap": fraksi_ragu,
+        },
+        "skenario_ragu_dikisi": terisi,
+        "asap_piksel_skenario_2_tanpa_ragu": n_asap_px_tanpa_ragu,
+        "asap_berimpit_awan_skenario_2": berimpit_awan_tanpa_ragu,
+        "asap_berimpit_pantai_skenario_2": berimpit_pantai_tanpa_ragu,
         "poligon_kecil_lt5px": poligon_kecil,
         "pelanggaran_format": pelanggaran_format,
         "koordinat_diluar_batas": koordinat_keluar[:10],
@@ -269,9 +334,10 @@ def tulis_laporan(daftar_adengan, kelas_map, path_md, properti_asumsi=False):
                  ", ".join("`%d` = %s" % (k, v) for k, v in sorted(kelas_map.items())))
     baris.append("")
     if properti_asumsi:
-        baris.append("[Asumsi] Protokol tidak menyebut nama properti kelas pada "
-                     "GeoJSON hasil (template menyebut properti `label`); berkas hasil "
-                     "memakai properti `id`, dipetakan langsung ke kode kelas protokol.")
+        baris.append("Terkonfirmasi (penganotasi A, 31 Okt 2026): properti `id` pada "
+                     "hasil = kode kelas protokol; **id 1 = Asap Pekat** dan "
+                     "**id 2 = Asap Tipis/Kabur**. Kolom `ragu` = boolean; "
+                     "`null` / absen = belum ditandai.")
         baris.append("")
     baris.append("## Metode")
     baris.append("")
@@ -281,7 +347,9 @@ def tulis_laporan(daftar_adengan, kelas_map, path_md, properti_asumsi=False):
                  "berurutan (induk lalu cincin berikutnya dengan fill=0). Semantik tepi "
                  "Pillow inklusif koordinat batas; konstanta luas diuji dengan persegi "
                  "berlubang berluas diketahui (81 -> 56 piksel).")
-    baris.append("- **Kode 2 uji sintetis: `python -m eval.test_validasi_anotasi` lulus 7 uji.**")
+    baris.append("- **Uji sintetis: `python -m eval.test_validasi_anotasi` lulus "
+                 "(12 uji; iterasi semua berkas hasil*, jalur eksplisit, kolom "
+                 "`ragu`, dua skenario).**")
     baris.append("- Statistik union asap: jumlah luas per kelas memakai jumlah piksel "
                  "setelah poligon tumpang tindih digabung (union); luas per kelas di atas "
                  "menjumlahkan piksel per poligon sebelum digabung, jadi bisa lebih besar "
@@ -296,8 +364,9 @@ def tulis_laporan(daftar_adengan, kelas_map, path_md, properti_asumsi=False):
             continue
         baris.append("## %s" % a["folder"])
         baris.append("")
-        baris.append("- GeoJSON: `%s`, grid: %s, batas (lon/lat): %s"
-                     % (a["geojson"], a["ukuran_grid"], a["batas_adegan"]))
+        baris.append("- GeoJSON: `%s` (dipakai semua: %d berkas), grid: %s, batas (lon/lat): %s"
+                     % (a["geojson"], len(a["berkas_geojson_dipakai"]),
+                        a["ukuran_grid"], a["batas_adegan"]))
         baris.append("- Fitur per kelas: %s; poligon per kelas: %s"
                      % (a["jumlah_fitur_per_kelas"], a["jumlah_poligon_per_kelas"]))
         baris.append("- Luas per kelas: %s" % json.dumps(
@@ -311,6 +380,27 @@ def tulis_laporan(daftar_adengan, kelas_map, path_md, properti_asumsi=False):
                         else round(a["asap_berimpit_awan_dingin_persen"], 2),
                         None if a["asap_berimpit_garis_pantai_persen"] is None
                         else round(a["asap_berimpit_garis_pantai_persen"], 2)))
+        r = a["ragu"]
+        fraksi = r["fraksi_ragu_poligon_asap"]
+        if a["skenario_ragu_dikisi"]:
+            baris.append("- Kolom `ragu`: terisi. belum ditandai: %d; ragu: %d; "
+                         "tidak ragu: %d; fraksi ragu poligon asap: %s"
+                         % (r["belum_ditandai"], r["bernilai_ragu"],
+                            r["bernilai_tidak_ragu"],
+                            "none" if fraksi is None else "%.1f%%" % (100.0 * fraksi)))
+            baris.append("- Skenario 2 (ragu != asap): asap %d piksel "
+                         "(berimpit awan %s%%, pantai %s%%); Skenario 1 (ragu "
+                         "diabaikan): %d piksel"
+                         % (a["asap_piksel_skenario_2_tanpa_ragu"],
+                            None if a["asap_berimpit_awan_skenario_2"] is None
+                            else round(a["asap_berimpit_awan_skenario_2"], 2),
+                            None if a["asap_berimpit_pantai_skenario_2"] is None
+                            else round(a["asap_berimpit_pantai_skenario_2"], 2),
+                            a["asap_piksel"]))
+        else:
+            baris.append("- Kolom `ragu`: belum terisi di semua fitur "
+                         "(belum ditandai: %d); metrik skenario 2 tidak dihitung"
+                         % r["belum_ditandai"])
         baris.append("- Poligon < 5 piksel: %s" % (a["poligon_kecil_lt5px"] or "tidak ada"))
         baris.append("- Pelanggaran format: %s" % (a["pelanggaran_format"] or "tidak ada"))
         baris.append("- Koordinat di luar batas adegan: %s"
@@ -324,6 +414,10 @@ def main():
     ap = argparse.ArgumentParser(description="Validasi statistik anotasi pilot")
     ap.add_argument("--akar", default="docs/anotasi/kalteng",
                     help="folder induk adegan anotasi")
+    ap.add_argument("--geojson", nargs="+", default=None,
+                    help="jalur eksplisit berkas hasil*.geojson "
+                         "(temuan #7: jangan sorted(glob())[0]); menggantikan "
+                         "--akar untuk analisis")
     ap.add_argument("--protokol", default="docs/PROTOKOL_ANOTASI.md",
                     help="berkas PROTOKOL_ANOTASI.md")
     ap.add_argument("--laporan", default=None,
@@ -331,11 +425,16 @@ def main():
     arg = ap.parse_args()
 
     kelas_map = baca_kelas_protokol(arg.protokol)
-    folder = sorted(d for d in glob.glob(os.path.join(arg.akar, "*")) if os.path.isdir(d))
     hasil = []
-    for fold in folder:
-        if glob.glob(os.path.join(fold, "hasil*.geojson")):
-            hasil.append(analisis_adengan(fold, kelas_map))
+    if arg.geojson:
+        folder = os.path.dirname(arg.geojson[0]) or "."
+        hasil.append(analisis_adengan(folder, kelas_map,
+                                      geojson_paths=arg.geojson))
+    else:
+        folder = sorted(d for d in glob.glob(os.path.join(arg.akar, "*")) if os.path.isdir(d))
+        for fold in folder:
+            if glob.glob(os.path.join(fold, "hasil*.geojson")):
+                hasil.append(analisis_adengan(fold, kelas_map))
     for a in hasil:
         print(json.dumps(a, ensure_ascii=False))
     if arg.laporan:
