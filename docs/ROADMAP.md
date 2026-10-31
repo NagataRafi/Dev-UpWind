@@ -60,7 +60,7 @@ flowchart TD
 
     subgraph FaseP3 ["Fase P3: Dataset & Model"]
         P3a["P3a: Perbaikan Dataset Satuan Fisik\n(15-Kanal, LOEO, Grid 1 km)"]
-        G1{"Gerbang G1\nDataset Lulus Uji & Reviu"}
+        G1{"Gerbang G1\nDataset Lulus Uji & Reviu<br><b>status: BELUM</b>\n(p3a-fisik jangkar H9, reviu 2026-10-31)"}
         P3b["P3b: Anotasi Label QGIS\n(Verifikasi Worldview & IoU 2 Orang)"]
         G2{"Gerbang G2\nKesepakatan Label Terukur"}
         G3{"Gerbang G3\nIzin Latih Pemilik (Lokal/Colab)"}

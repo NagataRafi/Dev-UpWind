@@ -29,6 +29,19 @@ Pada citra geostasioner Himawari (resolusi 0,5 km – 2 km), pembedaan asap gamb
 2. **Area Sangat Ragu (*Uncertain Areas*)**:
    Bila penganotasi tidak dapat memastikan apakah suatu piksel adalah kabut tipis atau pantulan tanah/kabut uap air alami, tandai poligon tersebut dengan atribut `ragu: true`. Poligon ini akan dieksklusi dari perhitungan rugi-rugi (*loss function*) model saat pelatihan agar tidak merusak konvergensi.
 
+### Skema Properti GeoJSON Hasil Anotasi (id, ragu)
+
+> [!NOTE]
+> Dikonfirmasi bersama penganotasi A pada 31 Okt 2026. Berlaku untuk berkas `hasil*.geojson`.
+
+| Properti | Tipe | Arti |
+| :--- | :--- | :--- |
+| `id` | integer | Kode kelas kolom "Kode" pada Bagian 1. **`1` = Asap Pekat, `2` = Asap Tipis/Kabur** (pemetaan terkonfirmasi). |
+| `ragu` | boolean | `true` = area ragu (Bagian 2 poin 2); `false` = ditandai tidak ragu; **`null` / absen = belum ditandai** (belum dinilai), diperlakukan bukan `false`. |
+
+- Statistik `eval/validasi_anotasi.py` membaca kedua properti: fraksi poligon asap bertanda `ragu: true` per adegan, dan dua skenario bila `ragu` terisi — (1) `ragu` diabaikan, (2) `ragu = bukan asap`.
+- Bila `ragu` belum terisi di seluruh poligon, laporan validasi menuliskannya secara eksplisit.
+
 ---
 
 ## 3. Aturan Konsistensi Dua Penganotasi (*Inter-Annotator Agreement*)

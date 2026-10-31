@@ -1,5 +1,14 @@
 # Tabel statistik laut per satelit (H8 vs H9) — dataset P3a fisik
 
+> [!CAUTION]
+> **TIDAK VALID untuk baris H9.** Baris H9 ("terkini_2026-10-23") dihitung dari
+> patch dataset v2 yang geolokasinya salah (jangkar kolom `_cari_col_lon`
+> melenceng ±12,25° pada citra multi-segmen Himawari-9; reviu putaran 2,
+> 31 Okt 2026). Angka "laut" pada baris H9 sampel area laut/pulau yang beda —
+> **jangan dipakai** sebagai perbandingan H8 vs H9. Statistik ulang harus
+> menunggu dataset v3 (jangkar sudah diperbaiki, penjaga geolokasi wajib
+> tiap build). Baris H8 masih sah untuk diskripsi internal H8.
+
 Sumber: piksel laut (garis pantai NE10m, tilereng 2 piksel) dalam kotak lat -4,0..-4,6, lon 113,8..115,9 (patch kalteng p05). B01 = median t0_B01_albedo; TB13 = median t0_B13_TB_kelvin hanya piksel TB13 > 280 K (cerah).
 
 **Peringatan**: statistik deskriptif saja. Sebab perbedaan (kalibrasi, geometri matahari, sunglint) **belum diuji**. Ini bukan klaim kesetaraan/identitas lintas satelit.
