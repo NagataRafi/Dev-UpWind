@@ -34,9 +34,16 @@ Sebelum memilih hari kandidat, ketersediaan data satelit mentah di repositori AW
 Bila hari-hari kandidat di bawah ini disetujui untuk diunduh pada fase mendatang:
 - **Jendela Jam Siang Aman (UTC):** Sekitar pukul **02:00 s.d. 07:00 UTC** (09:00 s.d. 14:00 WIB), dengan sudut elevasi matahari tinggi yang optimal untuk kanal tampak (B01–B04).
 - **Jeda Rutin JMA:** Jam **02:40 UTC** wajib dihindari karena merupakan jendela pemeliharaan internal satelit JMA (*housekeeping*) yang tidak menghasilkan citra (HTTP 404). Jam observasi yang disarankan: **03:00 UTC**, **04:00 UTC**, **05:00 UTC**, atau **06:00 UTC**. **[Usulan desain]**
-- **Perkiraan Ukuran Unduhan per Adegan:**
-  - Mengikuti pola 8 adegan pilot (total 4,19 GB untuk 8 adegan atau ~524 MB per adegan untuk Himawari-8 berkas FLDK penuh).
-  - Untuk Himawari-9 (hanya segmen S05 dan S06): ~70 MB per adegan.
+- **Penjelasan Selisih Ukuran Unduhan Himawari-8 (~524 MB) vs Himawari-9 (~70 MB):**
+  - **Verifikasi Arsip S3 (30 Okt 2026):** Pemeriksaan langsung melalui HTTP HEAD dan listing XML pada bucket AWS `noaa-himawari8` membuktikan bahwa Himawari-8 disimpan dalam format berkas tunggal cakupan bola bumi penuh (*unsegmented full disk* `S0101`). Berkas segmen seperti `S0510` atau `S0610` **TIDAK TERSEDIA** di AWS (mengembalikan HTTP 404 Not Found). Akibatnya, untuk Himawari-8 kita **wajib mengunduh berkas utuh `S0101`** (~524 MB per adegan untuk 1 bingkai kunci + 3 bingkai konteks).
+  - Sebaliknya, pada bucket AWS `noaa-himawari9`, data disimpan dalam format 10 segmen terpisah (`S0110` s.d. `S1010`), sehingga untuk Himawari-9 kita dapat mengunduh **hanya segmen S0510 dan S0610** yang mencakup wilayah Indonesia (~70 MB per adegan).
+- **Pembaruan Estimasi Kebutuhan Ruang Disk untuk 22 Hari Kandidat:**
+  - **Sudah Ada di Pilot:** 8 adegan (total 4,19 GB) telah tersimpan di disk `D:\upwind_data`.
+  - **Kandidat Tambahan Baru yang Belum Diunduh (16 adegan):**
+    - 14 adegan Himawari-8 (2015 s.d. 2019): $14 \times 524\text{ MB} = 7.336\text{ MB} \approx 7,16\text{ GiB}$ (wajib unduh berkas utuh `S0101`).
+    - 2 adegan Himawari-9 (2023-09-29 dan 2023-10-02): $2 \times 70\text{ MB} = 140\text{ MB} \approx 0,14\text{ GiB}$ (cukup segmen `S0510` + `S0610`).
+    - **Total Kebutuhan Tambahan Jika Diunduh Semua:** $\approx 7,30\text{ GiB}$.
+    - **Jika Dipilih Sub-Sampel Terarah (8–10 hari terbaik):** $\approx 4\text{ s.d. } 5\text{ GiB}$, masih aman di dalam sisa kuota partisi D: (~6 GiB).
 - **Batasan Operasional:** Tidak ada pengunduhan citra Himawari baru yang dijalankan pada tugas ini. **[Usulan desain]**
 
 ---

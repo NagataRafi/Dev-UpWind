@@ -10,10 +10,11 @@
 #/Arsitektur.md
 #/Agents.md
 #
-## Rahasia dan lingkungan
-#.env
-#.env.*
-#.venv/
+# Rahasia dan lingkungan
+.env
+.env.*
+!.env.example
+.venv/
 #
 ## Data mentah besar dan hasil unduhan
 #data/raw/
@@ -47,3 +48,6 @@ node_modules/
 
 # Dataset citra satelit besar — tetap tersimpan lokal, tidak masuk Git
 /data/raw/noaa-himawari8/
+
+# Berkas bantu GIS / QGIS
+*.aux.xml

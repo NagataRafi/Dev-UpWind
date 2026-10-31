@@ -7,15 +7,17 @@ import numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "pipeline")))
 from config import DATA_ROOT
 
-DIR_DATASET = os.path.join(DATA_ROOT, "dataset_p3a")
+DIR_DATASET = sys.argv[1] if len(sys.argv) > 1 else os.path.join(DATA_ROOT, "dataset_p3a")
 
-def main():
-    idx_path = os.path.join(DIR_DATASET, "dataset_index.json")
+def main(dataset_dir=None):
+    if dataset_dir is None:
+        dataset_dir = DIR_DATASET
+    idx_path = os.path.join(dataset_dir, "dataset_index.json")
     with open(idx_path, "r", encoding="utf-8") as f:
         items = json.load(f)
 
     print("=" * 70)
-    print("HASIL PENGUJIAN NILAI FISIK DATASET P3a (dataset_p3a)")
+    print(f"HASIL PENGUJIAN NILAI FISIK DATASET P3a ({os.path.basename(dataset_dir)})")
     print("=" * 70)
     print(f"Total potongan terdaftar: {len(items)}")
 
@@ -25,7 +27,7 @@ def main():
     means = np.zeros(15)
 
     for it in items:
-        npz_path = os.path.join(DIR_DATASET, it["patch_id"] + ".npz")
+        npz_path = os.path.join(dataset_dir, it["patch_id"] + ".npz")
         data = np.load(npz_path)
         feat = data["features"]
         mask = data["cloud_mask"]

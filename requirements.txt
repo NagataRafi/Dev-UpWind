@@ -1,0 +1,7 @@
+# Requirements untuk skrip aktif repositori Upwind (Laptop-1)
+# Dihasilkan dari pemindaian impor aktual (AST) pada skrip pipeline/ dan eval/
+# Catatan: versi terpasang di Laptop-1 (Python 3.14.7), belum diuji di Colab atau laptop-2
+
+numpy==2.5.2
+pillow==13.0.0
+python-dotenv==1.2.3
