@@ -278,17 +278,58 @@ def inv_px(info, la, lo):
     line = info["loff"] - 1.0 - (float(info.get("line0", 0) or 0)) - bb / dpp
     return line, col
 
+def _cari_line_lat(px, info, target_lat):
+    """Baris pertama (dari utara) yang lat pusat kolom tengah <= target_lat.
+
+    Biseksi pada peta maju (bukan balikan aproksimasi inv_px), seperti
+    metode reviu 2026-10-31 (recompute_patch.cari_crop).
+    """
+    lo, hi = 0, info["lines"] - 1
+    for _ in range(60):
+        mid = (lo + hi) // 2
+        v = px(mid, int(info["coff"]))[0]
+        if v is None or v > target_lat:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+def _cari_col_lon(px, info, target_lon):
+    """Kolom pertama yang lon pusat baris tengah >= target_lon."""
+    lo, hi = 0, info["cols"] - 1
+    for _ in range(60):
+        mid = (lo + hi) // 2
+        v = px(int(info["loff"]), mid)[1]
+        if v is None or v < target_lon:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
 def potong_lalo(info, plane, ltu, lsl, loB, loT):
-    """Potong plane ke kotak lat/lon; kembalikan (box, sub). box=(l0,l1,c0,c1)."""
-    la, ca = inv_px(info, ltu, loB)
-    lb, cb = inv_px(info, lsl, loT)
-    l0, l1 = sorted((int(la), int(lb)))
-    c0, c1 = sorted((int(ca), int(cb)))
-    l0, l1 = max(0, l0), min(info["lines"] - 1, l1)
-    c0, c1 = max(0, c0), min(info["cols"] - 1, c1)
+    """Potong plane ke kotak lat/lon; kembalikan (box, sub). box=(l0,l1,c0,c1).
+
+    Jangkar per tepi dari BISEKSI peta maju (_appendix reviu 2026-10-31),
+    bukan int(inv_px) pada sudut diagonal: daun baris/kolom pertama yang
+    pusatnya berada di dalam kotak. Potongan setengah-terbuka [l0:l1,
+    c0:c1] menghilangkan geseran 1-2 px akibat tepi inklusif + pembulatan
+    int pada versi lama.
+    """
+    px = buat_px(info)
+    n = info["lines"]
+    la_a, _ = px(int(n * 0.2), int(info["coff"]))
+    la_b, _ = px(int(n * 0.8), int(info["coff"]))
+    if la_a is None or la_b is None or la_b > la_a:
+        raise ValueError("baris tidak urut utara-ke-selatan bisa dipotong")
+    l0 = _cari_line_lat(px, info, ltu)
+    l1 = _cari_line_lat(px, info, lsl)
+    c0 = _cari_col_lon(px, info, loB)
+    c1 = _cari_col_lon(px, info, loT)
     if l1 - l0 < 2 or c1 - c0 < 2:
         raise ValueError("kotak di luar bidang")
-    return (l0, l1, c0, c1), plane[l0:l1 + 1, c0:c1 + 1].copy()
+    return (l0, l1, c0, c1), plane[l0:l1, c0:c1].copy()
 
 CASES = [
     ("asap_2019-09-05", "noaa-himawari8", "asap_2019-09-05"),

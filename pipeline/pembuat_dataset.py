@@ -150,6 +150,26 @@ def muat_satu_berkas_band(arg):
     
     return (time_str, band, info, plane, res)
 
+def saring_sentinel(info, counts):
+    """Piksel sentinel header -> NaN + jumlah, tanpa mengubah piksel valid.
+
+    Header HSD melaporkan nilai sentinel:
+    - count_value_outside_scan_pixels = 65534 (di luar bidang sapu)
+    - count_value_error_pixels = 65535 (galat pembacaan)
+    Batas saring = minimum dari nilai sentinel yang tersedia di header.
+    Mengembalikan (counts_float32_dengan_NaN, jumlah_piksel_sentinel).
+    """
+    ambang = [float(info[k]) for k in ("count_out", "count_err")
+              if info.get(k) not in (None, 0)]
+    if not ambang:
+        return counts.astype(np.float32), 0
+    batas = min(ambang)
+    c = counts.astype(np.float32)
+    mask = c >= batas
+    c[mask] = np.nan
+    return c, int(mask.sum())
+
+
 def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
     sid = sc["id"]
     sat = sc["sat"]
@@ -215,11 +235,14 @@ def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
         # Resampling 15 kanal ke grid bersama 1 km (H_target, W_target)
         kanals_resampled = []
         crop_t0_b13 = None
-        
-        for t_str, b in urutan_kanal:
+        sentinel_crop = {}
+
+        for (t_str, b), nama_kanal in zip(urutan_kanal, KANAL_DESKRIPSI):
             info, plane, res = loaded_bands[(t_str, b)]
             box, sub = potong_lalo(info, plane, ltu, lsl, loB, loT)
-            
+            sub, n_sentinel = saring_sentinel(info, sub)
+            sentinel_crop[nama_kanal] = n_sentinel
+
             # Konversi nilai fisik murni
             if b in (1, 2, 3, 4):
                 # Radiansi: Count * gain + offset
@@ -299,6 +322,7 @@ def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
                 "solar_zenith_angle": round(float(sza_deg), 2),
                 "daylight": bool(is_daylight),
                 "source_resolutions": source_res_map,
+                "sentinel_crop": sentinel_crop,
                 "b03_efektif": b03_efektif,
                 "shape": list(patch_feat.shape),
                 "channels": KANAL_DESKRIPSI
@@ -307,7 +331,9 @@ def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
             np.savez_compressed(
                 out_file,
                 features=patch_feat,
-                cloud_mask=patch_mask
+                cloud_mask=patch_mask,
+                solar_zenith_angle=np.float32(sza_deg),
+                daylight=np.bool_(is_daylight),
             )
             hasil_patches.append(meta)
             

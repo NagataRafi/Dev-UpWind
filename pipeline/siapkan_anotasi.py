@@ -216,6 +216,17 @@ def siapkan_paket_adegan(sid, sat, kt, img_pantai):
     print(f"  [OK] Verifikasi overlay garis pantai: {cek_path}")
 
 def main():
+    # --out <dir>: tulis paket ke <dir>/kalteng/<scene> (untuk salinan bersih
+    # penganotasi B); tanpa --out perilaku lama (docs/anotasi/kalteng).
+    out = None
+    argv = sys.argv[1:]
+    if "--out" in argv:
+        out = Path(argv[argv.index("--out") + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        anotasi_dir = out / "kalteng"
+        anotasi_dir.mkdir(parents=True, exist_ok=True)
+        global ANOTASI_DIR
+        ANOTASI_DIR = anotasi_dir
     ANOTASI_DIR.mkdir(parents=True, exist_ok=True)
     LAPORAN_DIR.mkdir(parents=True, exist_ok=True)
 
