@@ -15,6 +15,9 @@ Keputusan penting diberi awalan `KEPUTUSAN:`. Jam diambil dari jam sistem.
 
 2026-10-30 17:47 WIB (10:47 UTC) | Data dan citra / QA dan kejujuran (laptop-1) | P2 / P3 | Audit sampel SmokeViz di D:\smokeviz_sampel (21.510 berkas .tif, 7.839 pasangan data-truth cocok, data RGB float64 [0,1], truth int32 3 kanal kepadatan Heavy/Medium/Light, tanpa georeferensi/README/lisensi; lingkungan Python 3.14.7 + PyTorch 2.13.0 CPU terverifikasi) | docs/laporan/2026-10-30_audit-smokeviz.md, docs/laporan/smokeviz_sampel_heavy.png, docs/laporan/smokeviz_sampel_medium.png, docs/laporan/smokeviz_sampel_light.png, Changelog.md | Keputusan pengguna atas relevansi adaptasi transfer domain SmokeViz sebagai baseline RGB pembanding
 
+2026-10-28 19:49 WIB (12:49 UTC) | Evaluasi (laptop-2) | P3 | Perbaikan SyntaxError di eval/test_metrik.py (argumen posisional setelah kata kunci pada assertAlmostEqual baris 165 diganti msg=); 6 uji unit sintetis dijalankan dan lolos di Python 3.10.19 (LibreOffice): hari_berasap, hari_tanpa_asap, topeng_ragu, perakitan_mosaik, rekap_multi_seed, rekap_per_kejadian — Ran 6 tests in 0.002s OK | eval/test_metrik.py, Changelog.md | Uji dengan numpy belum dijalankan (numpy tidak terpasang di Python LibreOffice ini; modul sudah mendukung numpy bila tersedia)
+
+
 2026-10-27 11:00 WIB (04:00 UTC) | Keamanan / Repo (laptop-2) | Amankan .env | KEPUTUSAN: .env dicabut dari indeks git (git rm --cached), diabaikan kembali di .gitignore, dibuatkan template .env.example, dan Arsitektur.md di-rename menjadi ARSITEKTUR.md; PERINGATAN: kunci FIRMS_MAP_KEY wajib dirotasi oleh pengguna karena riwayat git lama pada commit 14e559f masih memuat berkas .env (riwayat tidak ditulis ulang sesuai aturan) | .env, .gitignore, .env.example, ARSITEKTUR.md, docs/RINGKAS_AGEN.md, docs/Pelajari.md, Changelog.md | Rotasi kunci FIRMS_MAP_KEY oleh pengguna di portal NASA FIRMS, dan penggabungan cabang laptop2/amankan-env oleh pengguna
 
 
