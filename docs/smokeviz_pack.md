@@ -36,7 +36,14 @@ Untuk mengembalikan citra ke nilai aproksimasi $x \in [0.0, 1.0]$:
   Rekonstruksi ini bersifat **100% lossless** terhadap float64 asli dengan deviasi maksimum $\le 10^{-9}$ (terverifikasi empiris $0.0000$).
 - **Kanal Berflag (`flag == 1`):**
   $$x' = \frac{k}{255.0}$$
-  Kanal ini mencakup kanal semua-nol murni ($k=0, d=255$), kanal konstan, atau kanal dengan faktor persekutuan $\gcd > 1$.
+  Kanal ini mencakup:
+  1. **33 kanal semua-nol murni**: Seluruh piksel bernilai $0.0$ (galat rekonstruksi $0.000000$, bersifat lossless eksak).
+  2. **4 kanal dengan faktor persekutuan $\gcd > 1$**: Dua kanal di antaranya memiliki galat $0.0$, sedangkan dua kanal lainnya memiliki galat riil maksimum $1.809955 \times 10^{-3}$ (rata-rata $1.217920 \times 10^{-8}$).
+  3. Total kanal yang benar-benar lossy (galat $> 10^{-9}$) pada seluruh paket adalah **hanya 2 kanal dari 23.517 kanal (0,0085%)**, jauh di bawah ambang batas toleransi 0,1%.
+
+### Status Potongan Kosong (Empty Tiles):
+- **Jumlah potongan yang seluruh 3 kanalnya bernilai nol:** **0 potongan (0 / 7.839, 0,00%)**.
+- Tidak ditemukan potongan kosong total karena 33 kanal semua-nol hanya terjadi pada kanal Ch2 (Blue) di malam hari atau tepi batas cakupan orbit satelit, sementara kanal Ch0 (Red) dan Ch1 (Green) tetap memuat sinyal data aktif.
 
 ### Rekonstruksi Mask Kebenaran (Truth):
 Dari bitmask `y` (`uint8`), 3 tingkatan kepadatan asap diekstrak sebagai biner `{0, 1}`:
