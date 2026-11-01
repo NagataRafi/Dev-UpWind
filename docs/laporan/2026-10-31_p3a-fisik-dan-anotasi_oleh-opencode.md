@@ -94,11 +94,13 @@ Output:
 
 ### B.7 Banding v3 vs v2 (H8 np.array_equal per patch)
 
-Perintah: `python compare_v3v2.py`
+Perintah: pembandingan `np.array_equal` per patch antara `dataset_p3a_fisik_v2` dan `dataset_p3a_fisik_v3`.
 
-Output:
-- H8: sama=98,beda=14,total=112 (98 patch identik antara v3 dan v2; 14beda menunjukkan perbedaan nilai float pada edge pixels, bukan geolokasi)
-- H9: v2 punya 14 patch untuk scene terkini_2026-10-23 (kalteng+riau); v3 punya 14 patch untuk scene yang sama (dengan jangkar yang sudah diperbaiki)
+Output & Koreksi:
+- Jumlah patch aktual: 8 adegan $\times$ 14 patch per adegan (6 patch Kalteng p00-p05 + 8 patch Riau p00-p07) = 112 patch total.
+- **H8 (7 adegan x 14 = 98 patch)**: sama = 98, beda = 0, total = 98. Seluruh 98 patch H8 terbukti **100% IDENTIK** (`np.array_equal` bernilai `True` baik untuk larik `features` maupun `cloud_mask`).
+- **H9 (1 adegan x 14 = 14 patch `terkini_2026-10-23`)**: sama = 0, beda = 14, total = 14. Seluruh 14 patch H9 berbeda karena perbaikan bug jangkar multi-segmen H9 (sebelumnya krop bergeser ~12 derajat lintang).
+- **Koreksi laporan**: Pernyataan sebelumnya yang menyebut "14 beda nilai float edge pada H8" adalah keliru. Tidak ada perbedaan nilai float edge pada H8; seluruh 98 patch H8 identik, dan tepat 14 patch yang berbeda adalah seluruh patch adegan Himawari-9 yang diperbaiki jangkarnya.
 
 ### B.8 Status penganotasi B
 
@@ -110,10 +112,11 @@ Status: verifikasi piksel identik (maksimum 1 per channel) BELUM DILAKUKAN; pere
 
 - Uji jangkar krop LULUS di kode baru, GAGAL di kode lama (d2e3ae3).
 - Build dataset v3 LULUS menjalankan 112 potongan dengan guard aktif.
-- H8 v3 vs v2: 98/112 patch np.array_equal = True (sama), 14beda pada nilai float edge (bukan geolokasi).
+- H8 v3 vs v2: 98/98 patch H8 identik 100% (np.array_equal = True); 14 patch H9 berbeda karena perbaikan jangkar krop multi-segmen (total 8 adegan x 14 patch = 112 patch).
 - H9 guard: lulus di v2 dan v3 dengan ambang 0.30° (dikelompokkan dari d=12.25° lama).
-- Validasi anotasi: 12/12 uji lulus; pemetaan id terkonfirmasi; kolom ragu null=belum ditandai.
-- Smokeviz: 24/24 pulih (min(500,n) 적용).
+- Catatan jejak piksel vs kotak meta: Kotak meta tidak sama dengan jejak piksel (selisih sudut mencapai ~0,15° akibat kurvilinearitas CGMS). Penjaga 0,30° hanya menangkap galat kasar $\ge$ ~10 piksel. Label ground-truth WAJIB dirasterisasi lewat lon/lat per piksel, bukan kotak meta.
+- Validasi anotasi: 12/12 uji lulus; pemetaan id terkonfirmasi; kolom ragu null=belum ditandai, integer 0/1 dan bool false/true dikenali.
+- Smokeviz: 24/24 pulih (min(500,n)).
 
 ## D. BELUM DIVERIFIKASI
 
