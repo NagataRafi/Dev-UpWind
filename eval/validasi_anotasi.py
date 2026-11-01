@@ -241,12 +241,17 @@ def analisis_adengan(folder, kelas_map, geojson_paths=None):
             if ragu_raw is None:
                 n_ragu_belum += 1
                 status_ragu = "belum"
-            elif ragu_raw:
+            elif ragu_raw is True or (isinstance(ragu_raw, (int, float)) and not isinstance(ragu_raw, bool) and ragu_raw == 1):
                 n_ragu_benar += 1
                 status_ragu = "ragu"
-            else:
+            elif ragu_raw is False or (isinstance(ragu_raw, (int, float)) and not isinstance(ragu_raw, bool) and ragu_raw == 0):
                 n_ragu_salah += 1
                 status_ragu = "tidak_ragu"
+            else:
+                pelanggaran_format.append(
+                    "nilai ragu %r tidak dikenal (harus boolean false/true atau integer 0/1, atau null)" % (ragu_raw,))
+                n_ragu_belum += 1
+                status_ragu = "belum"
 
             nama = kelas_map.get(kode, "TIDAK_DIKENAL_%r" % (kode,))
             jumlah_fitur.setdefault(nama, 0)
@@ -319,7 +324,52 @@ def analisis_adengan(folder, kelas_map, geojson_paths=None):
         "pelanggaran_format": pelanggaran_format,
         "koordinat_diluar_batas": koordinat_keluar[:10],
         "properti_kelas_dibaca": sorted(properti_dipakai),
+        "_asap_mask": asap_total,
     }
+
+
+def hitung_iou_mask(mask1, mask2):
+    """Hitung Intersection over Union (IoU) antara dua mask boolean numpy."""
+    irisan = int(np.logical_and(mask1, mask2).sum())
+    gabungan = int(np.logical_or(mask1, mask2).sum())
+    return (float(irisan) / float(gabungan)) if gabungan > 0 else 0.0
+
+
+def periksa_kemiripan_geometri_adegan(daftar_analisis, ambang_iou=0.9):
+    """Pemeriksaan geometri antar adegan tidak boleh hampir sama.
+
+    Bila IoU antar adegan > ambang_iou (default 0.9), menghasilkan catatan peringatan.
+    """
+    peringatan = []
+    n = len(daftar_analisis)
+    for i in range(n):
+        for j in range(i + 1, n):
+            a1 = daftar_analisis[i]
+            a2 = daftar_analisis[j]
+            m1 = a1.get("_asap_mask")
+            m2 = a2.get("_asap_mask")
+            if m1 is None or m2 is None:
+                continue
+            if m1.shape != m2.shape:
+                continue
+            if m1.sum() == 0 and m2.sum() == 0:
+                continue
+            iou = hitung_iou_mask(m1, m2)
+            if iou > ambang_iou:
+                nama_1 = os.path.basename(a1.get("folder", "adegan_1"))
+                nama_2 = os.path.basename(a2.get("folder", "adegan_2"))
+                pesan = (
+                    "PERINGATAN: Geometri asap antara adegan '%s' dan '%s' "
+                    "hampir sama (IoU = %.4f > %.2f). Periksa kemungkinan duplikasi anotasi!"
+                    % (nama_1, nama_2, iou, ambang_iou)
+                )
+                peringatan.append({
+                    "adegan_1": a1.get("folder"),
+                    "adegan_2": a2.get("folder"),
+                    "iou": iou,
+                    "peringatan": pesan,
+                })
+    return peringatan
 
 
 def tulis_laporan(daftar_adengan, kelas_map, path_md, properti_asumsi=False):
@@ -406,6 +456,15 @@ def tulis_laporan(daftar_adengan, kelas_map, path_md, properti_asumsi=False):
         baris.append("- Koordinat di luar batas adegan: %s"
                      % (a["koordinat_diluar_batas"] or "tidak ada"))
         baris.append("")
+
+    peringatan_kemiripan = periksa_kemiripan_geometri_adegan(daftar_adengan)
+    if peringatan_kemiripan:
+        baris.append("## Peringatan Kemiripan Geometri Antar-Adegan")
+        baris.append("")
+        for p in peringatan_kemiripan:
+            baris.append("- " + p["peringatan"])
+        baris.append("")
+
     with open(path_md, "w", encoding="utf-8") as f:
         f.write("\n".join(baris) + "\n")
 
@@ -436,7 +495,13 @@ def main():
             if glob.glob(os.path.join(fold, "hasil*.geojson")):
                 hasil.append(analisis_adengan(fold, kelas_map))
     for a in hasil:
-        print(json.dumps(a, ensure_ascii=False))
+        a_clean = {k: v for k, v in a.items() if not k.startswith("_")}
+        print(json.dumps(a_clean, ensure_ascii=False))
+    
+    peringatan = periksa_kemiripan_geometri_adegan(hasil)
+    for p in peringatan:
+        print(p["peringatan"])
+
     if arg.laporan:
         os.makedirs(os.path.dirname(arg.laporan) or ".", exist_ok=True)
         tulis_laporan(hasil, kelas_map, arg.laporan, properti_asumsi=True)
