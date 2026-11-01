@@ -29,6 +29,37 @@ Pada citra geostasioner Himawari (resolusi 0,5 km – 2 km), pembedaan asap gamb
 2. **Area Sangat Ragu (*Uncertain Areas*)**:
    Bila penganotasi tidak dapat memastikan apakah suatu piksel adalah kabut tipis atau pantulan tanah/kabut uap air alami, tandai poligon tersebut dengan atribut `ragu: true`. Poligon ini akan dieksklusi dari perhitungan rugi-rugi (*loss function*) model saat pelatihan agar tidak merusak konvergensi.
 
+### Skema Properti GeoJSON Hasil Anotasi (id, ragu)
+
+> [!NOTE]
+> Dikonfirmasi bersama penganotasi A pada 31 Okt 2026. Berlaku untuk berkas `hasil*.geojson`.
+
+| Properti | Tipe | Arti |
+| :--- | :--- | :--- |
+| `id` | integer (32 bit) | Kode kelas kolom "Kode" pada Bagian 1. **`1` = Asap Pekat, `2` = Asap Tipis/Kabur** (pemetaan terkonfirmasi). |
+| `ragu` | integer (32 bit) / boolean | Nilai integer `0` (atau `false`) = ditandai tidak ragu (yakin); `1` (atau `true`) = area ragu (Bagian 2 poin 2); **`null` / absen = belum ditandai** (belum dinilai), diperlakukan bukan `0`/`false`. |
+
+- Statistik `eval/validasi_anotasi.py` membaca kedua properti: fraksi poligon asap bertanda `ragu: 1`/`true` per adegan, dan dua skenario bila `ragu` terisi — (1) `ragu` diabaikan, (2) `ragu = bukan asap`.
+- Bila `ragu` belum terisi di seluruh poligon, laporan validasi menuliskannya secara eksplisit.
+
+#### Langkah Membuat Kolom `id` dan `ragu` di QGIS (Integer 32 bit)
+
+Karena berkas `template_anotasi_kalteng.geojson` kosong tidak membawa skema atribut bawaan, penganotasi wajib menambahkan atribut berikut sebelum menggambar poligon:
+1. Buka layer `template_anotasi_kalteng.geojson` di QGIS.
+2. Klik kanan layer $\to$ **Open Attribute Table** (atau tekan **F6**).
+3. Aktifkan **Toggle Editing** (ikon pensil atau **Ctrl+E**).
+4. Klik **New Field** (ikon kolom kuning atau **Ctrl+W**):
+   - Tambahkan field: **Name**: `id`, **Type**: `Integer (32 bit)`.
+   - Tambahkan field: **Name**: `ragu`, **Type**: `Integer (32 bit)`.
+5. Simpan penyuntingan dengan **Save Edits**.
+6. Saat menggambar poligon asap:
+   - Isi `id`: `1` (Asap Pekat) atau `2` (Asap Tipis/Kabur).
+   - Isi `ragu`: `0` (yakin/tidak ragu) atau `1` (ragu-ragu). Jangan dibiarkan `NULL`.
+
+> [!IMPORTANT]
+> **Rasterisasi Label ke Patch Model**: Kotak pembatas metadata (lon/lat min/max) tidak sama dengan jejak piksel aktual akibat kurvilinearitas proyeksi geosentris CGMS Himawari (selisih sudut mencapai ~0,15°). Penjaga 0,30° hanya menangkap galat kasar $\ge$ ~10 piksel. Oleh karena itu, label anotasi WAJIB dirasterisasi ke patch melalui koordinat bujur/lintang (lon/lat) per piksel, bukan lewat kotak pembatas meta.
+
+
 ---
 
 ## 3. Aturan Konsistensi Dua Penganotasi (*Inter-Annotator Agreement*)

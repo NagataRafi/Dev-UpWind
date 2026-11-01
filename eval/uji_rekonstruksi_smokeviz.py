@@ -11,7 +11,10 @@ def run_test():
     print(f"Total berkas data tersedia: {len(all_files)}")
 
     random.seed(42)
-    sample_files = random.sample(all_files, 500)
+    # Temuan reviu putaran 2: sampel tidak boleh melebihi jumlah berkas.
+    n_sampel = min(500, len(all_files))
+    sample_files = random.sample(all_files, n_sampel)
+    print(f"Jumlah berkas diuji (min(500, tersedia)): {n_sampel}")
 
     def read_tiff_data(fpath):
         with open(fpath, "rb") as f:
@@ -66,14 +69,15 @@ def run_test():
         if file_ok:
             perfect_files += 1
 
-    print("=== HASIL UJI REKONSTRUKSI RASIONAL SMOKEVIZ (500 SAMPEL, SEED 42) ===")
-    print(f"Berkas pulih sempurna (3 kanal sekaligus): {perfect_files} / 500 ({perfect_files / 500 * 100:.2f}%)")
-    print(f"Berkas gagal pulih (>= 1 kanal gagal): {500 - perfect_files} / 500 ({(500 - perfect_files) / 500 * 100:.2f}%)")
-    print(f"Kanal pulih: Ch0 (Red)={channel_success[0]}/500, Ch1 (Green)={channel_success[1]}/500, Ch2 (Blue)={channel_success[2]}/500")
-    print(f"Total kanal pulih: {sum(channel_success)} / 1500 ({sum(channel_success) / 1500 * 100:.2f}%)")
+    print("=== HASIL UJI REKONSTRUKSI RASIONAL SMOKEVIZ (%d SAMPEL, SEED 42) ===" % n_sampel)
+    print(f"Berkas pulih sempurna (3 kanal sekaligus): {perfect_files} / {n_sampel} ({perfect_files / n_sampel * 100:.2f}%)")
+    print(f"Berkas gagal pulih (>= 1 kanal gagal): {n_sampel - perfect_files} / {n_sampel} ({(n_sampel - perfect_files) / n_sampel * 100:.2f}%)")
+    print(f"Kanal pulih: Ch0 (Red)={channel_success[0]}/{n_sampel}, Ch1 (Green)={channel_success[1]}/{n_sampel}, Ch2 (Blue)={channel_success[2]}/{n_sampel}")
+    total_kanal = 3 * n_sampel
+    print(f"Total kanal pulih: {sum(channel_success)} / {total_kanal} ({sum(channel_success) / total_kanal * 100:.2f}%)")
     print("\nDistribusi penyebut d per kanal (Top 15 gabungan):")
     for d, cnt in d_counts.most_common(15):
-        print(f"  d = {d:3d} : {cnt:4d} kanal ({cnt / 1500 * 100:5.2f}%)")
+        print(f"  d = {d:3d} : {cnt:4d} kanal ({cnt / total_kanal * 100:5.2f}%)")
     
     print("\nDistribusi d per masing-masing kanal:")
     for c in range(3):
@@ -81,7 +85,7 @@ def run_test():
         top3 = d_per_channel[c].most_common(5)
         print(f"  {nama_ch}: " + ", ".join([f"d={d} ({n}x)" for d, n in top3]))
 
-    print(f"\nJumlah total kanal gagal: {len(failed_cases)} dari 1500 kanal ({len(failed_cases) / 1500 * 100:.2f}%)")
+    print(f"\nJumlah total kanal gagal: {len(failed_cases)} dari {total_kanal} kanal ({len(failed_cases) / total_kanal * 100:.2f}%)")
     if failed_cases:
         print("Sampel 5 kasus kegagalan rekonstruksi:")
         for fc in failed_cases[:5]:
