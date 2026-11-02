@@ -1,6 +1,6 @@
 # Laporan Kesepakatan Antar-Penganotasi (A vs B) pada Tiga Adegan Pilot Kalteng
 
-Tanggal: 2026-11-01. Cabang: `laptop1/kesepakatan`.  
+Tanggal: 2026-11-01 (Diperbarui: 2026-11-02). Cabang: `laptop1/kesepakatan`.  
 Sesuai format Bagian 11 (A-G) `docs/KONTEKS_DAN_LANGKAH.md`.
 
 ---
@@ -56,7 +56,9 @@ Tabel hasil metrik biner per adegan (grid 640x460 = 294.400 piksel):
 | Presisi A thd B ($|A \cap B| / |A|$) | 0,6582 (65,82%) | 0,9075 (90,75%) | 0,8972 (89,72%) | 0,8210 (82,10%) |
 | Recall A thd B ($|A \cap B| / |B|$) | 0,4062 (40,62%) | 0,4920 (49,20%) | 0,7090 (70,90%) | 0,5357 (53,57%) |
 | Selisih Luas (B - A) | +7.716 piksel | +56.977 piksel | +20.778 piksel | +28.490 piksel |
-| Selisih Luas Relatif (%) | **+62,06%** | **+84,46%** | **+26,55%** | **+57,69%** |
+| **Selisih Luas Relatif (%)** | **+62,06%** | **+84,46%** | **+26,55%** | **+57,69%** |
+
+*Temuan Karakteristik*: Penganotasi B secara sistematis menandai area asap yang jauh lebih luas dibandingkan A di seluruh adegan (selisih luas relatif +62,06%, +84,46%, dan +26,55%; rerata +57,69%). Hal ini tecermin dari recall B terhadap A yang tinggi (rerata 82,10%, mencapai 90,75% pada 14 Sep), sedangkan presisi B terhadap A berada pada tingkat sedang (rerata 53,57%). B mencakup hampir seluruh wilayah yang dilihat A ditambah batas luar bulu asap yang jauh lebih lebar.
 
 *Catatan penting*: Evaluasi ini dilakukan pada **tiga adegan pilot** secara **biner** (asap vs bukan asap), dan **tidak ada ambang batas kelulusan atau kegagalan** yang diterapkan.
 
@@ -64,7 +66,16 @@ Tabel hasil metrik biner per adegan (grid 640x460 = 294.400 piksel):
 
 ### 3. Sensitivitas Toleransi Batas (Dilasi 2 Piksel / `ImageFilter.MaxFilter(5)`)
 
-Dihitung untuk mengukur pengaruh ketidakpastian batas difus bulu asap (*smoke plume boundary*):
+Dihitung untuk mengukur pengaruh ketidakpastian batas difus bulu asap (*diffuse smoke plume boundary*).
+
+**Rumus Persis**:
+Toleransi batas memperluas batas masker menggunakan filter maksimum bujur sangkar $5 \times 5$ (radius $r = 2$ piksel):
+$$\text{dilasi}(A) = \text{MaxFilter}(A, 5), \quad \text{dilasi}(B) = \text{MaxFilter}(B, 5)$$
+$$\text{Irisan}_{\text{tol}} = |(\text{dilasi}(A) \cap B) \cup (A \cap \text{dilasi}(B))|$$
+$$\text{Gabungan}_{\text{dasar}} = |A \cup B|$$
+$$\text{IoU}_{\text{toleransi\_dua\_arah}} = \frac{\text{Irisan}_{\text{tol}}}{\text{Gabungan}_{\text{dasar}}}$$
+
+*Catatan Metodologis*: Metrik ini adalah ukuran heuristik sensitivitas ketidakpastian batas difus, bukan ukuran kesepakatan biner standar. Penyebut menggunakan gabungan asli $|A \cup B|$ tanpa dilasi agar nilai tetap terikat pada rentang $[0, 1]$. Metrik kanonik kesepakatan tetap berpatokan pada IoU dasar tanpa toleransi.
 
 | Parameter | `asap_2019-09-05` | `asap_2019-09-14` | `terkini_2026-10-23` | Rata-rata | Penjelasan Arah |
 |---|---|---|---|---|---|
@@ -72,53 +83,83 @@ Dihitung untuk mengukur pengaruh ketidakpastian batas difus bulu asap (*smoke pl
 | IoU setelah Masker A didilasi (+2 px) | 0,3678 | 0,4998 | 0,6598 | 0,5091 | Piksel B diuji terhadap batas A yang diperluas 2 px |
 | IoU setelah Masker B didilasi (+2 px) | 0,3465 | 0,4662 | 0,6562 | 0,4896 | Piksel A diuji terhadap batas B yang diperluas 2 px |
 | **IoU toleransi dua arah** | **0,4782** | **0,5200** | **0,7021** | **0,5668** | Irisan diperlonggar jika jatuh dalam radius 2 px |
-| Recall B thd A setelah B didilasi | 0,7764 | 0,9370 | 0,9327 | 0,8820 | Cakupan B terhadap A meningkat signifikan |
+| Recall B thd A setelah B didilasi | 0,7764 | 0,9370 | 0,9327 | 0,8820 | Cakupan B terhadap A meningkat jika toleransi 2 px |
 
 ---
 
-### 4. Skenario Penapisan Ragu
+### 4. Uji Sensitivitas Pergeseran Integer $[-12, 12]$ Piksel
 
-- **Penganotasi A**: Seluruh poligon memiliki `ragu = 0` (integer).
-- **Penganotasi B**: Berkas 5 Sep tanpa kolom `ragu` (diperlakukan tidak ditandai / tidak ragu); berkas 14 Sep dan 23 Okt memiliki kolom `ragu = 0` pada semua fitur.
-- **Hasil**: Tidak ada satu pun fitur bernilai `ragu = 1` pada kedua penganotasi. Akibatnya, masker penapisan ragu identik 100% dengan masker biner, dan nilai metrik yang dihasilkan **identik persis** dengan Tabel Biner Utama.
+Mencari pergeseran $(dx, dy)$ integer pada masker B yang memaksimalkan IoU terhadap A (tanpa wrap-around; piksel yang keluar grid dibuang):
 
----
+| Adegan | IoU Dasar $(0, 0)$ | IoU Maksimum | Pergeseran Optimal B $(dx, dy)$ | Estimasi Ofset B thd A | Kenaikan IoU |
+|---|---|---|---|---|---|
+| `asap_2019-09-05` | **0,3354** | **0,3354** | $(0, 0)$ | $(0, 0)$ | +0,0000 (tidak ada kenaikan) |
+| `asap_2019-09-14` | **0,4685** | **0,4946** | $(-12, -12)$ | $(+12, +12)$ | +0,0261 (+2,61%) |
+| `terkini_2026-10-23` | **0,6557** | **0,6598** | $(-5, +1)$ | $(+5, -1)$ | +0,0041 (+0,41%) |
 
-### 5. Analisis Per-ID [Asumsi: arti ID B belum dikonfirmasi]
-
-> [!NOTE]
-> Penganotasi A menggunakan protokol kanonik: ID 1 = Asap Pekat, ID 2 = Asap Tipis/Kabur.  
-> Arti nilai properti ID pada penganotasi B **belum dikonfirmasi secara resmi** `[Asumsi]`. Analisis ini disajikan hanya sebagai informasi awal, bukan hasil kesepakatan utama.
-
-- **Adegan `asap_2019-09-05`**:
-  - ID 1: Luas A = 4.285 px, Luas B = 7.167 px, Irisan = 3.650 px, **IoU = 0,4678**, Dice = 0,6374.
-  - ID 2: Luas A = 8.182 px, Luas B = 13.162 px, Irisan = 2.130 px, **IoU = 0,1109**, Dice = 0,1996.
-  - Matriks Silang (A $\times$ B):
-    - $A_1 \cap B_1 = 3.650$ piksel
-    - $A_1 \cap B_2 = 295$ piksel
-    - $A_2 \cap B_1 = 2.246$ piksel
-    - $A_2 \cap B_2 = 2.130$ piksel
-
-- **Adegan `asap_2019-09-14`**:
-  - Penganotasi B hanya menandai seluruh 7 fiturnya dengan `id = 1` (Luas B = 124.438 px; Luas $B_2 = 0$).
-  - ID 1: Luas A = 56.137 px, Luas B = 124.438 px, Irisan = 53.091 px, **IoU = 0,4165**, Dice = 0,5880.
-  - ID 2: Luas A = 11.427 px, Luas B = 0 px, Irisan = 0 px, **IoU = 0,0000**, Presisi = None.
-  - Matriks Silang (A $\times$ B):
-    - $A_1 \cap B_1 = 53.091$ piksel; $A_1 \cap B_2 = 0$ piksel
-    - $A_2 \cap B_1 = 8.228$ piksel; $A_2 \cap B_2 = 0$ piksel
-
-- **Adegan `terkini_2026-10-23`**:
-  - Penganotasi A hanya menandai seluruh 5 fiturnya dengan `id = 1` (Luas A = 78.253 px; Luas $A_2 = 0$).
-  - Penganotasi B menandai 5 fitur `id = 1` (73.584 px) dan 5 fitur `id = 2` (25.641 px).
-  - ID 1: Luas A = 78.253 px, Luas B = 73.584 px, Irisan = 65.632 px, **IoU = 0,7613**, Dice = 0,8645.
-  - ID 2: Luas A = 0 px, Luas B = 25.641 px, Irisan = 0 px, **IoU = 0,0000**, Recall = None.
-  - Matriks Silang (A $\times$ B):
-    - $A_1 \cap B_1 = 65.632$ piksel; $A_1 \cap B_2 = 4.774$ piksel
-    - $A_2 \cap B_1 = 0$ piksel; $A_2 \cap B_2 = 0$ piksel
+*Catatan*: Hasil pergeseran ini dilaporkan semata-mata sebagai uji sensitivitas spasial geometris, tanpa ditafsirkan sebagai bukti pergeseran render alas fisik.
 
 ---
 
-### 6. Peta Ketidaksepakatan Spasial PNG
+### 5. IoU Antar-Adegan (Deteksi Kemiripan Poligon Lintas Hari)
+
+Dihitung untuk memeriksa independensi delineasi antar-adegan pada masing-masing penganotasi:
+
+| Pasangan Adegan | IoU Penganotasi A | IoU Penganotasi B |
+|---|---|---|
+| `asap_2019-09-05` vs `asap_2019-09-14` | 0,0883 (8,83%) | 0,1174 (11,74%) |
+| `asap_2019-09-05` vs `terkini_2026-10-23` | 0,1100 (11,00%) | 0,1326 (13,26%) |
+| **`asap_2019-09-14` vs `terkini_2026-10-23`** | **0,5251 (52,51%)** | **0,6763 (67,63%)** |
+
+*Temuan*: Terdapat tumpang tindih spasial yang sangat tinggi antara adegan 14 September dan 23 Oktober pada kedua penganotasi (IoU A = 52,51% dengan irisan 50.167 px; IoU B = 67,63% dengan irisan 90.162 px). Penyebab tingginya kemiripan ini belum diketahui secara pasti: apakah karena pola sebaran asap nyata yang berulang pada area yang sama di Kalimantan Tengah, atau akibat salinan poligon dari sesi anotasi sebelumnya.
+
+---
+
+### 6. Uji Isi Citra (*Content Verification* / Matriks Luminans RGB)
+
+Pengujian kontras luminans ($Y = 0.299 R + 0.587 G + 0.114 B$) di dalam vs di luar masker pada ketiga citra harian `rgb.png` (commit `5064f3c`):
+
+- **Matriks Selisih Luminans Penganotasi A ($\Delta = \mu_{\text{in}} - \mu_{\text{out}}$)**:
+  | Anotasi \ Citra | Citra `2019-09-05` | Citra `2019-09-14` | Citra `2026-10-23` |
+  |---|---|---|---|
+  | Anotasi `2019-09-05` | +12,23 | +13,25 | +27,43 |
+  | Anotasi `2019-09-14` | +17,89 | +37,16 | +50,54 |
+  | Anotasi `2026-10-23` | +7,39 | +31,24 | +52,86 |
+
+- **Matriks Selisih Luminans Penganotasi B ($\Delta = \mu_{\text{in}} - \mu_{\text{out}}$)**:
+  | Anotasi \ Citra | Citra `2019-09-05` | Citra `2019-09-14` | Citra `2026-10-23` |
+  |---|---|---|---|
+  | Anotasi `2019-09-05` | +4,74 | +10,27 | +33,58 |
+  | Anotasi `2019-09-14` | +14,96 | +29,83 | +51,17 |
+  | Anotasi `2026-10-23` | +13,57 | +29,66 | +45,93 |
+
+*Penilaian Hasil Uji Isi*: Hasil uji ini dinyatakan **tidak meyakinkan** (*inconclusive*). Hal ini disebabkan oleh kondisi atmosfer adegan `terkini_2026-10-23` yang didominasi oleh tutupan awan putih tebal di seluruh wilayah Kalimantan Tengah ($\mu_{\text{out}} = 95\text{--}108$), sehingga nilai luminans di seluruh kolom 23 Oktober mendominasi seluruh baris anotasi secara artifisial, terlepas dari adegan sumber poligon tersebut.
+
+---
+
+### 7. Jalur Citra Tertanam pada Berkas Proyek `.qgz`
+
+Pemeriksaan XML `.qgs` menunjukkan:
+- Proyek A adegan 14 Sep (`anoatsi_asap_2019-09-14.qgz`): lapisan `rgb` merujuk ke `../terkini_2026-10-23/rgb.png`.
+- Proyek B adegan 14 Sep (`hasil_anotasi_kalteng_B.qgz`): lapisan `rgb` merujuk ke `../asap_2019-09-05/rgb.png`.
+- Berkas `B_dari_teman\asap_2019-09-05\rgb.png` tidak ditemukan di media penyimpanan.
+
+*Catatan*: Keberadaan jalur relatif lintas folder pada proyek QGIS belum terbukti berarti salah alas secara fisik di laptop penganotasi, karena penautan lapisan latar belakang di QGIS dapat terjadi akibat pemindahan folder atau penyimpanan ulang proyek (*broken relative path link*).
+
+---
+
+### 8. Analisis Per-ID
+
+- **`asap_2019-09-05`**: Penganotasi A (ID 1: 8 poligon, ID 2: 8 poligon), Penganotasi B (ID 1: 15 poligon, ID 2: 6 poligon).
+  - IoU ID 1: 0,3055; IoU ID 2: 0,0864.
+- **`asap_2019-09-14`**: Penganotasi B hanya menggunakan ID 1 pada seluruh 7 poligon (0 poligon ID 2).
+- **`terkini_2026-10-23`**: Penganotasi A hanya menggunakan ID 1 pada seluruh 5 poligon (0 poligon ID 2).
+
+*Kesimpulan*: Karena penganotasi B pada 14 Sep dan penganotasi A pada 23 Okt hanya menggunakan satu kelas ID (ID 1), evaluasi IoU per-ID tidak informatif untuk mengukur pemisahan kelas pekat vs tipis pada data pilot ini.
+
+---
+
+### 9. Peta Ketidaksepakatan Spasial PNG
 
 Disimpan di luar repo pada `D:\upwind_data\anotasi_pilot\kesepakatan\`:
 - Skema warna:
@@ -127,9 +168,13 @@ Disimpan di luar repo pada `D:\upwind_data\anotasi_pilot\kesepakatan\`:
   - **Oranye Amber (255, 170, 0)**: Hanya penganotasi A ($A \setminus B$)
   - **Merah Terang (255, 60, 60)**: Hanya penganotasi B ($B \setminus A$)
 - Berkas yang dihasilkan (dimensi 640x460):
-  - `peta_kesepakatan_asap_2019-09-05.png` (6.791 bytes, SHA256: `1B37C5E914D79B89C616BA7C750887762521191F3535EF3EC49CAB63462AE472`)
-  - `peta_kesepakatan_asap_2019-09-14.png` (8.323 bytes, SHA256: `DAA237606AFBB167B7372C0B82ED73B045114A7478E43B0A982B85C4262A7458`)
-  - `peta_kesepakatan_terkini_2026-10-23.png` (7.471 bytes, SHA256: `5BF66418D1DA943428E320BAA45E34F05B0D2121822CA57ED2A49B8C73B6E67E`)
+  - `peta_kesepakatan_asap_2019-09-05.png` (6.791 B, SHA256: `1B37C5E914D79B89C616BA7C750887762521191F3535EF3EC49CAB63462AE472`)
+  - `peta_kesepakatan_asap_2019-09-14.png` (8.323 B, SHA256: `DAA237606AFBB167B7372C0B82ED73B045114A7478E43B0A982B85C4262A7458`)
+  - `peta_kesepakatan_terkini_2026-10-23.png` (7.471 B, SHA256: `5BF66418D1DA943428E320BAA45E34F05B0D2121822CA57ED2A49B8C73B6E67E`)
+- Berkas panel overlay pendukung:
+  - `panel_overlay_A.png` (Grid 3x3 anotasi A pada 3 citra rgb)
+  - `panel_overlay_B.png` (Grid 3x3 anotasi B pada 3 citra rgb)
+  - `overlay_AB_asap_2019-09-05.png`, `overlay_AB_asap_2019-09-14.png`, `overlay_AB_terkini_2026-10-23.png`
 
 ---
 
@@ -137,44 +182,43 @@ Disimpan di luar repo pada `D:\upwind_data\anotasi_pilot\kesepakatan\`:
 
 1. **Worktree Bersih**: Worktree `C:\Users\ADMIN\kesepakatan` dibuat dari `origin/main` tanpa menyentuh repositori utama `C:\Users\ADMIN\upwind_proj` atau direktori terlarang `D:\upwind_proj`.
 2. **Hanya Membaca Data B**: Direktori `D:\upwind_data\anotasi_pilot\B_dari_teman` diakses hanya untuk dibaca dan disalin ke repo, tanpa memodifikasi berkas sumbernya.
-3. **Modul Kesepakatan**: Dibuat berkas `eval/kesepakatan.py` yang menggunakan ulang fungsi rasterisasi Pillow dari `eval/validasi_anotasi.py` dengan jalur berkas eksplisit dan semantik setengah-terbuka yang konsisten.
-4. **Uji Sintetis**: Berkas `eval/test_kesepakatan.py` dibuat dengan 7 kasus uji:
+3. **Modul Kesepakatan**: Berkas `eval/kesepakatan.py` diperbarui dengan fungsi pencarian pergeseran optimal `cari_geseran_terbaik` (rentang integer $[-12, 12]$, tanpa wrap-around) dan docstring rumus analitik toleransi dua arah.
+4. **Uji Sintetis**: Berkas `eval/test_kesepakatan.py` memuat 8 kasus uji:
    - Kasus analitik dua kotak tumpang-tindih (IoU = 1/3, Dice = 0.50).
    - Kasus identik $A = B$ (IoU = 1.00, Dice = 1.00).
    - Kasus keduanya tanpa asap (IoU = None, Dice = None).
    - Kasus salah satu kosong pembagian nol (IoU = 0.00, presisi/recall = None).
-   - Kasus poligon berlubang (*polygon with hole*) (IoU = 0.8421).
-   - Uji fungsi sensitivitas toleransi 2 px (`ImageFilter.MaxFilter(5)`).
-   - Uji pembuatan dan integritas citra peta ketidaksepakatan PNG.
-   - Hasil uji: `python -m unittest eval/test_kesepakatan.py` $\to$ **Ran 7 tests in 0.214s, OK**.
-5. **Reproduksibilitas Repositori**: Berkas GeoJSON B disalin ke dalam struktur pohon dokumen:
+   - Kasus poligon berlubang (*polygon with hole*) (IoU = 0.84).
+   - Uji sensitivitas toleransi 2 px dengan nilai analitik (IoU 1.0 untuk selisih 1 px; IoU 11/13 untuk selisih 3 px).
+   - Uji pergeseran dan pemulihan sintetis (persegi digeser dx=3, dy=2 pulih tepat IoU 1.0 pada dx=-3, dy=-2).
+   - Uji pembuatan peta ketidaksepakatan PNG.
+   - Hasil uji: `python -m unittest discover eval -p "test_*.py"` $\to$ **Ran 43 tests in 1.108s, OK**.
+5. **Reproduksibilitas Repositori**: Berkas GeoJSON B disalin ke pohon dokumen:
    - `docs/anotasi/kalteng/asap_2019-09-05/penganotasi_B/hasil_anotasi_kalteng_B.geojson` (SHA256: `9C6B87158642FDF91CF2308ED6A5FA56445FD4C74F776837572A2871B4A7FBCE`)
    - `docs/anotasi/kalteng/asap_2019-09-14/penganotasi_B/hasil_anotasi_kalteng_B.geojson` (SHA256: `AAFE7DE7CDA428654CFFA3E564EEE6885630A2ADD0251B2E32FA09EB431411C6`)
    - `docs/anotasi/kalteng/terkini_2026-10-23/penganotasi_B/hasil_anotasi_kalteng_B.geojson` (SHA256: `DFE1AD7D730F6884DC0588A8D81D1E0B055F4D4F482496038D172829EE0215FB`)
-   - Tidak ada berkas sementara GIS (`*.qgz`, `*.qmd`, `*.aux.xml`, `*.shp`, `*.dbf`) yang ikut terlacak ke git.
 
 ---
 
 ## D. BELUM DIVERIFIKASI / TIDAK DIKERJAKAN
 
 1. **Arti Properti ID Penganotasi B**: BELUM DIVERIFIKASI apakah penganotasi B mengikuti kode kelas protokol kanonik (1 = pekat, 2 = tipis) atau sistem penomoran lain.
-2. **Kesamaan Alas Render PNG**: BELUM DAPAT DIBUKTIKAN secara independen apakah penganotasi A dan B menggambar di atas alas citra PNG yang persis sama. Catatan dari penyelidikan sebelumnya menunjukkan alas yang dibagikan ke B berasal dari arsip render lama (`5064f3c`). Hal ini dicatat sebagai **pertanyaan terbuka**.
-3. **Ambang Kelulusan / Kegagalan**: TIDAK DIKERJAKAN, karena tugas ini secara eksplisit melarang penetapan ambang lulus/gagal semu pada data kesepakatan manusia pilot 3 adegan.
+2. **Salinan Fisik di Laptop Teman**: BELUM DIVERIFIKASI berkas apa yang secara fisik terbuka di layar laptop teman saat mendelineasi poligon, karena media penyimpanan lokalnya tidak pernah disalin langsung.
+3. **Penyebab Kemiripan Tinggi 14 Sep vs 23 Okt**: BELUM DIVERIFIKASI apakah kemiripan geometris disebabkan oleh kebakaran nyata di lokasi yang sama atau salinan poligon.
+4. **Ambang Kelulusan / Kegagalan**: TIDAK DIKERJAKAN, karena tugas ini secara eksplisit melarang penetapan ambang lulus/gagal semu pada data kesepakatan manusia pilot 3 adegan.
 
 ---
 
 ## E. Penyimpangan dari Tugas
 
-Nihil. Seluruh langkah 1 hingga 6 diselesaikan sesuai instruksi penugasan tanpa penyimpangan.
+Nihil. Seluruh pengujian diselesaikan sesuai instruksi penugasan tanpa penyimpangan.
 
 ---
 
 ## F. Dampak ke Gerbang
 
-1. **Batas Atas Realistis Evaluasi Model [Asumsi]**:
-   Rata-rata kesepakatan biner antar-manusia adalah **IoU = 0,4865 (48,65%)** dan **Dice = 0,6441 (64,41%)**, atau **0,5668 (56,68%)** dengan toleransi batas 2 piksel. Angka ini menjadi batas atas realistis (*realistic upper bound*) `[Asumsi]` bagi ekspektasi performa model segmentasi (U-Net/SmokeViz), mengingat batas difus asap memiliki variabilitas interpretasi antar-manusia hingga selisih luas rata-rata +57,69%.
-2. **Karakteristik Penganotasi**: Penganotasi B secara konsisten menandai area asap yang jauh lebih luas dibandingkan A (Recall B thd A rata-rata 82,10%, namun Presisi B thd A hanya 53,57%). B menangkap sebagian besar asap yang dilihat A ditambah batas tepi bulu asap yang jauh lebih lebar.
-3. **Gerbang G2**: Tidak ada gerbang yang dinyatakan gagal atau ditutup; metrik ini memberikan konteks acuan sebelum melangkah ke pelatihan model pada tahap berikutnya.
+1. **Karakteristik Penganotasi**: Penganotasi B secara konsisten menandai area asap yang jauh lebih luas dibandingkan A (Recall B thd A rata-rata 82,10%, namun Presisi B thd A hanya 53,57%). B menangkap sebagian besar asap yang dilihat A ditambah batas tepi bulu asap yang jauh lebih lebar.
+2. **Gerbang G2**: Tidak ada gerbang yang dinyatakan gagal atau ditutup; metrik ini memberikan konteks acuan sebelum melangkah ke pelatihan model pada tahap berikutnya.
 
 ---
 

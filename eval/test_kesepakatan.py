@@ -6,8 +6,9 @@ Menguji kasus sintetis:
 2. Kasus lubang (donut / polygon with holes).
 3. Kasus tidak ada asap (metrik dilaporkan sebagai None, bukan 0 atau 1).
 4. Kasus identik A = B menghasilkan IoU 1.0.
-5. Uji sensitivitas toleransi pelebaran 2 piksel.
-6. Uji pembuatan peta ketidaksepakatan PNG.
+5. Uji sensitivitas toleransi pelebaran 2 piksel (analitik).
+6. Uji pergeseran masker dan pemulihan sintetis (persegi digeser dx=3, dy=2 pulih IoU 1.0).
+7. Uji pembuatan peta ketidaksepakatan PNG.
 """
 import os
 import sys
@@ -22,6 +23,8 @@ from eval.kesepakatan import (
     hitung_sensitivitas_toleransi,
     buat_peta_ketidaksepakatan,
     muat_mask_geojson,
+    geser_mask,
+    cari_geseran_terbaik,
 )
 
 
@@ -141,27 +144,64 @@ class TestKesepakatan(unittest.TestCase):
         self.assertAlmostEqual(res["presisi_b_thd_a"], 0.84, places=6)
         self.assertEqual(res["recall_b_thd_a"], 1.0)
 
-    def test_sensitivitas_toleransi(self):
-        """Dua persegi yang terpisah jarak 1 piksel:
+    def test_sensitivitas_toleransi_analitik(self):
+        """Uji nilai analitik toleransi dua arah radius 2 piksel (filter_size=5).
 
-        A: [50:100, 50:100], B: [50:100, 101:151].
-        Irisan eksak = 0 -> IoU dasar = 0.0.
-        Dengan toleransi MaxFilter(5) (dilasi 2 px), mereka beririsan -> IoU > 0.
+        Kasus 1: Persegi 10x10 digeser 1 px ke kanan.
+        A: [10:20, 10:20], B: [10:20, 11:21].
+        Luas A = 100, Luas B = 100.
+        Irisan dasar = 90, Gabungan dasar = 110. IoU dasar = 90/110 ~ 0.818182.
+        Karena simpangan 1 px <= toleransi 2 px:
+        dilasi(A) melingkupi seluruh B (100 px), dan dilasi(B) melingkupi seluruh A (100 px).
+        irisan_toleransi = A U B = 110 px.
+        IoU toleransi dua arah analitik = 110 / 110 = 1.0.
+
+        Kasus 2: Persegi 10x10 digeser 3 px ke kanan.
+        A: [10:20, 10:20], B: [10:20, 13:23].
+        Irisan dasar = 70, Gabungan dasar = 130. IoU dasar = 70/130 ~ 0.538462.
+        dilasi_2(A) menjangkau kolom 8..21 -> mengiris B pada kolom 13..21 (9 kolom x 10 baris = 90 px).
+        dilasi_2(B) menjangkau kolom 11..24 -> mengiris A pada kolom 11..19 (9 kolom x 10 baris = 90 px).
+        irisan_toleransi = kolom 11..21 (11 kolom x 10 baris = 110 px).
+        IoU toleransi dua arah analitik = 110 / 130 = 11 / 13 ~ 0.846154.
         """
-        mask_a = np.zeros((460, 640), dtype=bool)
-        mask_b = np.zeros((460, 640), dtype=bool)
+        # Kasus 1 (selisih 1 px)
+        m_a1 = np.zeros((50, 50), dtype=bool)
+        m_b1 = np.zeros((50, 50), dtype=bool)
+        m_a1[10:20, 10:20] = True
+        m_b1[10:20, 11:21] = True
 
-        mask_a[50:100, 50:100] = True
-        mask_b[50:100, 101:151] = True  # celah 1 piksel (kolom 100 kosong)
+        res1 = hitung_sensitivitas_toleransi(m_a1, m_b1, filter_size=5)
+        self.assertAlmostEqual(res1["iou_toleransi_dua_arah"], 1.0, places=6)
 
-        dasar = hitung_metrik_kesepakatan(mask_a, mask_b)
-        self.assertEqual(dasar["iou"], 0.0)
+        # Kasus 2 (selisih 3 px)
+        m_a2 = np.zeros((50, 50), dtype=bool)
+        m_b2 = np.zeros((50, 50), dtype=bool)
+        m_a2[10:20, 10:20] = True
+        m_b2[10:20, 13:23] = True
 
-        sens = hitung_sensitivitas_toleransi(mask_a, mask_b, filter_size=5)
-        self.assertEqual(sens["toleransi_radius_px"], 2)
-        self.assertGreater(sens["iou_setelah_a_didilasi"], 0.0)
-        self.assertGreater(sens["iou_setelah_b_didilasi"], 0.0)
-        self.assertGreater(sens["iou_toleransi_dua_arah"], 0.0)
+        res2 = hitung_sensitivitas_toleransi(m_a2, m_b2, filter_size=5)
+        self.assertAlmostEqual(res2["iou_toleransi_dua_arah"], 11.0 / 13.0, places=6)
+
+    def test_geser_mask_dan_pulihkan_sintetis(self):
+        """Uji pemulihan pergeseran sintetis:
+
+        Persegi A di [20:40, 30:50] (luas 400).
+        Persegi B adalah A yang digeser 3 px ke kanan (dx=3) dan 2 px ke bawah (dy=2).
+        Pencarian di rentang [-12, 12] harus menemukan pergeseran optimal pada B
+        sebesar dx=-3, dy=-2 dengan IoU maks tepat 1.0.
+        """
+        m_a = np.zeros((100, 100), dtype=bool)
+        m_a[20:40, 30:50] = True
+
+        m_b = geser_mask(m_a, dx=3, dy=2)
+        self.assertEqual(np.sum(m_b), 400)
+
+        res = cari_geseran_terbaik(m_a, m_b, rentang=12)
+        self.assertLess(res["iou_dasar"], 1.0)
+        self.assertAlmostEqual(res["iou_maks"], 1.0, places=6)
+        self.assertEqual(res["dx_terbaik"], -3)
+        self.assertEqual(res["dy_terbaik"], -2)
+        self.assertEqual(res["ofset_b_thd_a"], (3, 2))
 
     def test_buat_peta_ketidaksepakatan(self):
         """Uji pembentukan citra PNG ketidaksepakatan."""

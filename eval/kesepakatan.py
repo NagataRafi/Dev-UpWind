@@ -97,13 +97,98 @@ def hitung_metrik_kesepakatan(mask_a, mask_b):
     }
 
 
+def geser_mask(mask, dx, dy):
+    """Geser masker boolean sebesar dx (horizontal/kolom) dan dy (vertikal/baris).
+
+    Piksel yang keluar dari grid dibuang (tanpa wrap-around, tidak memakai np.roll).
+    Piksel baru yang masuk diisi False (0).
+    dx > 0: geser ke kanan
+    dx < 0: geser ke kiri
+    dy > 0: geser ke bawah
+    dy < 0: geser ke atas
+    """
+    h, w = mask.shape
+    hasil = np.zeros_like(mask, dtype=bool)
+
+    r_src_start = max(0, -dy)
+    r_src_end = min(h, h - dy)
+    c_src_start = max(0, -dx)
+    c_src_end = min(w, w - dx)
+
+    r_dst_start = max(0, dy)
+    r_dst_end = min(h, h + dy)
+    c_dst_start = max(0, dx)
+    c_dst_end = min(w, w + dx)
+
+    if r_src_end > r_src_start and c_src_end > c_src_start:
+        hasil[r_dst_start:r_dst_end, c_dst_start:c_dst_end] = mask[r_src_start:r_src_end, c_src_start:c_src_end]
+
+    return hasil
+
+
+def cari_geseran_terbaik(mask_a, mask_b, rentang=12):
+    """Mencari geseran integer (dx, dy) di [-rentang, rentang] yang memaksimalkan IoU.
+
+    Menggeser mask_b sebesar (dx, dy) terhadap mask_a (rujukan tetap).
+    Piksel yang keluar grid dibuang tanpa wrap-around.
+    Mengembalikan:
+      - iou_dasar: IoU pada (0, 0)
+      - iou_maks: IoU tertinggi yang dicapai
+      - dx_terbaik: pergeseran horizontal yang diterapkan pada B
+      - dy_terbaik: pergeseran vertikal yang diterapkan pada B
+      - ofset_b_thd_a: estimasi simpangan awal B relatif terhadap A (-dx, -dy)
+    """
+    u0 = np.sum(mask_a | mask_b)
+    iou_nol = (float(np.sum(mask_a & mask_b)) / u0) if u0 > 0 else 0.0
+
+    best_iou = -1.0
+    best_shift = (0, 0)
+
+    for dy in range(-rentang, rentang + 1):
+        for dx in range(-rentang, rentang + 1):
+            b_geser = geser_mask(mask_b, dx, dy)
+            gabungan = np.sum(mask_a | b_geser)
+            if gabungan == 0:
+                iou = 0.0
+            else:
+                iou = float(np.sum(mask_a & b_geser)) / float(gabungan)
+
+            if iou > best_iou:
+                best_iou = iou
+                best_shift = (dx, dy)
+
+    return {
+        "label": "uji_sensitivitas_geseran",
+        "rentang_pencarian_px": rentang,
+        "iou_dasar": iou_nol,
+        "iou_maks": best_iou,
+        "dx_terbaik": int(best_shift[0]),
+        "dy_terbaik": int(best_shift[1]),
+        "ofset_b_thd_a": (-int(best_shift[0]), -int(best_shift[1])),
+    }
+
+
 def hitung_sensitivitas_toleransi(mask_a, mask_b, filter_size=5):
     """Ukur sensitivitas batas dengan mendilatasi masker (ImageFilter.MaxFilter).
 
-    filter_size=5 menghasilkan radius toleransi 2 piksel di sekeliling batas.
-    Arah dijelaskan secara eksplisit pada laporan keluaran:
-    - a_dilasi: batas A dilebarkan 2 px (apakah piksel B jatuh dalam jarak 2 px dari A).
-    - b_dilasi: batas B dilebarkan 2 px (apakah piksel A tercover dalam jarak 2 px oleh B).
+    RUMUS PERSIS:
+    Toleransi batas dihitung dengan memperluas batas masker menggunakan filter maksimum
+    persegi filter_size x filter_size (radius toleransi r = filter_size // 2, default 2 px):
+      dilasi_a = MaxFilter(mask_a, 5)
+      dilasi_b = MaxFilter(mask_b, 5)
+
+    Metrik satu arah:
+      - a_dilasi vs b: dilasi_a & mask_b (menguji apakah piksel B berada dalam jarak <= 2 px dari A)
+      - a vs b_dilasi: mask_a & dilasi_b (menguji apakah piksel A berada dalam jarak <= 2 px dari B)
+
+    Metrik toleransi dua arah (symmetric boundary tolerance):
+      irisan_toleransi = (dilasi_a & mask_b) | (mask_a & dilasi_b)
+      gabungan_dasar   = mask_a | mask_b
+      iou_toleransi_dua_arah = |irisan_toleransi| / |gabungan_dasar|
+
+    Penyebut menggunakan gabungan asli (|A U B|) tanpa dilasi agar nilai terikat dalam [0, 1].
+    Catatan: Ini adalah ukuran heuristik sensitivitas batas difus, bukan ukuran kesepakatan
+    probabilistik standar.
     """
     im_a = Image.fromarray((mask_a * 255).astype(np.uint8))
     im_b = Image.fromarray((mask_b * 255).astype(np.uint8))
@@ -114,7 +199,7 @@ def hitung_sensitivitas_toleransi(mask_a, mask_b, filter_size=5):
     metrik_a_dil = hitung_metrik_kesepakatan(dilasi_a, mask_b)
     metrik_b_dil = hitung_metrik_kesepakatan(mask_a, dilasi_b)
 
-    # Toleransi batas dua arah: irisan di mana salah satu berada dalam jarak toleransi
+    # Toleransi batas dua arah
     irisan_toleransi = (dilasi_a & mask_b) | (mask_a & dilasi_b)
     gabungan_dasar = mask_a | mask_b
     n_irisan_tol = int(np.sum(irisan_toleransi))
@@ -169,14 +254,14 @@ def analisis_kesepakatan(path_a, path_b, path_pgw, out_png_path=None, label=""):
     mask_b_biner = muat_mask_geojson(path_b, pgw, lebar, tinggi)
     metrik_biner = hitung_metrik_kesepakatan(mask_a_biner, mask_b_biner)
     sensitivitas = hitung_sensitivitas_toleransi(mask_a_biner, mask_b_biner, filter_size=5)
+    analisis_geser = cari_geseran_terbaik(mask_a_biner, mask_b_biner, rentang=12)
 
     # 2. Skenario Ragu
-    # A punya ragu = 0 semua; B tanpa kolom ragu dianggap tidak ditandai (tidak ada yang bernilai ragu=1)
     mask_a_ragu_filter = muat_mask_geojson(path_a, pgw, lebar, tinggi, abaikan_ragu=True)
     mask_b_ragu_filter = muat_mask_geojson(path_b, pgw, lebar, tinggi, abaikan_ragu=True)
     metrik_ragu_filter = hitung_metrik_kesepakatan(mask_a_ragu_filter, mask_b_ragu_filter)
 
-    # 3. Analisis Per-ID ([Asumsi] arti ID B belum dikonfirmasi)
+    # 3. Analisis Per-ID
     mask_a_id1 = muat_mask_geojson(path_a, pgw, lebar, tinggi, filter_id=1)
     mask_b_id1 = muat_mask_geojson(path_b, pgw, lebar, tinggi, filter_id=1)
     metrik_id1 = hitung_metrik_kesepakatan(mask_a_id1, mask_b_id1)
@@ -203,7 +288,8 @@ def analisis_kesepakatan(path_a, path_b, path_pgw, out_png_path=None, label=""):
         "path_pgw": path_pgw,
         "peta_png": peta_path,
         "biner": metrik_biner,
-        "sensitivitas": sensitivitas,
+        "sensitivitas_toleransi": sensitivitas,
+        "sensitivitas_geseran": analisis_geser,
         "skenario_ragu": {
             "metrik": metrik_ragu_filter,
             "alasan": "A memiliki ragu = 0 semua; B tanpa kolom ragu (null) atau terisi 0; tidak ada poligon bernilai ragu=1 pada kedua penganotasi, sehingga masker penapisan ragu identik 100% dengan masker biner.",
