@@ -1,0 +1,80 @@
+# Diagram Alur Proses Proyek Upwind
+
+Dokumen ini memuat diagram alur proses (*process flowchart*) resmi proyek Upwind mulai dari tahap akuisisi data satelit, penyiapan dataset dan anotasi kebenaran darat (*ground truth*), pemodelan segmentasi, perankingan titik panas hulu asap (*smoke-to-source*), hingga integrasi dasbor relawan.
+
+---
+
+## 1. Flowchart Alur Proyek
+
+```mermaid
+flowchart TD
+  D1["Unduh Himawari AWS"]:::selesai --> D2["Olah HSD ke albedo dan K"]:::selesai --> D3["Dataset p3a fisik v3, 112 patch"]:::selesai
+  S1["SmokeViz GOES, 7.839 pasang"]:::selesai --> S2["Paket uint8 untuk Colab"]:::selesai
+  D3 --> L1["Anotasi A, 3 adegan"]:::selesai
+  D3 --> L2["Anotasi B, 3 adegan"]:::selesai
+  L1 --> L3["Kesepakatan A vs B dihitung"]:::selesai
+  L2 --> L3
+  L3 --> L4["Uji alas dan salinan poligon"]:::jalan
+  L4 --> L5["Reviu independen, G1"]:::belum
+  N1["Tambah adegan, 22 kandidat"]:::belum --> L6
+  L5 --> L6["Label pilot terkunci"]:::belum
+  L6 --> M1["Pilot Colab: dari nol, pralatih, zero-shot"]:::belum
+  S2 --> M1
+  D3 --> M1
+  M1 --> M2["Model: ambang, RF, U-Net"]:::belum
+  M2 --> M3["Evaluasi leave-one-event-out"]:::belum
+  H1["Hotspot FIRMS"]:::belum --> H3
+  H2["Angin ERA5 atau Open-Meteo"]:::belum --> H3
+  M3 --> H3["Peringkat titik panas hulu asap"]:::belum
+  H3 --> W["Dashboard relawan"]:::belum
+  classDef selesai fill:#2e7d32,color:#fff
+  classDef jalan fill:#f9a825,color:#000
+  classDef belum fill:#9e9e9e,color:#000
+  classDef blokir fill:#c62828,color:#fff
+```
+
+---
+
+## 2. Legenda Status Node
+
+| Status | Warna | Definisi Operasional |
+| :--- | :--- | :--- |
+| `selesai` | Hijau (`#2e7d32`) | Pekerjaan telah selesai dikerjakan, kode/data terverifikasi, dan tercatat di riwayat git atau repositori kanonik. |
+| `jalan` | Kuning (`#f9a825`) | Pekerjaan sedang dalam proses pelaksanaan, pengujian, atau investigasi aktif. |
+| `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
+| `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
+
+Terakhir diperbarui: 2026-11-02 10:00 WIB | commit 26e0809
+
+---
+
+## 3. Bukti Status Node yang Berjalan atau Selesai
+
+Berikut adalah bukti empiris (berkas, direktori, skrip, atau commit git) untuk setiap node yang berstatus `selesai` atau `jalan`:
+
+### D1: Unduh Himawari AWS (`selesai`)
+Skrip pengunduhan otomatis [`pipeline/unduh_pilot_8_adegan.py`](file:///c:/Users/ADMIN/diagram/pipeline/unduh_pilot_8_adegan.py) dan [`pipeline/unduh_hsd.py`](file:///c:/Users/ADMIN/diagram/pipeline/unduh_hsd.py) berhasil mengunduh 135 berkas data mentah Himawari HSD (4,19 GB) dari AWS S3 (`noaa-himawari8` dan `noaa-himawari9`) ke penyimpanan lokal `D:\upwind_raw` (diverifikasi pada commit `1aa6ca6` dan `f18e34c`, serta tercatat di `Changelog.md` tanggal 2026-10-24 18:05 WIB).
+
+### D2: Olah HSD ke albedo dan K (`selesai`)
+Modul kalibrasi radiometrik dan proyeksi [`pipeline/olah_himawari_fm1.py`](file:///c:/Users/ADMIN/diagram/pipeline/olah_himawari_fm1.py) mengonversi hitungan digital mentah HSD menjadi albedo reflektansi terkoreksi sudut zenit surya (kanal tampak B01–B04) dan temperatur kecerahan (*brightness temperature*) dalam Kelvin (kanal inframerah B07, B13), dilengkapi dengan penjaga batas geolokasi CGMS/WGS84 pada [`pipeline/penjaga_kotak.py`](file:///c:/Users/ADMIN/diagram/pipeline/penjaga_kotak.py) (commit `0b631d4` dan `f18e34c`).
+
+### D3: Dataset p3a fisik v3, 112 patch (`selesai`)
+Dataset potongan $256 \times 256$ 15-kanal multi-bingkai ($t_0, t_{-10}, t_{-30}, t_{-40}$) dalam satuan fisik terkalibrasi berhasil dibangun menggunakan [`pipeline/pembuat_dataset.py`](file:///c:/Users/ADMIN/diagram/pipeline/pembuat_dataset.py) ke direktori `D:\upwind_data\dataset_p3a_fisik_v3` (112 berkas `.npz`), lulus uji integritas pembagian kejadian [`eval/test_split_integrity.py`](file:///c:/Users/ADMIN/diagram/eval/test_split_integrity.py) dan uji nilai fisik [`eval/uji_nilai_fisik.py`](file:///c:/Users/ADMIN/diagram/eval/uji_nilai_fisik.py), serta telah di-merge ke `origin/main` via PR #10 (commit `26e0809` menggabungkan `3dc01e9`).
+
+### S1: SmokeViz GOES, 7.839 pasang (`selesai`)
+Dataset citra asap eksternal SmokeViz (sensor GOES ABI) diaudit dalam [`docs/laporan/2026-10-30_audit-smokeviz.md`](file:///c:/Users/ADMIN/diagram/docs/laporan/2026-10-30_audit-smokeviz.md), di mana 5.832 berkas tanpa pasangan telah dibersihkan sehingga menyisakan tepat 7.839 pasang citra-masker (15.678 berkas, 17,23 GiB) di `D:\smokeviz_sampel` (commit `6bd4c0a` dan `0666673`).
+
+### S2: Paket uint8 untuk Colab (`selesai`)
+Skrip [`pipeline/smokeviz_pack.py`](file:///c:/Users/ADMIN/diagram/pipeline/smokeviz_pack.py) telah mengemas 7.839 pasang data SmokeViz menjadi 16 shard terkompresi `tar.gz` berformat `uint8` siap pakai untuk komputasi Colab, didokumentasikan dalam [`docs/smokeviz_pack.md`](file:///c:/Users/ADMIN/diagram/docs/smokeviz_pack.md) dan [`docs/laporan/2026-10-31_smokeviz-pack.md`](file:///c:/Users/ADMIN/diagram/docs/laporan/2026-10-31_smokeviz-pack.md), dengan 7.815 berkas `float64` referensi yang redundan telah dihapus secara aman (commit `2e75034`).
+
+### L1: Anotasi A, 3 adegan (`selesai`)
+Penganotasi A telah menyelesaikan delineasi poligon asap pada 3 adegan pilot Kalteng (`asap_2019-09-05`, `asap_2019-09-14`, `terkini_2026-10-23`) yang tersimpan kanonik di [`docs/anotasi/kalteng/<adegan>/hasil_anotasi_kalteng.geojson`](file:///c:/Users/ADMIN/diagram/docs/anotasi/kalteng/) dengan kolom `ragu = 0` (commit `e07e81e` dan `3dc01e9` pada cabang `laptop1/anotasi-hasil-A2` yang telah ter-merge ke `origin/main`).
+
+### L2: Anotasi B, 3 adegan (`selesai`)
+Penganotasi B telah menyelesaikan delineasi poligon asap untuk 3 adegan pilot yang sama di QGIS. Berkas GeoJSON dari sumber `D:\upwind_data\anotasi_pilot\B_dari_teman` telah disalin dan diverifikasi identik SHA256 ke cabang `laptop1/kesepakatan` di jalur `docs/anotasi/kalteng/<adegan>/penganotasi_B/hasil_anotasi_kalteng.geojson` (commit `2a40086`).
+
+### L3: Kesepakatan A vs B dihitung (`selesai`)
+Perhitungan kuantitatif metrik kesepakatan antara penganotasi A dan B telah diimplementasikan dalam skrip `eval/kesepakatan.py` dan dilaporkan secara komprehensif dalam `docs/laporan/2026-11-01_kesepakatan-A-vs-B.md` (cabang `laptop1/kesepakatan`, commit `2a40086` dan `09d36cf`), menghasilkan metrik IoU dasar (0,3354; 0,4685; 0,6557), sensitivitas pergeseran $[-12, 12]$, dan toleransi dua arah.
+
+### L4: Uji alas dan salinan poligon (`jalan`)
+Investigasi akar masalah disparitas anotasi dan potensi anomali alas citra sedang berjalan aktif di cabang `laptop1/kesepakatan` (commit `09d36cf`): telah dihasilkan panel overlay visual 3x3 dan overlay AB di `D:\upwind_data\anotasi_pilot\kesepakatan\`, analisis matriks luminans dan suhu terang terhadap ketiga citra `rgb.png` historis, pengujian pergeseran piksel integer, serta pelaporan tumpang tindih tinggi (IoU antar-adegan 0,5251 pada A dan 0,6763 pada B) antara adegan 14 Sep dan 23 Okt yang masih dalam tahap pembuktian penyebabnya.
