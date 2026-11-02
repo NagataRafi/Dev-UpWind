@@ -28,6 +28,7 @@ Aturan integritas (dari pemilik, berlaku selalu):
 - Hasil negatif dilaporkan apa adanya.
 - Data dimodifikasi tidak boleh disebut data asli. Atribusi Himawari/JMA/NOAA wajib.
 - Pilot saat ini hanya menguji pipeline dan protokol. Tidak mendukung klaim akhir.
+- Setiap commit yang mengubah status pekerjaan wajib memperbarui docs/DIAGRAM_PROSES.md (status node, tanggal, hash) dan menyebutnya di entri Changelog.md.
 
 ---
 
@@ -242,7 +243,7 @@ Keterbatasan: reviu agen terhadap agen dengan model serupa bisa memiliki bias ya
 
 ## 11. Template laporan agen
 
-Bagian wajib: A. Tugas dan cabang (hash). B. Perintah yang dijalankan dan keluaran penting (apa adanya). C. Hasil terverifikasi. D. BELUM DIVERIFIKASI. E. Penyimpangan dari tugas. F. Dampak ke gerbang. G. Usulan langkah berikutnya (satu kalimat, tanpa mengerjakannya). Jangan menulis kunci atau isi .env.
+Bagian wajib: A. Tugas dan cabang (hash). B. Perintah yang dijalankan dan keluaran penting (apa adanya). C. Hasil terverifikasi. D. BELUM DIVERIFIKASI. E. Penyimpangan dari tugas. F. Dampak ke gerbang. G. Usulan langkah berikutnya (satu kalimat, tanpa mengerjakannya). Laporan akhir tiap tugas memuat baris "Diagram diperbarui: ya/tidak, node yang berubah". Jangan menulis kunci atau isi .env.
 
 ---
 
