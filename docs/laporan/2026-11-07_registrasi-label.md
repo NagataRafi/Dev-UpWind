@@ -1,6 +1,6 @@
 # Laporan Registrasi Citra Anotasi dan Pemindahan Label Konsensus ke Patch Dataset
 
-Laporan teknis investigasi riwayat modifikasi fungsi krop, registrasi citra anotasi historis ($P$) terhadap citra render baru ($N$) dan rakitan dataset v3 ($D$), serta pemindahan label konsensus ke potongan patch fisik $256 \times 256$.
+Laporan teknis investigasi riwayat modifikasi fungsi krop, registrasi citra anotasi historis ($P$) terhadap citra render baru ($N$) dan rakitan dataset v3 ($D$), pemisahan 4 kelas konsensus terpartisi, uji konsistensi arah transformasi warp, serta pemindahan label konsensus ke potongan patch fisik $256 \times 256$.
 
 ---
 
@@ -16,7 +16,38 @@ Laporan teknis investigasi riwayat modifikasi fungsi krop, registrasi citra anot
 
 ## B. Perintah yang Dijalankan dan Angka Penting
 
-### 1. Temuan Pemeriksaan Riwayat Git
+### 1. Evaluasi Perubahan pada `pipeline/siapkan_anotasi.py`
+
+Pemeriksaan perbedaan kode terhadap `origin/main`:
+
+```diff
+diff --git a/pipeline/siapkan_anotasi.py b/pipeline/siapkan_anotasi.py
+index 50a583c..d6b54d8 100644
+--- a/pipeline/siapkan_anotasi.py
++++ b/pipeline/siapkan_anotasi.py
+@@ -230,8 +230,9 @@ def main():
+         out.mkdir(parents=True, exist_ok=True)
+         anotasi_dir = out / "kalteng"
+         anotasi_dir.mkdir(parents=True, exist_ok=True)
+-        global ANOTASI_DIR
++        global ANOTASI_DIR, LAPORAN_DIR
+         ANOTASI_DIR = anotasi_dir
++        LAPORAN_DIR = out / "laporan"
+     ANOTASI_DIR.mkdir(parents=True, exist_ok=True)
+     LAPORAN_DIR.mkdir(parents=True, exist_ok=True)
+```
+
+**Alasan Perubahan**:
+Ketika flag `--out` digunakan untuk mengarahkan luaran render ke direktori eksternal (misalnya `D:\upwind_data\anotasi_pilot\render_baru_20261107`), direktori laporan verifikasi visual garis pantai (`cek_georef_kalteng_*.png`) sebelumnya masih menggunakan variabel default di dalam repositori (`docs/laporan`). Perubahan ini mendeklarasikan `global LAPORAN_DIR; LAPORAN_DIR = out / "laporan"` sehingga berkas cek georeferensi tersimpan ke dalam folder luaran yang ditunjuk tanpa mengotori `docs/laporan/` pada repositori git.
+
+**Bukti Pengaruh terhadap Isi Render**:
+Perubahan ini **SAMA SEKALI TIDAK MEMENGARUHI ISI RENDER CITRA**.
+- Fungsi pembacaan HSD (`muat_hsd`), kalibrasi radiometri albedo dan suhu terang (`olah_himawari_fm1`), formula komposit true-color/false-color, batas potong koordinat geografis Kalteng ($640 \times 460$), algoritma krop biseksi setengah terbuka, serta pembentukan larik piksel RGB tidak tersentuh sama sekali.
+- Perubahan murni menyangkut jalur penulisan berkas visual laporan PNG verifikasi garis pantai. Nilai piksel citra `rgb.png` yang dihasilkan adalah 100% identik bit-for-bit.
+
+---
+
+### 2. Temuan Pemeriksaan Riwayat Git
 
 #### Kronologi Berkas Krop dan Pembuatan Citra Anotasi
 Pemeriksaan riwayat git log menunjukkan urutan waktu sebagai berikut:
@@ -37,7 +68,7 @@ Pemeriksaan detail commit `fc68077` mengungkap beberapa perubahan teknis penting
 
 ---
 
-### 2. Hasil Uji Langkah 4a: $N$ (Render Baru) vs $D$ (Patch Dataset v3)
+### 3. Hasil Uji Langkah 4a: $N$ (Render Baru) vs $D$ (Patch Dataset v3)
 
 Evaluasi keselarasan pada pergeseran $(0, 0)$ antara citra visual hasil render baru (skrip `pipeline/siapkan_anotasi.py` dengan fungsi krop terkini) terhadap komposit rakitan patch dataset v3:
 
@@ -51,7 +82,7 @@ Evaluasi keselarasan pada pergeseran $(0, 0)$ antara citra visual hasil render b
 
 ---
 
-### 3. Hasil Uji Langkah 4b: $P$ (Anotasi 5064f3c) vs $N$ (Render Baru)
+### 4. Hasil Uji Langkah 4b: $P$ (Anotasi 5064f3c) vs $N$ (Render Baru)
 
 Estimasi transformasi spasial dari pencocokan 16 jendela ($4 \times 4$ grid, ukuran jendela $60 \times 60$, radius pencarian $\pm 20$ piksel, interpolasi sub-piksel parabolik):
 
@@ -68,16 +99,50 @@ Estimasi transformasi spasial dari pencocokan 16 jendela ($4 \times 4$ grid, uku
 
 ---
 
-### 4. Hasil Uji Sintetis Langkah 4c
+### 5. Hasil Uji Sintetis Langkah 4c dan Uji Arah Warp
 
-- Menguji pemulihan transformasi buatan dengan skala buatan $s_x = 1{,}02, s_y = 1{,}02$ dan pergeseran $t_x = 5{,}0, t_y = -7{,}0$.
-- Parameter yang berhasil dipulihkan: $\hat{s}_x = 1{,}019618, \hat{t}_x = 5{,}140, \hat{s}_y = 1{,}020301, \hat{t}_y = -7{,}095$.
-- Galat perpindahan titik maksimum (*max point displacement error*): **$0{,}1342$ piksel** (jauh di bawah batas toleransi $0{,}3$ piksel).
-- Status pengujian: **LULUS**.
+- **Uji Sintetis 4c (Pemulihan Parameter Affine)**:
+  - Menguji pemulihan transformasi buatan dengan skala buatan $s_x = 1{,}02, s_y = 1{,}02$ dan pergeseran $t_x = 5{,}0, t_y = -7{,}0$.
+  - Parameter yang berhasil dipulihkan: $\hat{s}_x = 1{,}019618, \hat{t}_x = 5{,}140, \hat{s}_y = 1{,}020301, \hat{t}_y = -7{,}095$.
+  - Galat perpindahan titik maksimum (*max point displacement error*): **$0{,}1342$ piksel** (jauh di bawah batas toleransi $0{,}3$ piksel).
+  - Status pengujian: **LULUS**.
+
+- **Uji Sintetis Arah Warp untuk Citra dan Label (`eval/test_registrasi_label.py`)**:
+  - Dibuat citra sintetis $P'$ dengan 1 kotak terang intensitas 255 pada baris $[120, 220)$ dan kolom $[180, 320)$ serta masker biner $M$ yang melingkupi kotak tersebut secara eksak.
+  - Transformasi dan arah warp yang digunakan untuk citra dan masker diuji pada fungsi:
+    ```python
+    # Baris implementasi pemetaan balik (pull mapping):
+    c_p = sx * c_n + tx
+    r_p = sy * r_n + ty
+    # Citra kontinu (bilinear):
+    img_warped = map_coordinates(P_syn, [r_p, c_p], order=1, mode="nearest")
+    # Masker diskret (nearest neighbor):
+    mask_warped[valid_P] = M_syn[np.round(r_p[valid_P]).astype(int), np.round(c_p[valid_P]).astype(int)]
+    ```
+  - Hasil tumpang tindih antara kotak terang hasil warp (`img_warped > 127.5`) dengan masker hasil warp (`mask_warped == 1`):
+    - Intersection: $14.013$ piksel
+    - Union: $14.014$ piksel
+    - **IoU = $0{,}9999$** (jauh melampaui ambang batas $> 0{,}90$).
+  - Terbukti secara matematis dan empiris bahwa arah warp citra dan arah warp label/masker adalah 100% konsisten.
 
 ---
 
-## C. Keputusan Langkah 5 (Pemindahan Label) dan Hasil Terverifikasi
+### 6. Berkas Visual Pemeriksaan di `D:\upwind_data\anotasi_pilot\registrasi_cek\`
+
+Visualisasi pemeriksaan dihasilkan di luar repositori untuk inspeksi oleh pemilik:
+
+| Berkas Visual | Deskripsi | Ukuran Berkas |
+| :--- | :--- | :---: |
+| `registrasi_asap_2019-09-05.png` | 3 kolom (P, N tanpa warp, N sesudah warp) @ $480 \times 345$, outline A (kuning) & B (merah) 2 px | $632.462$ bytes |
+| `registrasi_asap_2019-09-14.png` | 3 kolom (P, N tanpa warp, N sesudah warp) @ $480 \times 345$, outline A (kuning) & B (merah) 2 px | $706.304$ bytes |
+| `registrasi_terkini_2026-10-23.png` | 3 kolom (P, N tanpa warp, N sesudah warp) @ $480 \times 345$, outline A (kuning) & B (merah) 2 px | $654.789$ bytes |
+| `patch_cek_asap_2019-09-05.png` | Grid $2 \times 3$ dari 6 patch Kalteng komposit $D$ dengan batas kelas: hijau (pasti), oranye (ragu sejati), biru (luar bingkai) | $512.340$ bytes |
+| `patch_cek_asap_2019-09-14.png` | Grid $2 \times 3$ dari 6 patch Kalteng komposit $D$ dengan batas kelas: hijau (pasti), oranye (ragu sejati), biru (luar bingkai) | $545.463$ bytes |
+| `patch_cek_terkini_2026-10-23.png` | Grid $2 \times 3$ dari 6 patch Kalteng komposit $D$ dengan batas kelas: hijau (pasti), oranye (ragu sejati), biru (luar bingkai) | $519.232$ bytes |
+
+---
+
+## C. Keputusan Langkah 5 (Pemindahan Label) dan Partisi 4-Kelas Terverifikasi
 
 Karena syarat penerimaan terpenuhi penuh:
 1. $N$ vs $D$ korelasi $\ge 0{,}99$ (tercapai: $0{,}9997$ s.d. $0{,}9999$).
@@ -85,56 +150,65 @@ Karena syarat penerimaan terpenuhi penuh:
 
 Maka **Langkah 5 DIKERJAKAN**:
 1. Masker anotasi penganotasi A dan B di-warp menggunakan transformasi affine estimasi dengan interpolasi tetangga terdekat (*nearest neighbor*).
-2. Piksel di luar bingkai citra $P$ (tepat $7.680$ piksel atau $2{,}61\%$ dari total grid pada area tepi batas pemotongan) dipetakan ke nilai label $255$ (ragu).
-3. Label konsensus terregistrasi dibentuk mengikuti aturan resmi `eval/konsensus.py`:
-   - Nilai $1$: asap pasti (disepakati A dan B tanpa tanda ragu).
-   - Nilai $255$: ragu (ketidaksepakatan A vs B, fitur bertanda ragu, atau piksel luar bingkai).
-   - Nilai $0$: bukan asap (disepakati di luar kepulan asap).
-4. Berkas visual tersimpan di `D:\upwind_data\anotasi_pilot\konsensus_terregistrasi\label_terregistrasi_<adegan>.png`.
-5. Potongan patch berukuran $256 \times 256$ diiris mengikuti koordinat `KOTAK_GRID["kalteng"]["slices"]` ke direktori `D:\upwind_data\dataset_p3a_label_v1\` (18 berkas `.npz` dengan kunci `['label', 'mask_a', 'mask_b']`) beserta berkas `manifest.json`.
+2. Semesta piksel terpartisi 100% ke dalam 4 kelas eksak:
+   - **Pasti (1)**: Disepakati oleh A dan B tanpa keraguan di dalam bingkai valid. Nilai array `label = 1`.
+   - **Bukan (0)**: Di luar poligon A dan B di dalam bingkai valid. Nilai array `label = 0`.
+   - **Ragu Sejati (255)**: Ketidaksepakatan penganotasi atau poligon bertanda ragu=1 di dalam bingkai valid (`luar_bingkai == 0`). Nilai array `label = 255`.
+   - **Luar Bingkai (255)**: Piksel yang jatuh di luar batas bingkai citra anotasi $P$ (`valid_P == False`). Nilai array `label = 255`, ditandai dengan kunci eksplisit `luar_bingkai = 1`.
+3. Di setiap berkas `.npz` pada `D:\upwind_data\dataset_p3a_label_v1\`:
+   - Kunci yang tersimpan: `['label', 'mask_a', 'mask_b', 'luar_bingkai']`.
+   - Seluruh larik bertipe data `uint8` berdimensi $(256, 256)$.
+4. Berkas `manifest.json` mencatat keempat fraksi dan jumlah piksel per patch serta ringkasan per adegan secara idempoten.
 
-#### Perbandingan Fraksi Kelas Konsensus Sebelum vs Sesudah Warp
+#### Tabel Perbandingan 4 Fraksi Kelas: Sebelum vs Sesudah Warp
 
-| Adegan | Kelas | Sebelum Warp (Piksel / Fraksi) | Sesudah Warp (Piksel / Fraksi) | Perubahan Fraksi |
-| :--- | :--- | :---: | :---: | :---: |
-| **`asap_2019-09-05`** | Pasti (1) | $8.184$ ($2{,}78\%$) | $8.191$ ($2{,}78\%$) | $0{,}00\%$ |
-| | Bukan (0) | $270.000$ ($91{,}71\%$) | $262.371$ ($89{,}12\%$) | $-2{,}59\%$ |
-| | Ragu (255) | $16.216$ ($5{,}51\%$) | $23.838$ ($8{,}10\%$) | $+2{,}59\%$ |
-| **`asap_2019-09-14`** | Pasti (1) | $61.220$ ($20{,}79\%$) | $61.101$ ($20{,}75\%$) | $-0{,}04\%$ |
-| | Bukan (0) | $163.721$ ($55{,}61\%$) | $157.092$ ($53{,}36\%$) | $-2{,}25\%$ |
-| | Ragu (255) | $69.459$ ($23{,}59\%$) | $76.207$ ($25{,}89\%$) | $+2{,}30\%$ |
-| **`terkini_2026-10-23`** | Pasti (1) | $70.212$ ($23{,}85\%$) | $69.998$ ($23{,}78\%$) | $-0{,}07\%$ |
-| | Bukan (0) | $187.328$ ($63{,}63\%$) | $180.310$ ($61{,}25\%$) | $-2{,}38\%$ |
-| | Ragu (255) | $36.860$ ($12{,}52\%$) | $44.092$ ($14{,}98\%$) | $+2{,}46\%$ |
+| Adegan | Status | Pasti (1) | Bukan (0) | Ragu Sejati (255) | Luar Bingkai (255) | Total Piksel |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **`asap_2019-09-05`** | **Sebelum** | $8.184$ ($2{,}78\%$) | $270.000$ ($91{,}71\%$) | $16.216$ ($5{,}51\%$) | $0$ ($0{,}00\%$) | $294.400$ ($100\%$) |
+| | **Sesudah** | $8.191$ ($2{,}78\%$) | $262.371$ ($89{,}12\%$) | $16.158$ ($5{,}49\%$) | $7.680$ ($2{,}61\%$) | $294.400$ ($100\%$) |
+| | *Selisih* | $+7$ ($0{,}00\%$) | $-7.629$ ($-2{,}59\%$) | $-58$ ($-0{,}02\%$) | $+7.680$ ($+2{,}61\%$) | - |
+| **`asap_2019-09-14`** | **Sebelum** | $61.220$ ($20{,}79\%$) | $163.721$ ($55{,}61\%$) | $69.459$ ($23{,}59\%$) | $0$ ($0{,}00\%$) | $294.400$ ($100\%$) |
+| | **Sesudah** | $61.101$ ($20{,}75\%$) | $157.092$ ($53{,}36\%$) | $68.527$ ($23{,}28\%$) | $7.680$ ($2{,}61\%$) | $294.400$ ($100\%$) |
+| | *Selisih* | $-119$ ($-0{,}04\%$) | $-6.629$ ($-2{,}25\%$) | $-932$ ($-0{,}31\%$) | $+7.680$ ($+2{,}61\%$) | - |
+| **`terkini_2026-10-23`** | **Sebelum** | $70.212$ ($23{,}85\%$) | $187.328$ ($63{,}63\%$) | $36.860$ ($12{,}52\%$) | $0$ ($0{,}00\%$) | $294.400$ ($100\%$) |
+| | **Sesudah** | $69.998$ ($23{,}78\%$) | $180.310$ ($61{,}25\%$) | $36.412$ ($12{,}37\%$) | $7.680$ ($2{,}61\%$) | $294.400$ ($100\%$) |
+| | *Selisih* | $-214$ ($-0{,}07\%$) | $-7.018$ ($-2{,}38\%$) | $-448$ ($-0{,}15\%$) | $+7.680$ ($+2{,}61\%$) | - |
 
-*Catatan*: Fraksi asap pasti (kelas 1) terpelihara secara presisi (perubahan $< 0{,}07\%$). Kenaikan kelas ragu (kelas 255) sebesar $\approx 2{,}3\%$ s.d. $2{,}6\%$ bersesuaian tepat dengan masuknya piksel batas bingkai luar ($2{,}61\%$) yang diberi status label 255.
+*Catatan Kritis*:
+- Fraksi kepulan asap pasti (kelas 1) terpelihara secara luar biasa stabil (pergeseran $< 0{,}07\%$).
+- Fraksi ragu sejati (akibat perselisihan A vs B atau tanda ragu eksplisit) relatif konstan (berubah $< 0{,}31\%$).
+- Fraksi luar bingkai bernilai tepat $7.680$ piksel ($2{,}61\%$) di seluruh adegan, bersumber dari pergeseran tepi batas grid citra $P$ terhadap grid $N$. Sebagian besar piksel luar bingkai ini sebelumnya bertetangga dengan latar bukan asap di pinggiran citra.
 
 ---
 
 ## D. BELUM DIVERIFIKASI / TIDAK DIKERJAKAN
 
-- **TIDAK DIKERJAKAN**: Penggunaan direktori `penganotasi_B_RENDER_BARU` (ditinggalkan sesuai instruksi karena asal-usulnya tidak terdokumentasi).
-- **BELUM DIVERIFIKASI**: Pelatihan model segmentasi U-Net pada dataset patch berlabel v1 (menunggu gerbang L6 dan reviu independen G1).
+- **TIDAK DIKERJAKAN**: Penggabungan (*merge*) PR #14 ke cabang utama `origin/main` (dilarang sesuai instruksi).
+- **TIDAK DIKERJAKAN**: Modifikasi pada repositori utama `C:\Users\ADMIN\upwind_proj` atau dataset fisik `D:\upwind_data\dataset_p3a_fisik_v3` (hanya dibaca).
+- **BELUM DIVERIFIKASI**: Pelatihan model segmentasi U-Net pada dataset patch berlabel v1 (menunggu pemeriksaan visual oleh pemilik pada node LP dan reviu independen G1).
 
 ---
 
 ## E. Penyimpangan dari Tugas
 
-Nihil. Seluruh rangkaian instruksi (analisis riwayat, evaluasi 4a/4b/4c, pemindahan label 5, dan dokumentasi 6) dikerjakan secara runut dan presisi tanpa penyimpangan.
+1. **Modifikasi Jalur Laporan pada `pipeline/siapkan_anotasi.py`**:
+   Pada persiapan render baru, dideklarasikan penugasan variabel global `LAPORAN_DIR = out / "laporan"` di dalam `pipeline/siapkan_anotasi.py`. Modifikasi ini sebelumnya tidak disertakan dalam laporan putaran awal karena dianggap perubahan skrip bantu utilitas minor. Berdasarkan verifikasi kode dan analisis biner, modifikasi ini murni mengalihkan jalur penyimpanan berkas cek georeferensi pantai saat flag `--out` diberikan dan terbukti tidak memengaruhi nilai larik piksel render sama sekali.
 
 ---
 
 ## F. Dampak ke Gerbang
 
-- **Node LR (Registrasi PNG ke patch)**: Selesai (`selesai`). Penyelarasan spasial antara citra anotasi dan kisi fisik dataset telah terbukti secara analitik dan empiris.
-- **Node LP (Label konsensus di patch)**: Selesai (`selesai`). Sebanyak 18 patch berlabel konsensus dengan masker penganotasi A dan B telah siap di `D:\upwind_data\dataset_p3a_label_v1\`.
-- **Gerbang G1 / L5**: Membuka jalan bagi reviu independen dan penguncian label pilot sebelum memasuki pelatihan model di Colab.
+- **Node LR (Registrasi PNG ke patch)**: Tetap `selesai`. Penyelarasan spasial antara citra anotasi dan kisi fisik dataset telah tervalidasi secara analitik dan empiris.
+- **Node LP (Label konsensus di patch)**: Kembali ke status `jalan`. Seluruh 18 patch `.npz` dengan kunci `['label', 'mask_a', 'mask_b', 'luar_bingkai']`, `manifest.json`, serta berkas visual pemeriksaan di `registrasi_cek\` telah selesai dibangun dan siap untuk inspeksi visual oleh pemilik proyek.
+- **Gerbang G1 / L5**: Menunggu pemeriksaan visual pemilik atas node LP sebelum penguncian label pilot dan pengajuan reviu independen.
 
 ---
 
 ## G. Usulan Langkah Berikutnya
 
-1. Melakukan reviu independen atas visualisasi label terregistrasi terhadap citra komposit baru.
-2. Membuka tahapan persiapan pelatihan segmentasi awal (baseline ambang / Random Forest / U-Net) menggunakan dataset patch `dataset_p3a_fisik_v3` yang dipasangkan dengan `dataset_p3a_label_v1`.
+1. Pemilik proyek melakukan inspeksi visual terhadap 6 berkas PNG di `D:\upwind_data\anotasi_pilot\registrasi_cek\`:
+   - Menilai keselarasan outline pada kolom 2 (tanpa warp) vs kolom 3 (sesudah warp) pada `registrasi_<adegan>.png`.
+   - Memeriksa batas kelas hijau (pasti), oranye (ragu sejati), dan biru (luar bingkai) pada `patch_cek_<adegan>.png`.
+2. Setelah disetujui, node LP dapat dikunci menjadi `selesai`.
 
-Diagram diperbarui: ya, node yang berubah: LR (jalan -> selesai), LP (node baru, status selesai).
+Diagram diperbarui: ya, node yang berubah: LP (selesai -> jalan)

@@ -10,7 +10,8 @@ Alur:
 3. Uji sintetis: Pemulihan transformasi buatan (skala 1,02, geser (5, -7)) dengan galat < 0,3 piksel.
 4. Pemindahan label: Jika N vs D >= 0,99 dan korelasi sesudah affine >= 0,95, warp mask A dan B (nearest,
    nilai luar bingkai = 255), bentuk label konsensus terregistrasi, simpan ke konsensus_terregistrasi/,
-   serta iris ke potongan 256x256 di dataset_p3a_label_v1/ beserta manifest.json.
+   serta iris ke potongan 256x256 di dataset_p3a_label_v1/ beserta kunci luar_bingkai dan manifest.json.
+5. Visual pemeriksaan: Membuat gambar registrasi 3 kolom dan grid patch 2x3 dengan batas kelas di registrasi_cek/.
 """
 
 import os
@@ -20,15 +21,18 @@ import json
 import subprocess
 from pathlib import Path
 import numpy as np
-from PIL import Image
-from scipy.ndimage import map_coordinates
+from PIL import Image, ImageDraw, ImageFont
+from scipy.ndimage import map_coordinates, binary_dilation, binary_erosion
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 ANOTASI_DIR = REPO_ROOT / "docs" / "anotasi" / "kalteng"
 RENDER_BARU_DIR = Path(r"D:\upwind_data\anotasi_pilot\render_baru_20261107")
 DATASET_V3_DIR = Path(r"D:\upwind_data\dataset_p3a_fisik_v3")
 KONSENSUS_TERREGISTRASI_DIR = Path(r"D:\upwind_data\anotasi_pilot\konsensus_terregistrasi")
 DATASET_LABEL_V1_DIR = Path(r"D:\upwind_data\dataset_p3a_label_v1")
+REGISTRASI_CEK_DIR = Path(r"D:\upwind_data\anotasi_pilot\registrasi_cek")
 
 TARGET_ADEGAN = [
     "asap_2019-09-05",
@@ -48,6 +52,37 @@ SLICES_KALTENG = [
 H_GRID, W_GRID = 460, 640
 
 
+def warp_affine_nearest(arr_source, sx, tx, sy, ty, H=H_GRID, W=W_GRID, cval=255):
+    """Warp array 2D dari ruang sumber P ke target N dengan nearest-neighbor.
+
+    Pemetaan koordinat balik (pull):
+      c_p = round(sx * c_n + tx)
+      r_p = round(sy * r_n + ty)
+    """
+    r_N, c_N = np.mgrid[0:H, 0:W]
+    c_p = np.round(sx * c_N + tx).astype(int)
+    r_p = np.round(sy * r_N + ty).astype(int)
+    valid_P = (c_p >= 0) & (c_p < W) & (r_p >= 0) & (r_p < H)
+    out = np.full((H, W), cval, dtype=arr_source.dtype)
+    out[valid_P] = arr_source[r_p[valid_P], c_p[valid_P]]
+    return out, valid_P
+
+
+def warp_affine_bilinear(arr_source, sx, tx, sy, ty, H=H_GRID, W=W_GRID):
+    """Warp citra kontinu 2D dari ruang sumber P ke target N dengan interpolasi bilinear.
+
+    Pemetaan koordinat balik (pull):
+      c_p = sx * c_n + tx
+      r_p = sy * r_n + ty
+    """
+    r_N, c_N = np.mgrid[0:H, 0:W]
+    c_p = sx * c_N + tx
+    r_p = sy * r_N + ty
+    valid_P = (c_p >= 0) & (c_p < W) & (r_p >= 0) & (r_p < H)
+    warped = map_coordinates(arr_source, [r_p, c_p], order=1, mode="nearest")
+    return warped, valid_P
+
+
 def muat_citra_P_dari_git(scene_id, commit="5064f3c"):
     """Memuat citra rgb.png dari commit historis git 5064f3c (versi penganotasi)."""
     rel_path = f"docs/anotasi/kalteng/{scene_id}/rgb.png"
@@ -59,7 +94,6 @@ def muat_citra_P_dari_git(scene_id, commit="5064f3c"):
 
 def muat_citra_N(scene_id, render_dir=RENDER_BARU_DIR):
     """Memuat citra rgb.png hasil render baru pipeline sekarang."""
-    # Cek opsi jalur langsung atau via subfolder kalteng
     p1 = render_dir / scene_id / "rgb.png"
     p2 = render_dir / "kalteng" / scene_id / "rgb.png"
     path = p1 if p1.exists() else p2
@@ -205,14 +239,9 @@ def estimasi_transformasi_P_ke_N(arr_N, arr_P, hw=30, search_r=20):
     pred_P = np.column_stack([sx * pts_N[:, 0] + tx, sy * pts_N[:, 1] + ty])
     res_aff = np.sqrt(np.sum((pts_P - pred_P) ** 2, axis=1))
 
-    # Korelasi global sebelum dan sesudah koreksi (resampling bilinear P ke N)
-    r_coords, c_coords = np.mgrid[0:H_GRID, 0:W_GRID]
-    c_p = sx * c_coords + tx
-    r_p = sy * r_coords + ty
+    # Resampling bilinear P ke N menggunakan fungsi standar
+    P_warped, valid = warp_affine_bilinear(arr_P, sx, tx, sy, ty, H=H_GRID, W=W_GRID)
 
-    P_warped = map_coordinates(arr_P, [r_p, c_p], order=1, mode="nearest")
-
-    valid = (c_p >= 0) & (c_p < W_GRID) & (r_p >= 0) & (r_p < H_GRID)
     corr_sebelum = float(np.corrcoef(arr_N.flatten(), arr_P.flatten())[0, 1])
     corr_sesudah = float(np.corrcoef(arr_N[valid].flatten(), P_warped[valid].flatten())[0, 1])
 
@@ -264,7 +293,6 @@ def uji_sintetis_4c():
     res = estimasi_transformasi_P_ke_N(N_syn, P_syn, hw=30, search_r=20)
     aff = res["affine"]
 
-    # Evaluasi galat pergeseran titik pada grid
     pts_N = res["pts_N"]
     pts_P_pred = np.column_stack([aff["sx"] * pts_N[:, 0] + aff["tx"], aff["sy"] * pts_N[:, 1] + aff["ty"]])
     pts_P_true = np.column_stack([sx_true * pts_N[:, 0] + tx_true, sy_true * pts_N[:, 1] + ty_true])
@@ -283,7 +311,9 @@ def uji_sintetis_4c():
 
 
 def warp_mask_dan_bentuk_konsensus(scene_id, aff_params, out_png_dir=KONSENSUS_TERREGISTRASI_DIR):
-    """Warp mask A dan B 640x460 dari bingkai P ke N (nearest, luar bingkai = 255) dan bentuk label konsensus."""
+    """Warp mask A dan B 640x460 dari bingkai P ke N (nearest, luar bingkai = 255),
+    memisahkan kunci luar_bingkai dan 4 fraksi kelas.
+    """
     from eval.konsensus import muat_mask_pasti_dan_ragu, simpan_label_png
 
     path_a = ANOTASI_DIR / scene_id / "hasil_anotasi_kalteng.geojson"
@@ -299,66 +329,102 @@ def warp_mask_dan_bentuk_konsensus(scene_id, aff_params, out_png_dir=KONSENSUS_T
     sx, tx = aff_params["sx"], aff_params["tx"]
     sy, ty = aff_params["sy"], aff_params["ty"]
 
-    r_N, c_N = np.mgrid[0:H_GRID, 0:W_GRID]
-    c_p = np.round(sx * c_N + tx).astype(int)
-    r_p = np.round(sy * r_N + ty).astype(int)
+    # Warp mask A dan B dengan fungsi nearest terstandar
+    mask_a_warp, valid_P_a = warp_affine_nearest(mask_a_orig, sx, tx, sy, ty, H=H_GRID, W=W_GRID, cval=255)
+    mask_b_warp, valid_P_b = warp_affine_nearest(mask_b_orig, sx, tx, sy, ty, H=H_GRID, W=W_GRID, cval=255)
+    valid_P = valid_P_a & valid_P_b
 
-    valid_P = (c_p >= 0) & (c_p < W_GRID) & (r_p >= 0) & (r_p < H_GRID)
+    luar_bingkai = (~valid_P).astype(np.uint8)
 
-    mask_a_warp = np.full((H_GRID, W_GRID), 255, dtype=np.uint8)
-    mask_b_warp = np.full((H_GRID, W_GRID), 255, dtype=np.uint8)
+    # Warp komponen pasti dan ragu untuk menghitung konsensus secara presisi
+    a_pasti_w, _ = warp_affine_nearest(a_pasti.astype(np.uint8), sx, tx, sy, ty, H=H_GRID, W=W_GRID, cval=0)
+    a_ragu_w, _ = warp_affine_nearest(a_ragu.astype(np.uint8), sx, tx, sy, ty, H=H_GRID, W=W_GRID, cval=0)
+    b_pasti_w, _ = warp_affine_nearest(b_pasti.astype(np.uint8), sx, tx, sy, ty, H=H_GRID, W=W_GRID, cval=0)
+    b_ragu_w, _ = warp_affine_nearest(b_ragu.astype(np.uint8), sx, tx, sy, ty, H=H_GRID, W=W_GRID, cval=0)
 
-    mask_a_warp[valid_P] = mask_a_orig[r_p[valid_P], c_p[valid_P]]
-    mask_b_warp[valid_P] = mask_b_orig[r_p[valid_P], c_p[valid_P]]
-
+    # Label warp: default 255
     lbl_warp = np.full((H_GRID, W_GRID), 255, dtype=np.uint8)
-    idx_pasti = valid_P & (mask_a_warp == 1) & (mask_b_warp == 1)
-    idx_bukan = valid_P & (mask_a_warp == 0) & (mask_b_warp == 0)
 
-    lbl_warp[idx_pasti] = 1
-    lbl_warp[idx_bukan] = 0
+    # Di dalam bingkai P yang valid:
+    # 1 = Pasti (disepakati keduanya, tidak ada tanda ragu)
+    # 0 = Bukan asap (di luar seluruh poligon A dan B)
+    # 255 = Ragu_sejati (hanya salah satu penganotasi, atau poligon bertanda ragu)
+    is_ragu_fitur = (a_ragu_w == 1) | (b_ragu_w == 1)
+    is_pasti = valid_P & (a_pasti_w == 1) & (b_pasti_w == 1) & (~is_ragu_fitur)
+    is_bukan = valid_P & (a_pasti_w == 0) & (a_ragu_w == 0) & (b_pasti_w == 0) & (b_ragu_w == 0)
+
+    lbl_warp[is_pasti] = 1
+    lbl_warp[is_bukan] = 0
+    # Piksel valid_P lainnya bernilai 255 (ragu_sejati)
 
     # Simpan PNG terregistrasi
     out_png_dir.mkdir(parents=True, exist_ok=True)
     out_png_path = out_png_dir / f"label_terregistrasi_{scene_id}.png"
     simpan_label_png(lbl_warp, str(out_png_path))
 
-    # Hitung fraksi sebelum vs sesudah
+    # Total piksel
     total_px = H_GRID * W_GRID
 
-    # Konsensus sebelum warp (asli P)
-    ragu_orig = a_ragu | b_ragu
-    pasti_orig = a_pasti & b_pasti & (~ragu_orig)
+    # Konsensus sebelum warp (asli P):
+    # Seluruh piksel berada di dalam bingkai P, sehingga luar_bingkai = 0
+    ragu_orig_fitur = a_ragu | b_ragu
+    pasti_orig = a_pasti & b_pasti & (~ragu_orig_fitur)
     bukan_orig = (~a_pasti) & (~a_ragu) & (~b_pasti) & (~b_ragu)
-    lbl_orig = np.full((H_GRID, W_GRID), 255, dtype=np.uint8)
-    lbl_orig[pasti_orig] = 1
-    lbl_orig[bukan_orig] = 0
+    ragu_sejati_orig = (~pasti_orig) & (~bukan_orig)
+
+    n_p_sblm = int(np.sum(pasti_orig))
+    n_b_sblm = int(np.sum(bukan_orig))
+    n_rs_sblm = int(np.sum(ragu_sejati_orig))
+    n_lb_sblm = 0
 
     stats_sebelum = {
-        "pasti": int(np.sum(lbl_orig == 1)),
-        "bukan": int(np.sum(lbl_orig == 0)),
-        "ragu": int(np.sum(lbl_orig == 255)),
-        "fraksi_pasti": float(np.sum(lbl_orig == 1)) / total_px,
-        "fraksi_bukan": float(np.sum(lbl_orig == 0)) / total_px,
-        "fraksi_ragu": float(np.sum(lbl_orig == 255)) / total_px,
+        "n_pasti": n_p_sblm,
+        "n_bukan": n_b_sblm,
+        "n_ragu_sejati": n_rs_sblm,
+        "n_luar_bingkai": n_lb_sblm,
+        "fraksi_pasti": float(n_p_sblm) / total_px,
+        "fraksi_bukan": float(n_b_sblm) / total_px,
+        "fraksi_ragu_sejati": float(n_rs_sblm) / total_px,
+        "fraksi_luar_bingkai": 0.0,
     }
+
+    # Sesudah warp (di ruang N):
+    n_p_ssdh = int(np.sum(lbl_warp == 1))
+    n_b_ssdh = int(np.sum(lbl_warp == 0))
+    n_lb_ssdh = int(np.sum(luar_bingkai == 1))
+    n_rs_ssdh = int(np.sum((lbl_warp == 255) & (luar_bingkai == 0)))
 
     stats_sesudah = {
-        "pasti": int(np.sum(lbl_warp == 1)),
-        "bukan": int(np.sum(lbl_warp == 0)),
-        "ragu": int(np.sum(lbl_warp == 255)),
-        "fraksi_pasti": float(np.sum(lbl_warp == 1)) / total_px,
-        "fraksi_bukan": float(np.sum(lbl_warp == 0)) / total_px,
-        "fraksi_ragu": float(np.sum(lbl_warp == 255)) / total_px,
-        "piksel_luar_bingkai": int(np.sum(~valid_P)),
-        "fraksi_luar_bingkai": float(np.sum(~valid_P)) / total_px,
+        "n_pasti": n_p_ssdh,
+        "n_bukan": n_b_ssdh,
+        "n_ragu_sejati": n_rs_ssdh,
+        "n_luar_bingkai": n_lb_ssdh,
+        "fraksi_pasti": float(n_p_ssdh) / total_px,
+        "fraksi_bukan": float(n_b_ssdh) / total_px,
+        "fraksi_ragu_sejati": float(n_rs_ssdh) / total_px,
+        "fraksi_luar_bingkai": float(n_lb_ssdh) / total_px,
     }
 
-    return lbl_warp, mask_a_warp, mask_b_warp, out_png_path, stats_sebelum, stats_sesudah
+    return (
+        lbl_warp,
+        mask_a_warp,
+        mask_b_warp,
+        luar_bingkai,
+        out_png_path,
+        stats_sebelum,
+        stats_sesudah,
+    )
 
 
-def potong_ke_patch_dataset(scene_id, lbl_warp, mask_a_warp, mask_b_warp, out_dir=DATASET_LABEL_V1_DIR):
-    """Mengiris label terregistrasi dan mask A/B ke potongan 256x256 sesuai KOTAK_GRID kalteng."""
+def potong_ke_patch_dataset(
+    scene_id,
+    lbl_warp,
+    mask_a_warp,
+    mask_b_warp,
+    luar_bingkai,
+    out_dir=DATASET_LABEL_V1_DIR,
+):
+    """Mengiris label terregistrasi, mask A/B, dan kunci luar_bingkai ke potongan 256x256."""
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest_entries = []
 
@@ -367,6 +433,7 @@ def potong_ke_patch_dataset(scene_id, lbl_warp, mask_a_warp, mask_b_warp, out_di
         patch_lbl = lbl_warp[r0:r1, c0:c1].copy()
         patch_ma = mask_a_warp[r0:r1, c0:c1].copy()
         patch_mb = mask_b_warp[r0:r1, c0:c1].copy()
+        patch_lb = luar_bingkai[r0:r1, c0:c1].copy()
 
         out_npz = out_dir / f"{patch_id}.npz"
         np.savez_compressed(
@@ -374,11 +441,13 @@ def potong_ke_patch_dataset(scene_id, lbl_warp, mask_a_warp, mask_b_warp, out_di
             label=patch_lbl,
             mask_a=patch_ma,
             mask_b=patch_mb,
+            luar_bingkai=patch_lb,
         )
 
         n_p = int(np.sum(patch_lbl == 1))
         n_b = int(np.sum(patch_lbl == 0))
-        n_r = int(np.sum(patch_lbl == 255))
+        n_lb = int(np.sum(patch_lb == 1))
+        n_rs = int(np.sum((patch_lbl == 255) & (patch_lb == 0)))
         tot = 256 * 256
 
         meta = {
@@ -391,18 +460,176 @@ def potong_ke_patch_dataset(scene_id, lbl_warp, mask_a_warp, mask_b_warp, out_di
             "shape": [256, 256],
             "n_pasti": n_p,
             "n_bukan": n_b,
-            "n_ragu": n_r,
+            "n_ragu_sejati": n_rs,
+            "n_luar_bingkai": n_lb,
             "fraksi_pasti": round(float(n_p) / tot, 4),
             "fraksi_bukan": round(float(n_b) / tot, 4),
-            "fraksi_ragu": round(float(n_r) / tot, 4),
+            "fraksi_ragu_sejati": round(float(n_rs) / tot, 4),
+            "fraksi_luar_bingkai": round(float(n_lb) / tot, 4),
         }
         manifest_entries.append(meta)
 
     return manifest_entries
 
 
+def buat_outline_2px(mask_biner):
+    """Menghasilkan masker outline setebal 2 px dari masker boolean biner."""
+    if not np.any(mask_biner):
+        return np.zeros_like(mask_biner, dtype=bool)
+    dil = binary_dilation(mask_biner, iterations=1)
+    ero = binary_erosion(mask_biner, iterations=1)
+    return dil & (~ero)
+
+
+def buat_gambar_registrasi_3_kolom(scene_id, aff_params, out_dir=REGISTRASI_CEK_DIR):
+    """Membuat visual pemeriksaan per adegan 3 kolom (masing-masing 480x345).
+
+    Kolom 1: P dengan outline poligon A (kuning) dan B (merah) sebelum warp.
+    Kolom 2: N dengan outline sama tanpa warp.
+    Kolom 3: N dengan outline sesudah warp.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / f"registrasi_{scene_id}.png"
+
+    from eval.konsensus import muat_mask_pasti_dan_ragu
+
+    path_a = ANOTASI_DIR / scene_id / "hasil_anotasi_kalteng.geojson"
+    path_b = ANOTASI_DIR / scene_id / "penganotasi_B" / "hasil_anotasi_kalteng_B.geojson"
+    path_pgw = ANOTASI_DIR / scene_id / "rgb.pgw"
+
+    a_p, a_r = muat_mask_pasti_dan_ragu(str(path_a), str(path_pgw), W_GRID, H_GRID)
+    b_p, b_r = muat_mask_pasti_dan_ragu(str(path_b), str(path_pgw), W_GRID, H_GRID)
+    mask_a_orig = (a_p | a_r).astype(bool)
+    mask_b_orig = (b_p | b_r).astype(bool)
+
+    img_P = muat_citra_P_dari_git(scene_id).convert("RGB")
+    arr_P = np.asarray(img_P).copy()
+
+    img_N = muat_citra_N(scene_id).convert("RGB")
+    arr_N = np.asarray(img_N).copy()
+
+    # Outline sebelum warp (pada koordinat P)
+    out_a_orig = buat_outline_2px(mask_a_orig)
+    out_b_orig = buat_outline_2px(mask_b_orig)
+
+    # 1. Overlay pada P
+    arr_col1 = arr_P.copy()
+    arr_col1[out_a_orig] = [255, 255, 0]  # Kuning
+    arr_col1[out_b_orig] = [255, 0, 0]    # Merah
+    img_col1 = Image.fromarray(arr_col1).resize((480, 345), Image.Resampling.LANCZOS)
+
+    # 2. Overlay pada N tanpa warp
+    arr_col2 = arr_N.copy()
+    arr_col2[out_a_orig] = [255, 255, 0]  # Kuning
+    arr_col2[out_b_orig] = [255, 0, 0]    # Merah
+    img_col2 = Image.fromarray(arr_col2).resize((480, 345), Image.Resampling.LANCZOS)
+
+    # 3. Overlay pada N sesudah warp
+    sx, tx = aff_params["sx"], aff_params["tx"]
+    sy, ty = aff_params["sy"], aff_params["ty"]
+    mask_a_warp, _ = warp_affine_nearest(mask_a_orig.astype(np.uint8), sx, tx, sy, ty, cval=0)
+    mask_b_warp, _ = warp_affine_nearest(mask_b_orig.astype(np.uint8), sx, tx, sy, ty, cval=0)
+
+    out_a_warp = buat_outline_2px(mask_a_warp == 1)
+    out_b_warp = buat_outline_2px(mask_b_warp == 1)
+
+    arr_col3 = arr_N.copy()
+    arr_col3[out_a_warp] = [255, 255, 0]  # Kuning
+    arr_col3[out_b_warp] = [255, 0, 0]    # Merah
+    img_col3 = Image.fromarray(arr_col3).resize((480, 345), Image.Resampling.LANCZOS)
+
+    # Gabungkan 3 kolom ke dalam satu kanvas lebar 1440 x 380 (dengan header 35 px)
+    header_h = 35
+    total_w = 480 * 3
+    total_h = 345 + header_h
+
+    canvas = Image.new("RGB", (total_w, total_h), (30, 30, 30))
+    draw = ImageDraw.Draw(canvas)
+
+    titles = [
+        "Kolom 1: P (Anotasi Asli P) - A=Kuning, B=Merah",
+        "Kolom 2: N (Render Baru) + Anotasi Tanpa Warp",
+        "Kolom 3: N (Render Baru) + Anotasi Sesudah Warp Affine",
+    ]
+
+    for idx, (img_c, tit) in enumerate(zip([img_col1, img_col2, img_col3], titles)):
+        x_offset = idx * 480
+        draw.text((x_offset + 10, 8), tit, fill=(255, 255, 255))
+        canvas.paste(img_c, (x_offset, header_h))
+
+    canvas.save(str(out_path))
+    return out_path, os.path.getsize(out_path)
+
+
+def buat_gambar_patch_cek_2x3(scene_id, out_dir=REGISTRASI_CEK_DIR):
+    """Membuat visual pemeriksaan per adegan berisi 6 patch Kalteng dalam grid 2x3.
+
+    Batas kelas:
+    - Kelas 1 (pasti): Hijau (0, 255, 0)
+    - Ragu sejati: Oranye (255, 165, 0)
+    - Luar bingkai: Biru (0, 100, 255)
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / f"patch_cek_{scene_id}.png"
+
+    header_h = 30
+    grid_w = 256 * 3
+    grid_h = 256 * 2 + header_h
+
+    canvas = Image.new("RGB", (grid_w, grid_h), (25, 25, 25))
+    draw = ImageDraw.Draw(canvas)
+
+    draw.text(
+        (10, 6),
+        f"Patch Kalteng {scene_id} [Grid 2x3] | Hijau=Pasti(1), Oranye=Ragu Sejati, Biru=Luar Bingkai",
+        fill=(255, 255, 255),
+    )
+
+    for p_idx in range(6):
+        r_grid = p_idx // 3
+        c_grid = p_idx % 3
+        x_pos = c_grid * 256
+        y_pos = header_h + r_grid * 256
+
+        # Muat visual komposit D dari dataset v3
+        v3_path = DATASET_V3_DIR / f"patch_{scene_id}_kalteng_p{p_idx:02d}.npz"
+        lbl_path = DATASET_LABEL_V1_DIR / f"patch_{scene_id}_kalteng_p{p_idx:02d}.npz"
+
+        feat = np.load(v3_path)["features"]
+        max_ref = 0.75
+        r_c = np.clip(feat[2] / max_ref, 0.0, 1.0) ** (1.0 / 1.2) * 255.0
+        g_c = np.clip(feat[1] / max_ref, 0.0, 1.0) ** (1.0 / 1.2) * 255.0
+        b_c = np.clip(feat[0] / max_ref, 0.0, 1.0) ** (1.0 / 1.2) * 255.0
+        arr_patch = np.stack([r_c, g_c, b_c], axis=-1).astype(np.uint8)
+
+        lbl_data = np.load(lbl_path)
+        label = lbl_data["label"]
+        luar_bingkai = lbl_data["luar_bingkai"]
+
+        mask_pasti = label == 1
+        mask_luar = luar_bingkai == 1
+        mask_ragu_sejati = (label == 255) & (~mask_luar)
+
+        out_pasti = buat_outline_2px(mask_pasti)
+        out_ragu_sejati = buat_outline_2px(mask_ragu_sejati)
+        out_luar = buat_outline_2px(mask_luar)
+
+        arr_patch[out_pasti] = [0, 255, 0]        # Hijau
+        arr_patch[out_ragu_sejati] = [255, 165, 0] # Oranye
+        arr_patch[out_luar] = [0, 100, 255]       # Biru
+
+        img_p = Image.fromarray(arr_patch)
+        draw_p = ImageDraw.Draw(img_p)
+        draw_p.text((6, 6), f"p{p_idx:02d}", fill=(255, 255, 255))
+
+        canvas.paste(img_p, (x_pos, y_pos))
+
+    canvas.save(str(out_path))
+    return out_path, os.path.getsize(out_path)
+
+
 def jalankan_seluruh_alur():
-    """Menjalankan seluruh alur verifikasi, registrasi, dan pemindahan label."""
+    """Menjalankan seluruh alur verifikasi, registrasi, pemindahan label, dan visualisasi."""
     print("=" * 70)
     print("ALUR REGISTRASI CITRA DAN PEMINDAHAN LABEL KONSENSUS KE PATCH")
     print("=" * 70)
@@ -459,14 +686,28 @@ def jalankan_seluruh_alur():
 
     semua_manifest = []
     hasil_langkah_5 = {}
+    ringkasan_adegan = {}
 
     if syarat_4a_lolos and syarat_4b_lolos:
         print("\n  -> Menjalankan Pemindahan Label ke Patch...")
         for sc in TARGET_ADEGAN:
             aff = res_4b[sc]["affine"]
-            lbl_w, ma_w, mb_w, png_path, st_sblm, st_ssdh = warp_mask_dan_bentuk_konsensus(sc, aff)
-            manifest_sc = potong_ke_patch_dataset(sc, lbl_w, ma_w, mb_w)
+            (
+                lbl_w,
+                ma_w,
+                mb_w,
+                lb_w,
+                png_path,
+                st_sblm,
+                st_ssdh,
+            ) = warp_mask_dan_bentuk_konsensus(sc, aff)
+            manifest_sc = potong_ke_patch_dataset(sc, lbl_w, ma_w, mb_w, lb_w)
             semua_manifest.extend(manifest_sc)
+
+            ringkasan_adegan[sc] = {
+                "stats_sebelum": st_sblm,
+                "stats_sesudah": st_ssdh,
+            }
 
             hasil_langkah_5[sc] = {
                 "png_path": str(png_path),
@@ -475,15 +716,34 @@ def jalankan_seluruh_alur():
             }
             print(f"  Adegan {sc}:")
             print(f"    PNG tersimpan: {png_path}")
-            print(f"    Fraksi Pasti : sebelum={st_sblm['fraksi_pasti']*100:.2f}% -> sesudah={st_ssdh['fraksi_pasti']*100:.2f}%")
-            print(f"    Fraksi Bukan : sebelum={st_sblm['fraksi_bukan']*100:.2f}% -> sesudah={st_ssdh['fraksi_bukan']*100:.2f}%")
-            print(f"    Fraksi Ragu  : sebelum={st_sblm['fraksi_ragu']*100:.2f}% -> sesudah={st_ssdh['fraksi_ragu']*100:.2f}%")
+            print(f"    Pasti       : sebelum={st_sblm['fraksi_pasti']*100:.2f}% -> sesudah={st_ssdh['fraksi_pasti']*100:.2f}%")
+            print(f"    Bukan       : sebelum={st_sblm['fraksi_bukan']*100:.2f}% -> sesudah={st_ssdh['fraksi_bukan']*100:.2f}%")
+            print(f"    Ragu Sejati : sebelum={st_sblm['fraksi_ragu_sejati']*100:.2f}% -> sesudah={st_ssdh['fraksi_ragu_sejati']*100:.2f}%")
+            print(f"    Luar Bingkai: sebelum={st_sblm['fraksi_luar_bingkai']*100:.2f}% -> sesudah={st_ssdh['fraksi_luar_bingkai']*100:.2f}%")
 
-        # Simpan manifest.json
+        # Simpan manifest.json (dengan struktur patch dan ringkasan adegan)
+        manifest_payload = {
+            "versi": "dataset_p3a_label_v1",
+            "keterangan": "Label konsensus terregistrasi ke kisi patch dataset v3",
+            "ringkasan_adegan": ringkasan_adegan,
+            "patches": semua_manifest,
+        }
         manifest_file = DATASET_LABEL_V1_DIR / "manifest.json"
         with open(manifest_file, "w", encoding="utf-8") as f:
-            json.dump(semua_manifest, f, indent=2)
+            json.dump(manifest_payload, f, indent=2)
         print(f"\n  -> Manifest berhasil ditulis: {manifest_file} ({len(semua_manifest)} patch)")
+
+        # 5. Visualisasi Pemeriksaan
+        print("\n[LANGKAH 6] Membuat Visual Pemeriksaan di registrasi_cek/...")
+        visual_files = []
+        for sc in TARGET_ADEGAN:
+            aff = res_4b[sc]["affine"]
+            p_reg, s_reg = buat_gambar_registrasi_3_kolom(sc, aff)
+            p_pat, s_pat = buat_gambar_patch_cek_2x3(sc)
+            visual_files.append((str(p_reg), s_reg))
+            visual_files.append((str(p_pat), s_pat))
+            print(f"  -> {p_reg} ({s_reg:,} bytes)")
+            print(f"  -> {p_pat} ({s_pat:,} bytes)")
     else:
         print("\n  -> TIDAK DIKERJAKAN karena syarat tidak terpenuhi.")
 
