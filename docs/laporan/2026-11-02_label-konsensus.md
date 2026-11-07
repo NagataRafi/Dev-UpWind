@@ -90,3 +90,14 @@ Larik label konsensus $L(x, y) \in \{0, 1, 255\}$ dipartisi secara eksak tanpa t
 - Melakukan pembaruan node diagram proses pada `docs/DIAGRAM_PROSES.md` dan mempersiapkan pengajuan Pull Request cabang `laptop1/kesepakatan` ke `main`.
 
 **Diagram diperbarui**: tidak (pembaruan diagram dilakukan pada langkah berikutnya).
+
+---
+
+## Keterangan penganotasi B (pesan lisan, 2 Nov 2026)
+
+Berikut adalah pernyataan lisan yang disampaikan oleh penganotasi B pada 2 November 2026:
+- B menyatakan menggambar anotasi 14 September di atas citra 14 September dan jalur berkas yang tersimpan di dalam proyek `.qgz`-nya adalah jalur basi (*stale path*).
+- B menyatakan menggambar anotasi 23 Oktober dari nol, sehingga dugaan bahwa poligon tersebut merupakan salinan dibantah langsung oleh pembuatnya.
+- B mengonfirmasi semantik ID kelas: nilai ID 1 = asap pekat dan ID 2 = asap tipis; B hanya memakai ID 1 pada adegan 14 September.
+- B menganggap gumpalan putih di sebelah kiri citra 14 September sebagai asap (bukan awan), sedangkan A tidak menggambarnya (sehingga area tersebut berstatus 255 pada label konsensus).
+

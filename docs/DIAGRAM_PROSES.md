@@ -15,9 +15,10 @@ flowchart TD
   L1 --> L3["Kesepakatan A vs B dihitung"]:::selesai
   L2 --> L3
   L3 --> L4["Uji alas dan salinan poligon"]:::jalan
-  L3 --> LC["Label konsensus A dan B"]:::jalan
+  L3 --> LC["Label konsensus A dan B"]:::selesai
+  LC --> LR["Registrasi PNG ke patch"]:::jalan
   L4 --> L5["Reviu independen, G1"]:::belum
-  LC --> L5
+  LR --> L5
   N1["Tambah adegan, 22 kandidat"]:::belum --> L6
   L5 --> L6["Label pilot terkunci"]:::belum
   L6 --> M1["Pilot Colab: dari nol, pralatih, zero-shot"]:::belum
@@ -46,7 +47,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-02 11:00 WIB | commit 2af00ec
+Terakhir diperbarui: 2026-11-07 10:00 WIB | commit 1347e9a
 
 ---
 
@@ -81,5 +82,8 @@ Perhitungan kuantitatif metrik kesepakatan antara penganotasi A dan B telah diim
 ### L4: Uji alas dan salinan poligon (`jalan`)
 Investigasi akar masalah disparitas anotasi dan potensi anomali alas citra sedang berjalan aktif di cabang `laptop1/kesepakatan` (commit `09d36cf`): telah dihasilkan panel overlay visual 3x3 dan overlay AB di `D:\upwind_data\anotasi_pilot\kesepakatan\`, analisis matriks luminans dan suhu terang terhadap ketiga citra `rgb.png` historis, pengujian pergeseran piksel integer, serta pelaporan tumpang tindih tinggi (IoU antar-adegan 0,5251 pada A dan 0,6763 pada B) antara adegan 14 Sep dan 23 Okt yang masih dalam tahap pembuktian penyebabnya.
 
-### LC: Label konsensus A dan B (`jalan`)
-Penyusunan label konsensus biner-teranotasi dengan partisi 3-kelas (1: asap pasti, 255: ragu, 0: bukan asap) diimplementasikan pada skrip [`eval/konsensus.py`](file:///c:/Users/ADMIN/kesepakatan/eval/konsensus.py) dan diuji secara analitik di [`eval/test_konsensus.py`](file:///c:/Users/ADMIN/kesepakatan/eval/test_konsensus.py). Hasil label 3 adegan pilot disimpan di `D:\upwind_data\anotasi_pilot\konsensus\` beserta laporan metodologi dan batasannya di [`docs/laporan/2026-11-02_label-konsensus.md`](file:///c:/Users/ADMIN/kesepakatan/docs/laporan/2026-11-02_label-konsensus.md).
+### LC: Label konsensus A dan B (`selesai`)
+Penyusunan label konsensus biner-teranotasi dengan partisi 3-kelas (1: asap pasti, 255: ragu, 0: bukan asap) diimplementasikan pada skrip [`eval/konsensus.py`](file:///c:/Users/ADMIN/labelpatch/eval/konsensus.py) dan diuji secara analitik di [`eval/test_konsensus.py`](file:///c:/Users/ADMIN/labelpatch/eval/test_konsensus.py). Hasil label 3 adegan pilot disimpan di `D:\upwind_data\anotasi_pilot\konsensus\` beserta laporan metodologi dan batasannya di [`docs/laporan/2026-11-02_label-konsensus.md`](file:///c:/Users/ADMIN/labelpatch/docs/laporan/2026-11-02_label-konsensus.md), serta telah digabungkan ke cabang utama `origin/main` via PR #12 (commit `1347e9a`).
+
+### LR: Registrasi PNG ke patch (`jalan`)
+Uji pemetaan dan keselarasan spasial antara citra `rgb.png` (kanonik `docs/anotasi/kalteng/<scene_id>/`) dengan potongan data fisik `dataset_p3a_fisik_v3` (112 patch) diimplementasikan pada modul [`eval/uji_registrasi_png_patch.py`](file:///c:/Users/ADMIN/labelpatch/eval/uji_registrasi_png_patch.py) dan diuji unit pada [`eval/test_uji_registrasi_png_patch.py`](file:///c:/Users/ADMIN/labelpatch/eval/test_uji_registrasi_png_patch.py). Pemetaan M1 (indeks) dan status M2 (lon/lat) didokumentasikan dalam laporan [`docs/laporan/2026-11-07_registrasi-png-patch.md`](file:///c:/Users/ADMIN/labelpatch/docs/laporan/2026-11-07_registrasi-png-patch.md).
