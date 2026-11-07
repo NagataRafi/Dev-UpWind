@@ -112,6 +112,17 @@ class TestHistogramKelas(unittest.TestCase):
         self.assertGreater(t_otsu, 0.35)
         self.assertLess(t_otsu, 0.65)
 
+    def test_rincian_hanya_b_awan_dingin_14sep(self):
+        """Memverifikasi perhitungan rincian per patch hanya-B yang beririsan dengan cloud_mask."""
+        from eval.histogram_kelas import hitung_rincian_hanya_b_awan_dingin_per_patch
+        rincian = hitung_rincian_hanya_b_awan_dingin_per_patch("asap_2019-09-14")
+        self.assertEqual(len(rincian), 6)
+        # Patch p00 harus memuat awan dingin terbanyak
+        p00 = [p for p in rincian if p["patch_id"] == "p00"][0]
+        self.assertEqual(p00["hanya_b_cold"], 8035)
+        self.assertAlmostEqual(p00["persen_cold_dari_b"], 33.42, places=1)
+
 
 if __name__ == "__main__":
     unittest.main()
+

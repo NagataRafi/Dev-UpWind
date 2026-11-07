@@ -1,6 +1,6 @@
 # Laporan Analisis Histogram Per Kelas Label dan TB13 di Atas Label Konsensus Terregistrasi
 
-Laporan teknis evaluasi distribusi radiometrik dan termal per kelas label konsensus terregistrasi pada tiga adegan pilot Kalteng, penghitungan jarak Wasserstein-1 dan Bhattacharyya, serta evaluasi baseline ambang Otsu dua skenario.
+Laporan teknis evaluasi distribusi radiometrik dan termal per kelas label konsensus terregistrasi pada tiga adegan pilot Kalteng, penghitungan jarak Wasserstein-1 dan Bhattacharyya, evaluasi baseline ambang Otsu dua skenario, serta investigasi spasial anomali termal awan dingin pada poligon anotasi.
 
 ---
 
@@ -9,6 +9,7 @@ Laporan teknis evaluasi distribusi radiometrik dan termal per kelas label konsen
 - **Peran**: Agen penulis laptop-1 (Windows/PowerShell).
 - **Worktree**: `C:\Users\ADMIN\histogram_kelas` (di luar repositori utama `C:\Users\ADMIN\upwind_proj`).
 - **Cabang Git**: `laptop1/histogram-kelas` (dibuat dari `origin/main` commit `a15e548`, hasil merge PR #14).
+- **PR Terbuka**: PR #15 (`https://github.com/NagataRafi/Dev-UpWind/pull/15`).
 - **Status Data Masukan**: `D:\upwind_data\dataset_p3a_label_v1` dan `D:\upwind_data\dataset_p3a_fisik_v3` hanya dibaca (tanpa modifikasi).
 - **Direktori Luaran**: `D:\upwind_data\histogram_kelas\` (luar repo).
 
@@ -16,7 +17,7 @@ Laporan teknis evaluasi distribusi radiometrik dan termal per kelas label konsen
 
 ## B. Perintah yang Dijalankan dan Angka Penting
 
-### 1. Pemetaan Kanal Satelit Himawari t0
+### 1. Pemetaan Indeks Kanal Satelit Himawari t0
 
 Berdasarkan definisi resmi [`pipeline/pembuat_dataset.py`](file:///c:/Users/ADMIN/histogram_kelas/pipeline/pembuat_dataset.py) (`KANAL_DESKRIPSI`), indeks kanal t0 dipetakan sebagai berikut:
 
@@ -61,26 +62,81 @@ Di dalam area sah (`luar_bingkai == 0`):
 | **`asap_2019-09-14`** | Himawari-8 | $61.101$ ($21{,}31\%$) | $6.227$ ($2{,}17\%$) | $62.300$ ($21{,}73\%$) | $157.092$ ($54{,}79\%$) | $286.720$ | $7.680$ |
 | **`terkini_2026-10-23`** | Himawari-9 | $69.998$ ($24{,}41\%$) | $8.010$ ($2{,}79\%$) | $28.402$ ($9{,}91\%$) | $180.310$ ($62{,}89\%$) | $286.720$ | $7.680$ |
 
-#### Fraksi Awan Dingin (`cloud_mask == 1`, $TB_{13} < 265$ K)
-- **`asap_2019-09-05`**: $0{,}00\%$ pada seluruh kelas.
-- **`asap_2019-09-14`**: Kelas 1: $0{,}00\%$, Hanya-A: $0{,}00\%$, **Hanya-B: $12{,}90\%$**, Kelas 0: $5{,}47\%$.
-- **`terkini_2026-10-23`**: Kelas 1: $0{,}00\%$, Hanya-A: $0{,}00\%$, Hanya-B: $0{,}00\%$, Kelas 0: $0{,}25\%$.
+---
 
-**[Literatur]** Asap karhutla di lapisan batas atmosfer tidak bertemperatur beku ($TB_{13} \gg 265$ K). Kehadiran $12{,}90\%$ awan dingin pada kelas Hanya-B tanggal 14 Sep membuktikan adanya kontaminasi awan tinggi pada poligon penganotasi B.
+### 4. Definisi Metodologi Matematis
+
+#### (a) Definisi Ambang Otsu, Resolusi 256 Bin, dan Aturan Tie-Break Plato
+Ambang batas univariat Otsu (Otsu, 1979) dihitung dari seluruh piksel sah pada adegan untuk memisahkan latar belakang dan target dengan memaksimalkan variansi antar-kelas (*inter-class variance*):
+$$\sigma_B^2(t) = \frac{(\mu_T \omega_1(t) - \mu(t))^2}{\omega_1(t) (1 - \omega_1(t))}$$
+di mana:
+$$\omega_1(t) = \sum_{i \le t} p_i, \quad \mu(t) = \sum_{i \le t} p_i x_i, \quad \mu_T = \mu(t_{max})$$
+
+- **Jumlah Bin Otsu (256 bin)**: Otsu dikomputasi menggunakan 256 bin linier antara nilai minimum dan maksimum data pada adegan tersebut. Alasan berbeda dari bin tetap: pencarian ambang pemisah univariat pada ruang kontinu membutuhkan resolusi interval yang lebih halus agar tidak terdistorsi oleh batas kuantisasi kasar ($50$ bin albedo atau $65$ bin TB13). Akibatnya, nilai ambang Otsu bersifat kontinu dan bukan merupakan kelipatan diskret dari bin tetap tampilan.
+- **Aturan Tie-Break Plato**: Pada data bimodal yang memiliki celah kosong di antara dua modus (misal tidak ada piksel di antara awan dan darat), kurva variansi antar-kelas $\sigma_B^2(t)$ mencapai nilai maksimum yang konstan (plato) pada beberapa bin. Jika hanya menggunakan `argmax` bawaan, algoritma akan selalu memilih bin paling kiri (nilai terkecil) dari plato tersebut. Oleh karena itu, diterapkan aturan tie-break titik tengah:
+  $$T_{otsu} = \frac{1}{|K_{max}|} \sum_{k \in K_{max}} x_k, \quad K_{max} = \{k \mid \sigma_B^2(k) \approx \max(\sigma_B^2)\}$$
+  Aturan ini menempatkan ambang pemisah tepat di tengah lembah pemisah bimodal secara adil dan stabil.
+
+#### (b) Definisi Persis Jarak Bhattacharyya
+Koefisien Bhattacharyya ($BC$) dan Jarak Bhattacharyya ($D_B$) dihitung dari histogram probabilitas diskret $p$ dan $q$ pada bin tetap yang sama ($\sum p_i = 1, \sum q_i = 1$):
+$$BC(p, q) = \sum_{i} \sqrt{p_i \cdot q_i}$$
+$$D_B(p, q) = -\ln(BC(p, q))$$
+dengan penjaga batas numerik $-\ln(\max(BC, 10^{-15}))$. Jarak ini bernilai $0{,}0$ bila kedua distribusi identik ($p == q$) dan bernilai $\infty$ bila tidak ada tumpang tindih frekuensi.
+- **Catatan Kritis**: Nilai numerik jarak Bhattacharyya bergantung langsung pada lebar bin ($0{,}02$ untuk albedo dan $2{,}0$ K untuk TB13) serta sebaran data. Jarak ini tidak dapat diperbandingkan lintas kanal (misal B01 vs B13), melainkan hanya digunakan untuk menilai keterpisahan antar-kelas pada kanal yang sama.
+
+#### (c) Sifat Optimistis IoU Skenario "Ragu Diabaikan"
+Dua skenario evaluasi baseline ambang Otsu dihitung secara wajib:
+1. **Skenario (i) "Ragu = Bukan Asap"**: Ground truth positif hanya kelas 1 pasti ($GT = (\text{label} == 1)$). Seluruh piksel ragu (hanya-A dan hanya-B, label 255) dianggap negatif (bukan asap).
+2. **Skenario (ii) "Ragu Diabaikan"**: Seluruh piksel bernilai 255 (hanya-A dan hanya-B) dieksklusikan dari denominator maupun numerator evaluasi ($eval\_mask = (\text{label} == 1) \lor (\text{label} == 0)$).
+- **Peringatan Interpretasi**: Nilai IoU pada skenario (ii) melonjak tinggi (misalnya dari $0{,}4800$ ke **$0{,}6449$** pada B01 adegan 14 Sep). Hal ini terjadi secara artifisial karena seluruh piksel ambigu di wilayah perbatasan kepulan asap telah disingkirkan. Metrik ini murni bersifat deskriptif atas batas atas teoritis pada 3 adegan pilot, bukan klaim performa model segmentasi.
+
+#### (d) Pencampuran Jenis Permukaan dalam Histogram Per Kelas
+- **[Asumsi]** Kisi mozaik Kalteng mencakup tipe tutupan lahan yang heterogen: permukaan laut Jawa di selatan, hutan gambut lebat di dataran rendah, serta lahan terbuka dan permukiman di sepanjang bantaran sungai.
+- Seluruh tipe tutupan permukaan ini tergabung tanpa stratifikasi ke dalam kelas 0 ("bukan asap"). Pada kanal termal TB13, variasi suhu alami antara air laut ($297$ K) dan daratan tropis siang hari ($> 305$ K) menciptakan sebaran bimodal internal pada kelas 0. Oleh karena itu, selisih jarak Wasserstein pada TB13 belum dapat dikaitkan secara murni ke emisi termal asap karhutla tanpa segmentasi tipe tutupan lahan.
+
+#### (e) Hasil Negatif Adegan 5 September 2019
+Pada adegan `asap_2019-09-05` (asap tipis / lokal):
+- Jarak Wasserstein 1 vs 0 sangat rendah ($0{,}0442$ pada B01, $0{,}0406$ pada B03, dan $2{,}32$ K pada B13).
+- Ambang Otsu global gagal memisahkan kepulan asap: nilai IoU skenario (i) hanya berkisar **$0{,}04$ s.d. $0{,}09$** ($0{,}0807$ pada B01, $0{,}0472$ pada B03, $0{,}0399$ pada B04, dan $0{,}0607$ pada B13).
+- Hal ini membuktikan secara empiris bahwa pendekatan ambang univariat global tidak mampu mendeteksi asap tipis yang kalah kontras terhadap variabilitas alami latar belakang darat dan laut.
 
 ---
 
-### 4. Definisi Bin Tetap (Ditetapkan Sebelum Komputasi)
+### 5. Investigasi Termal Awan Dingin pada Anotasi 14 September 2019
 
-Mengikuti protokol baku tanpa perubahan pasca-hasil:
-1. **Kanal Albedo (B01, B03, B04)**: Rentang $[0{,}0, 1{,}0]$, lebar bin $0{,}02$ ($50$ bin reguler) ditambah $1$ bin overflow ($> 1{,}0$) dan $1$ bin underflow ($< 0{,}0$).
-   - Fraksi piksel di luar rentang $[0, 1]$: $0{,}00\%$ pada seluruh adegan dan kelas.
-2. **Kanal TB13 (B13)**: Rentang $[200{,}0, 330{,}0]$ K, lebar bin $2{,}0$ K ($65$ bin reguler) ditambah overflow ($> 330$ K) dan underflow ($< 200$ K).
-   - Fraksi piksel di luar rentang $[200, 330]$ K: $0{,}00\%$ pada seluruh adegan dan kelas.
+#### Rincian Piksel Awan Dingin (`cloud_mask == 1`, $TB_{13} < 265$ K)
+Pada adegan `asap_2019-09-14`, ditemukan anomali termal signifikan pada poligon penganotasi B:
+- Total piksel `hanya_B` pada mozaik utuh (bebas tumpang tindih): $62.300$ piksel.
+- Total piksel `hanya_B` yang beririsan dengan awan dingin ($TB_{13} < 265$ K): **$8.035$ piksel ($12{,}90\%$)**.
+- Sebaliknya, kelas 1 pasti dan kelas hanya-A memiliki **$0{,}00\%$** awan dingin.
+
+#### Rincian Per Patch Kalteng (p00–p05)
+
+| Patch ID | Irisan Baris (`row_slice`) | Irisan Kolom (`col_slice`) | Lokasi Geografis | Piksel Hanya-B | Hanya-B Awan Dingin | Persentase Awan Dingin |
+| :--- | :---: | :---: | :--- | :---: | :---: | :---: |
+| **`p00`** | $[0, 256]$ | $[0, 256]$ | Barat Laut Kalteng | $24.041$ | **$8.035$** | **$33{,}42\%$** |
+| **`p01`** | $[0, 256]$ | $[192, 448]$ | Tengah Utara Kalteng | $16.939$ | $471$ | $2{,}78\%$ |
+| **`p02`** | $[0, 256]$ | $[384, 640]$ | Timur Laut Kalteng | $19.987$ | $0$ | $0{,}00\%$ |
+| **`p03`** | $[204, 460]$ | $[0, 256]$ | Barat Daya Kalteng | $4.727$ | $519$ | $10{,}98\%$ |
+| **`p04`** | $[204, 460]$ | $[192, 448]$ | Tengah Selatan Kalteng | $7.521$ | $0$ | $0{,}00\%$ |
+| **`p05`** | $[204, 460]$ | $[384, 640]$ | Tenggara Kalteng | $18.978$ | $0$ | $0{,}00\%$ |
+
+*Catatan Tumpang Tindih*: Awan dingin pada patch `p01` ($471$ px) dan `p03` ($519$ px) berada di wilayah irisan batas tumpang tindih kolom $192-256$ dan baris $204-256$ dengan patch `p00`. Seluruh $8.035$ piksel awan dingin mozaik terkonsentrasi secara spasial di wilayah barat laut Kalteng.
+
+- **Interpretasi Fisis [Asumsi]**:
+  Suhu kecerahan $TB_{13} < 265$ K (di bawah $-8^{\circ}$C) merupakan indikasi kuat keberadaan awan es/awan konvektif tinggi di troposfer tengah/atas, bukan kepulan asap karhutla di lapisan batas atmosfer permukaan ($TB_{13} \approx 295$–$300$ K). Ini menjelaskan penyebab penurunan tajam persentil P10 TB13 pada kelas Hanya-B menjadi $253{,}58$ K. Meskipun demikian, temuan ini dicatat sebagai indikasi termal dan bukan bukti definitif tanpa profil sounding atmosfer, karena asap tebal pyrocumulonimbus yang menembus batas troposfer dapat bersuhu dingin.
+
+- **Visualisasi Overlay**:
+  Telah dibuat berkas gambar PNG di luar repositori:
+  `D:\upwind_data\histogram_kelas\overlay_hanya_b_awan_dingin_asap_2019-09-14.png` ($1.576.205$ bytes).
+  Gambar menampilkan citra komposit visual RGB dengan overlay warna:
+  - Hijau: Kelas 1 Pasti ($61.101$ piksel)
+  - Merah: Hanya-B Biasa ($54.265$ piksel)
+  - **Sian Terang**: Hanya-B Irisan Awan Dingin ($8.035$ piksel) dengan kontur pembatas.
 
 ---
 
-### 5. Ringkasan Statistik Piksel Mentah dan Jarak Distribusi
+### 6. Ringkasan Statistik Piksel Mentah dan Jarak Distribusi Lengkap
 
 #### a. Adegan `asap_2019-09-05` (Himawari-8, Asap Tipis / Lokal)
 
@@ -90,8 +146,6 @@ Mengikuti protokol baku tanpa perubahan pasca-hasil:
 | **B03** (albedo) | $0{,}142$ | $0{,}143$ | $0{,}104$ | $0{,}092$ | $0{,}0406$ | $0{,}0253$ | $0{,}1540$ | $0{,}182$ | $0{,}0472$ | $0{,}0477$ |
 | **B04** (albedo) | $0{,}318$ | $0{,}297$ | $0{,}322$ | $0{,}316$ | $0{,}0807$ | $0{,}0426$ | $0{,}1451$ | $0{,}196$ | $0{,}0399$ | $0{,}0436$ |
 | **B13** (K) | $299{,}65$ | $298{,}19$ | $299{,}40$ | $296{,}70$ | $2{,}3221$ K | $1{,}1481$ K | $0{,}2561$ | $298{,}12$ K | $0{,}0607$ | $0{,}0687$ |
-
-*Hasil Negatif*: Pada adegan 5 Sep, kepulan asap bersifat tipis. Distribusi albedo asap sangat bertumpang tindih dengan reflektansi permukaan darat tropis (Wasserstein 1 vs 0 hanya $0{,}04$). Ambang global Otsu gagal memisahkan asap (IoU $< 0{,}09$).
 
 ---
 
@@ -103,8 +157,6 @@ Mengikuti protokol baku tanpa perubahan pasca-hasil:
 | **B03** (albedo) | $0{,}210$ | $0{,}202$ | $0{,}145$ | $0{,}084$ | $0{,}1198$ | $0{,}0453$ | $0{,}5232$ | $0{,}187$ | $0{,}3806$ | **$0{,}4917$** |
 | **B04** (albedo) | $0{,}343$ | $0{,}382$ | $0{,}345$ | $0{,}085$ | $0{,}1810$ | $0{,}0297$ | $0{,}5110$ | $0{,}202$ | $0{,}3149$ | **$0{,}4859$** |
 | **B13** (K) | $297{,}00$ | $296{,}75$ | $297{,}90$ | $296{,}13$ | $4{,}2123$ K | $10{,}5777$ K | $0{,}0757$ | $269{,}16$ K | $0{,}2274$ | $0{,}2925$ |
-
-*Temuan Signifikan*: Pada asap tebal masif, pemisahan optik sangat kuat (Bhattacharyya $> 0{,}5$). Baseline ambang Otsu pada kanal B01 ($T=0{,}238$) mencapai IoU $0{,}4800$ (ragu=bukan) dan melonjak menjadi **$0{,}6449$** ketika piksel ragu diabaikan. Hal ini mengonfirmasi bahwa daerah keraguan (hanya-B) berada tepat di perbatasan nilai ambang.
 
 ---
 
@@ -118,27 +170,29 @@ Mengikuti protokol baku tanpa perubahan pasca-hasil:
 | **B13** (K) | $294{,}94$ | $296{,}06$ | $295{,}49$ | $292{,}90$ | $2{,}9176$ K | $0{,}9112$ K | $0{,}1464$ | $290{,}91$ K | $0{,}2872$ | $0{,}3368$ |
 
 *Catatan Karakteristik Sensor*:
-**[Asumsi]** Citra 23 Okt 2026 terekam oleh instrumen AHI pada satelit Himawari-9, sedangkan citra 2019 terekam oleh Himawari-8. Reflektansi latar belakang dan respons termal laut/darat menunjukkan offset sistemik (median B01 kelas 0 naik ke $0{,}243$ vs $0{,}148$ pada 2019). Sesuai aturan, data dilaporkan apa adanya tanpa rekalibrasi ad-hoc.
+**[Asumsi]** Citra 23 Okt 2026 berasal dari instrumen AHI pada Himawari-9, sedangkan citra 2019 berasal dari Himawari-8. Reflektansi latar belakang dan kecerahan termal menunjukkan offset sistemik (median B01 kelas 0 naik ke $0{,}243$ vs $0{,}148$ pada 2019). Sesuai aturan, data dilaporkan apa adanya tanpa koreksi ad-hoc.
 
 ---
 
-### 6. Berkas Luaran di `D:\upwind_data\histogram_kelas\`
+### 7. Berkas Luaran di `D:\upwind_data\histogram_kelas\`
 
 - **12 Berkas CSV Hitungan Mentah**: Mencatat hitungan piksel eksak per bin untuk setiap kelas (`histogram_hitungan_mentah_<scene_id>_<kanal>.csv`).
 - **3 Berkas JSON Metrik Adegan**: Menyimpan seluruh metrik statistik per adegan (`metrik_histogram_<scene_id>.json`).
 - **1 Berkas JSON Ringkasan Global**: `ringkasan_semua_adegan.json`.
 - **12 Berkas PNG Panel Histogram**: Menampilkan kurva densitas, posisi ambang Otsu, dan ringkasan metrik deskriptif (`panel_histogram_<scene_id>_<kanal>.png`).
+- **1 Berkas PNG Overlay Awan Dingin**: `overlay_hanya_b_awan_dingin_asap_2019-09-14.png`.
 
 ---
 
 ## C. Status Pengujian Unit
 
-Seluruh 5 pengujian unit pada [`eval/test_histogram_kelas.py`](file:///c:/Users/ADMIN/histogram_kelas/eval/test_histogram_kelas.py) lulus $100\%$:
+Seluruh 6 pengujian unit pada [`eval/test_histogram_kelas.py`](file:///c:/Users/ADMIN/histogram_kelas/eval/test_histogram_kelas.py) lulus $100\%$:
 1. `test_jumlah_histogram_sama_dengan_jumlah_piksel_kelas`: Hitungan histogram bin tetap menjumlahkan secara eksak seluruh piksel termasuk overflow/underflow.
 2. `test_asersi_tumpang_tindih_mozaik_sintetis`: Memverifikasi mekanisme pendeteksian inkonsistensi area irisan.
 3. `test_wasserstein_distribusi_geseran_delta`: Memverifikasi jarak Wasserstein-1 pada pergeseran $\delta = 0{,}150$ menghasilkan $0{,}150$.
 4. `test_bhattacharyya_distribusi_identik`: Memverifikasi jarak Bhattacharyya pada dua distribusi identik adalah $0{,}0$.
 5. `test_ambang_otsu_bimodal_sintetis`: Memverifikasi fungsi Otsu numpy mampu menemukan ambang di titik tengah plato variansi maksimum ($t \approx 0{,}50$).
+6. `test_rincian_hanya_b_awan_dingin_14sep`: Memverifikasi perhitungan rincian per patch piksel hanya-B yang beririsan dengan awan dingin.
 
 ---
 
@@ -146,13 +200,17 @@ Seluruh 5 pengujian unit pada [`eval/test_histogram_kelas.py`](file:///c:/Users/
 
 - **TIDAK DIKERJAKAN**: Penggabungan (*merge*) cabang `laptop1/histogram-kelas` ke `origin/main` (dilarang; merge hanya dilakukan oleh pemilik proyek).
 - **TIDAK DIKERJAKAN**: Koreksi atau rekalibrasi offset radiometrik sensor Himawari-9 terhadap Himawari-8 (dilaporkan apa adanya).
+- **TIDAK DIKERJAKAN**: Modifikasi pada label ground truth (label tetap asli).
 - **BELUM DIVERIFIKASI**: Performa model inferensi segmentasi mendalam (U-Net) pada distribusi fitur ini.
 
 ---
 
 ## E. Penyimpangan dari Tugas
 
-Nihil. Seluruh instruksi (pemetaan kanal, asersi mozaik tumpang tindih, definisi 4 kelas mutually exclusive, penetapan bin tetap sebelum kalkulasi, perhitungan metrik fisik mentah, dua skenario evaluasi baseline Otsu, penyimpanan berkas besar ke direktori eksternal, dan penataan branch/worktree terisolasi) dilaksanakan secara disiplin dan presisi.
+1. **Modifikasi Aturan Tie-Break Plato dan Diskretisasi Otsu 256 Bin**:
+   Pada rancangan awal, ambang Otsu dihitung langsung dari larik univariat. Pada implementasi praktis di `eval/histogram_kelas.py`, perhitungan Otsu menggunakan diskretisasi 256 bin dengan aturan **titik tengah plato variansi maksimum** (*center of maximum variance plateau*).
+   - *Alasan*: Pada data bimodal yang memiliki celah kosong di antara dua modus, kurva variansi inter-class bersifat datar (plato); fungsi `argmax` bawaan akan memilih batas kiri (nilai terkecil) dari plato tersebut secara artifisial, sementara aturan titik tengah menghasilkan nilai ambang yang berada tepat di tengah lembah pemisah bimodal.
+   - *Implikasi*: Ambang Otsu yang dihasilkan bersifat kontinu pada ruang fisik fitur dan bukan merupakan kelipatan dari bin tetap tampilan ($50$ bin albedo / $65$ bin TB13).
 
 ---
 
@@ -160,13 +218,13 @@ Nihil. Seluruh instruksi (pemetaan kanal, asersi mozaik tumpang tindih, definisi
 
 - **Node LP (Label konsensus di patch)**: Telah selesai (`selesai`) dan digabungkan ke `origin/main` melalui PR #14.
 - **Node HK (Histogram per kelas)**: Selesai (`selesai`). Distribusi radiometrik dan termal kebenaran darat pilot Kalteng telah terdokumentasi lengkap dan terverifikasi secara analitik.
-- **Gerbang G1 / L5 (Reviu Independen)**: Bukti pemisahan fitur kelas 1 vs kelas 0 dan karakterisasi wilayah perselisihan (hanya-A vs hanya-B) kini siap diajukan kepada dosen pembimbing dan pereviu independen.
+- **Gerbang G1 / L5 (Reviu Independen)**: Bukti pemisahan fitur kelas 1 vs kelas 0 dan identifikasi kontaminasi awan dingin pada poligon anotasi B siap diajukan kepada dosen pembimbing dan pereviu independen.
 
 ---
 
 ## G. Usulan Langkah Berikutnya
 
-1. Menyampaikan laporan histogram dan visual panel PNG kepada dosen pembimbing untuk evaluasi pemisahan fisik kanal AHI sebelum pelatihan model.
-2. Menyiapkan arsitektur baseline pembelajaran mesin (Random Forest / U-Net) dengan pembobotan *loss* yang mengabaikan piksel ragu (skenario ii) atau memperlakukannya sebagai *soft-label*.
+1. Menyampaikan temuan kontaminasi awan dingin pada penganotasi B tanggal 14 Sep (terutama di patch p00) kepada dosen pembimbing dan pereviu independen untuk menentukan apakah poligon tersebut perlu disesuaikan sebelum penguncian label pilot (gerbang L6).
+2. Memulai persiapan kerangka pelatihan segmentasi dengan skema loss yang mengabaikan piksel ragu (skenario ii) atau memperlakukannya dengan pembobotan *soft-label*.
 
-Diagram diperbarui: ya, node yang berubah: LP (jalan -> selesai), HK (node baru, status selesai).
+Diagram diperbarui: tidak.

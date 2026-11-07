@@ -602,6 +602,101 @@ def buat_panel_png(
     plt.close(fig)
 
 
+def hitung_rincian_hanya_b_awan_dingin_per_patch(scene_id, label_dir=DATASET_LABEL_DIR, fisik_dir=DATASET_FISIK_DIR):
+    """Menghitung rincian piksel hanya-B yang beririsan dengan cloud_mask == 1 per patch p00-p05."""
+    rincian = []
+    for idx, (r0, r1, c0, c1) in enumerate(SLICES_KALTENG):
+        p_id = f"patch_{scene_id}_kalteng_p{idx:02d}.npz"
+        d_lbl = np.load(label_dir / p_id)
+        d_fis = np.load(fisik_dir / p_id)
+
+        ma = d_lbl["mask_a"]
+        mb = d_lbl["mask_b"]
+        lb = d_lbl["luar_bingkai"]
+        cloud = d_fis["cloud_mask"]
+
+        hanya_b = (mb == 1) & (ma == 0) & (lb == 0)
+        hanya_b_cold = hanya_b & (cloud == 1)
+
+        n_b = int(np.sum(hanya_b))
+        n_cold = int(np.sum(hanya_b_cold))
+        pct = (float(n_cold) / float(n_b) * 100.0) if n_b > 0 else 0.0
+
+        rincian.append({
+            "patch_id": f"p{idx:02d}",
+            "row_slice": [r0, r1],
+            "col_slice": [c0, c1],
+            "hanya_b_total": n_b,
+            "hanya_b_cold": n_cold,
+            "persen_cold_dari_b": pct,
+        })
+    return rincian
+
+
+def buat_overlay_hanya_b_awan_dingin(mozaik, out_dir=HISTOGRAM_OUT_DIR):
+    """Membuat gambar overlay PNG di atas citra RGB visual:
+    - Kelas 1 Pasti (hijau)
+    - Hanya-B biasa (merah)
+    - Hanya-B irisan awan dingin (TB13 < 265 K / cloud_mask == 1) (sian terang)
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    scene_id = mozaik["scene_id"]
+    out_path = out_dir / f"overlay_hanya_b_awan_dingin_{scene_id}.png"
+
+    feat = mozaik["features"]
+    cloud = mozaik["cloud_mask"]
+    lbl = mozaik["label"]
+    ma = mozaik["mask_a"]
+    mb = mozaik["mask_b"]
+    lb = mozaik["luar_bingkai"]
+
+    valid = lb == 0
+
+    # Resep render visual RGB dari albedo B03 (Red), B02 (Green), B01 (Blue)
+    max_ref = 0.75
+    r_c = np.clip(feat[2] / max_ref, 0.0, 1.0) ** (1.0 / 1.2) * 255.0
+    g_c = np.clip(feat[1] / max_ref, 0.0, 1.0) ** (1.0 / 1.2) * 255.0
+    b_c = np.clip(feat[0] / max_ref, 0.0, 1.0) ** (1.0 / 1.2) * 255.0
+    rgb = np.stack([r_c, g_c, b_c], axis=-1).astype(np.uint8)
+
+    # Masker kelas
+    mask_1 = (lbl == 1) & valid
+    hanya_b = (mb == 1) & (ma == 0) & valid
+    hanya_b_cold = hanya_b & (cloud == 1)
+    hanya_b_warm = hanya_b & (cloud == 0)
+
+    # Kanvas overlay dengan blending semitransparan
+    overlay = rgb.copy()
+    alpha = 0.45
+
+    if np.any(hanya_b_warm):
+        overlay[hanya_b_warm] = ((1 - alpha) * rgb[hanya_b_warm] + alpha * np.array([255, 60, 60])).astype(np.uint8)
+    if np.any(hanya_b_cold):
+        overlay[hanya_b_cold] = ((1 - alpha) * rgb[hanya_b_cold] + alpha * np.array([0, 255, 255])).astype(np.uint8)
+    if np.any(mask_1):
+        overlay[mask_1] = ((1 - alpha) * rgb[mask_1] + alpha * np.array([50, 255, 50])).astype(np.uint8)
+
+    # Outline kontur 1 px untuk hanya_b_cold agar kontras tinggi terlihat
+    from scipy.ndimage import binary_dilation
+    border_cold = binary_dilation(hanya_b_cold, iterations=1) & (~hanya_b_cold)
+    overlay[border_cold] = [0, 255, 255]
+
+    fig, ax = plt.subplots(figsize=(10, 7.5), dpi=150)
+    ax.imshow(overlay)
+    ax.set_title(
+        f"Overlay Hanya-B Irisan Awan Dingin (TB13 < 265 K) | {scene_id}\n"
+        f"Hijau=Kelas 1 Pasti ({np.sum(mask_1):,}) | Merah=Hanya-B Biasa ({np.sum(hanya_b_warm):,}) | Sian=Hanya-B Awan Dingin ({np.sum(hanya_b_cold):,})",
+        fontsize=11,
+        fontweight="bold",
+    )
+    ax.axis("off")
+    plt.tight_layout()
+    plt.savefig(str(out_path), bbox_inches="tight")
+    plt.close(fig)
+
+    return out_path, int(np.sum(hanya_b)), int(np.sum(hanya_b_cold))
+
+
 def jalankan_seluruh_analisis():
     """Menjalankan rekonstruksi mozaik dan analisis histogram untuk ketiga adegan pilot."""
     print("=" * 70)
@@ -609,6 +704,7 @@ def jalankan_seluruh_analisis():
     print("=" * 70)
 
     ringkasan_semua = {}
+    rincian_b_cold_14sep = None
 
     for sc in TARGET_ADEGAN:
         print(f"\n[PROSES] Memuat dan merekonstruksi mozaik adegan: {sc}...")
@@ -617,6 +713,17 @@ def jalankan_seluruh_analisis():
 
         print(f"[PROSES] Menghitung histogram dan metrik untuk 4 kanal (B01, B03, B04, B13)...")
         hasil = proses_adegan_dan_kanal(mozaik)
+
+        # Buat overlay awan dingin khusus hanya-B (terutama untuk 14 Sep)
+        overlay_path, n_b_tot, n_b_cld = buat_overlay_hanya_b_awan_dingin(mozaik)
+        hasil["overlay_hanya_b_awan_dingin"] = str(overlay_path)
+        print(f"  -> Overlay tersimpan: {overlay_path} (Hanya-B cold={n_b_cld:,} / {n_b_tot:,})")
+
+        if sc == "asap_2019-09-14":
+            rincian_b_cold_14sep = hitung_rincian_hanya_b_awan_dingin_per_patch(sc)
+            hasil["rincian_hanya_b_cold_per_patch"] = rincian_b_cold_14sep
+            print(f"  -> Rincian Hanya-B Cold 14 Sep per patch dihitung: {len(rincian_b_cold_14sep)} patch.")
+
         ringkasan_semua[sc] = hasil
 
         pk = hasil["jumlah_piksel_kelas"]
@@ -632,6 +739,7 @@ def jalankan_seluruh_analisis():
         json.dump(ringkasan_semua, f, indent=2)
     print(f"\n[SUKSES] Ringkasan global tersimpan di: {global_file}")
     return ringkasan_semua
+
 
 
 if __name__ == "__main__":
