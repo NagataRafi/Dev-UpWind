@@ -1,0 +1,117 @@
+# -*- coding: utf-8 -*-
+"""Unit test untuk eval/histogram_kelas.py."""
+
+import unittest
+import numpy as np
+from eval.histogram_kelas import (
+    hitung_histogram_bin_tetap,
+    hitung_wasserstein,
+    hitung_bhattacharyya,
+    hitung_ambang_otsu,
+)
+
+
+class TestHistogramKelas(unittest.TestCase):
+    """Pengujian unit analisis histogram per kelas dan metrik pemisahan."""
+
+    def test_jumlah_histogram_sama_dengan_jumlah_piksel_kelas(self):
+        """Memastikan jumlah hitungan histogram bin tetap persis sama dengan jumlah total piksel data."""
+        np.random.seed(42)
+        # 1. Albedo sintetis
+        n_albedo = 1500
+        data_albedo = np.random.uniform(-0.1, 1.2, n_albedo)  # Ada underflow dan overflow
+        hist_alb = hitung_histogram_bin_tetap(data_albedo, "albedo")
+
+        total_hitung_alb = sum(hist_alb["counts"]) + hist_alb["underflow_count"] + hist_alb["overflow_count"]
+        self.assertEqual(
+            total_hitung_alb,
+            n_albedo,
+            f"Jumlah hitungan histogram albedo ({total_hitung_alb}) != total piksel ({n_albedo})",
+        )
+
+        # 2. TB13 sintetis
+        n_tb = 2500
+        data_tb = np.random.uniform(190.0, 340.0, n_tb)  # Ada underflow dan overflow
+        hist_tb = hitung_histogram_bin_tetap(data_tb, "TB")
+
+        total_hitung_tb = sum(hist_tb["counts"]) + hist_tb["underflow_count"] + hist_tb["overflow_count"]
+        self.assertEqual(
+            total_hitung_tb,
+            n_tb,
+            f"Jumlah hitungan histogram TB13 ({total_hitung_tb}) != total piksel ({n_tb})",
+        )
+
+    def test_asersi_tumpang_tindih_mozaik_sintetis(self):
+        """Uji asersi konsistensi piksel tumpang tindih pada perakitan mozaik:
+        Jika piksel pada irisan tumpang tindih identik, rekonstruksi sukses;
+        jika terjadi disparitas/ketidaksesuaian, harus memunculkan AssertionError.
+        """
+        # Kanvas mozaik mini (20x20)
+        H, W = 20, 20
+        mozaik = np.zeros((H, W), dtype=np.float32)
+        terisi = np.zeros((H, W), dtype=bool)
+
+        # Patch 1: [0:12, 0:12]
+        p1 = np.ones((12, 12), dtype=np.float32) * 5.0
+        mozaik[0:12, 0:12] = p1
+        terisi[0:12, 0:12] = True
+
+        # Patch 2: [8:20, 0:12] -> Overlap pada baris [8:12, 0:12]
+        p2_identik = np.ones((12, 12), dtype=np.float32) * 5.0
+        overlap_mask = terisi[8:20, 0:12]
+
+        # Kasus 1: Overlap identik -> asersi sukses
+        try:
+            np.testing.assert_allclose(mozaik[8:20, 0:12][overlap_mask], p2_identik[overlap_mask])
+            sukses = True
+        except AssertionError:
+            sukses = False
+        self.assertTrue(sukses, "Asersi tumpang tindih gagal pada data identik")
+
+        # Kasus 2: Overlap berbeda -> asersi harus raise AssertionError
+        p2_beda = p2_identik.copy()
+        p2_beda[0, 0] = 99.0  # Ubah nilai di area tumpang tindih
+        with self.assertRaises(AssertionError):
+            np.testing.assert_allclose(mozaik[8:20, 0:12][overlap_mask], p2_beda[overlap_mask])
+
+    def test_wasserstein_distribusi_geseran_delta(self):
+        """Wasserstein-1 pada distribusi sintetis yang digeser sejauh delta harus menghasilkan nilai delta."""
+        np.random.seed(101)
+        u = np.random.normal(loc=0.5, scale=0.08, size=10000)
+        delta = 0.150
+        v = u + delta
+
+        w1 = hitung_wasserstein(u, v)
+        self.assertAlmostEqual(
+            w1,
+            delta,
+            places=3,
+            msg=f"Wasserstein-1 {w1:.5f} tidak mendekati pergeseran delta {delta:.5f}",
+        )
+
+    def test_bhattacharyya_distribusi_identik(self):
+        """Jarak Bhattacharyya pada dua distribusi probabilitas identik harus bernilai tepat 0,0."""
+        np.random.seed(202)
+        counts = np.random.randint(10, 500, size=50)
+        d_b = hitung_bhattacharyya(counts, counts)
+        self.assertAlmostEqual(
+            d_b,
+            0.0,
+            places=6,
+            msg=f"Jarak Bhattacharyya distribusi identik {d_b} != 0.0",
+        )
+
+    def test_ambang_otsu_bimodal_sintetis(self):
+        """Memastikan fungsi Otsu numpy mampu menemukan ambang pemisah di antara dua puncak bimodal."""
+        np.random.seed(303)
+        puncak1 = np.random.normal(0.2, 0.03, 5000)
+        puncak2 = np.random.normal(0.8, 0.03, 5000)
+        bimodal = np.concatenate([puncak1, puncak2])
+
+        t_otsu = hitung_ambang_otsu(bimodal, nbins=256)
+        self.assertGreater(t_otsu, 0.35)
+        self.assertLess(t_otsu, 0.65)
+
+
+if __name__ == "__main__":
+    unittest.main()

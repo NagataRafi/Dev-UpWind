@@ -17,9 +17,10 @@ flowchart TD
   L3 --> L4["Uji alas dan salinan poligon"]:::jalan
   L3 --> LC["Label konsensus A dan B"]:::selesai
   LC --> LR["Registrasi PNG ke patch"]:::selesai
-  LR --> LP["Label konsensus di patch"]:::jalan
+  LR --> LP["Label konsensus di patch"]:::selesai
+  LP --> HK["Histogram per kelas"]:::selesai
   L4 --> L5["Reviu independen, G1"]:::belum
-  LP --> L5
+  HK --> L5
   N1["Tambah adegan, 22 kandidat"]:::belum --> L6
   L5 --> L6["Label pilot terkunci"]:::belum
   L6 --> M1["Pilot Colab: dari nol, pralatih, zero-shot"]:::belum
@@ -48,7 +49,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-07 10:47 WIB | commit 691ffc3
+Terakhir diperbarui: 2026-11-07 11:12 WIB | commit a15e548
 
 ---
 
@@ -89,5 +90,8 @@ Penyusunan label konsensus biner-teranotasi dengan partisi 3-kelas (1: asap past
 ### LR: Registrasi PNG ke patch (`selesai`)
 Uji pemetaan dan estimasi transformasi affine antara citra `rgb.png` (kanonik `docs/anotasi/kalteng/<scene_id>/`, commit `5064f3c`) dengan render baru dan potongan fisik `dataset_p3a_fisik_v3` telah selesai diimplementasikan pada [`eval/registrasi_label.py`](file:///c:/Users/ADMIN/registrasi/eval/registrasi_label.py). Keselarasan N vs D mencapai korelasi > 0,999 dan korelasi global sesudah koreksi affine mencapai 0,992 s.d. 0,998 (laporan [`docs/laporan/2026-11-07_registrasi-label.md`](file:///c:/Users/ADMIN/registrasi/docs/laporan/2026-11-07_registrasi-label.md)).
 
-### LP: Label konsensus di patch (`jalan`)
-Pemindahan label konsensus dari bingkai anotasi lama (P) ke bingkai kisi terregistrasi (N/D) diselesaikan dengan warping affine nearest neighbor (nilai di luar bingkai = 255). Label terregistrasi disimpan di `D:\upwind_data\anotasi_pilot\konsensus_terregistrasi\` dan diiris menjadi 18 berkas patch `.npz` (`label`, `mask_a`, `mask_b`, `luar_bingkai`) pada `D:\upwind_data\dataset_p3a_label_v1\` dengan `manifest.json`. Berstatus `jalan` menunggu pemeriksaan visual oleh pemilik proyek.
+### LP: Label konsensus di patch (`selesai`)
+Pemindahan label konsensus dari bingkai anotasi lama (P) ke bingkai kisi terregistrasi (N/D) diselesaikan dengan warping affine nearest neighbor (nilai di luar bingkai = 255). Label terregistrasi disimpan di `D:\upwind_data\anotasi_pilot\konsensus_terregistrasi\` dan diiris menjadi 18 berkas patch `.npz` (`label`, `mask_a`, `mask_b`, `luar_bingkai`) pada `D:\upwind_data\dataset_p3a_label_v1\` dengan `manifest.json`. Telah digabungkan ke cabang utama melalui PR #14 (commit `a15e548`).
+
+### HK: Histogram per kelas (`selesai`)
+Analisis distribusi fitur per kelas label (kelas 1 pasti, hanya-A, hanya-B, kelas 0) pada mozaik 460x640 bebas tumpang tindih untuk kanal optik (B01, B03, B04) dan inframerah bersih (B13) telah diimplementasikan pada [`eval/histogram_kelas.py`](file:///c:/Users/ADMIN/histogram_kelas/eval/histogram_kelas.py) dan diuji pada [`eval/test_histogram_kelas.py`](file:///c:/Users/ADMIN/histogram_kelas/eval/test_histogram_kelas.py). Menghasilkan 12 CSV hitungan mentah pada bin tetap, 12 panel histogram visual, perhitungan jarak Wasserstein-1 dan Bhattacharyya, serta baseline ambang Otsu dua skenario di `D:\upwind_data\histogram_kelas\` (laporan [`docs/laporan/2026-11-07_histogram-kelas.md`](file:///c:/Users/ADMIN/histogram_kelas/docs/laporan/2026-11-07_histogram-kelas.md)).
