@@ -112,6 +112,19 @@ class TestHistogramKelas(unittest.TestCase):
         self.assertGreater(t_otsu, 0.35)
         self.assertLess(t_otsu, 0.65)
 
+    def test_ambang_otsu_toleransi_relatif_bebas_skala(self):
+        """Memverifikasi bahwa toleransi relatif murni (rtol=1e-9, atol=0.0) menghasilkan
+        ambang pemisah yang invariant/bebas terhadap skala kanal (misal dikalikan faktor 1000).
+        """
+        np.random.seed(404)
+        data_rendah = np.concatenate([np.random.normal(0.1, 0.01, 2000), np.random.normal(0.4, 0.01, 2000)])
+        data_tinggi = data_rendah * 1000.0  # Skala seperti TB13 / Kelvin^2
+
+        t_rendah = hitung_ambang_otsu(data_rendah, nbins=256, rtol=1e-9, atol=0.0)
+        t_tinggi = hitung_ambang_otsu(data_tinggi, nbins=256, rtol=1e-9, atol=0.0)
+
+        self.assertAlmostEqual(t_tinggi / t_rendah, 1000.0, places=2)
+
     def test_rincian_hanya_b_awan_dingin_14sep(self):
         """Memverifikasi perhitungan rincian per patch hanya-B yang beririsan dengan cloud_mask."""
         from eval.histogram_kelas import hitung_rincian_hanya_b_awan_dingin_per_patch

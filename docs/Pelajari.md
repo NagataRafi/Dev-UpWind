@@ -372,3 +372,163 @@ Salah satu temuan penting dari audit SmokeViz dan perbaikan dataset P3a Upwind a
    - Dataset P3a Upwind (`D:\upwind_data\dataset_p3a_fisik`) menyimpan **nilai fisik murni tanpa peregangan**: kanal optik B01–B04 dalam albedo reflektansi kalibrasi header HSD, dan kanal termal B07 & B13 dalam Kelvin. **[Usulan desain]**
    - Normalisasi hanya dilakukan pada tahap *data loader* menggunakan parameter skalar global (rata-rata dan simpangan baku) yang dihitung **hanya dari kumpulan data latih** (*training set only*) untuk mencegah kebocoran data (*data leakage*). **[Usulan desain]**
 
+
+---
+
+## 9. Rumus Abstrak Upwind (Bahan Belajar)
+
+Berkas ini bisa berdiri sendiri atau ditempel sebagai satu bab ke `PELAJARI.md`. Tiap bagian memuat rumus umum, artinya, bagaimana rumus itu dipakai di Upwind, dan jebakannya.
+
+Label yang dipakai: **[Literatur]** untuk rumus atau sifat baku, **[Asumsi]** untuk dugaan yang belum diuji, **[Usulan desain]** untuk keputusan proyek yang bukan standar.
+Angka Upwind di bawah berasal dari laporan `docs/laporan/` (PR #14 dan PR #15) dan belum direviu secara independen. Semua angka contoh abstrak sudah dicek dengan Python pada 7 Nov 2026.
+
+## 0. Notasi
+
+- Grid anotasi Kalimantan Tengah: $H = 460$ baris, $W = 640$ kolom, piksel $p = (r, c)$, himpunan semua piksel $\Omega$.
+- $A$, $B$: himpunan piksel asap menurut penganotasi A dan B. $G$: label acuan. $P$: prediksi (model atau ambang).
+- $|\cdot|$ = jumlah piksel. $\Omega_{sah}$ = piksel yang bukan luar bingkai (dan siang hari). Di Upwind $|\Omega_{sah}| = 294.400 - 7.680 = 286.720$.
+- $x(p)$ = nilai kanal di piksel $p$ (albedo tak berdimensi, atau TB13 dalam kelvin).
+
+## 1. Kesepakatan dua himpunan: IoU dan Dice
+
+$$\mathrm{IoU}(A,B) = \frac{|A \cap B|}{|A \cup B|}, \qquad \mathrm{Dice}(A,B) = \frac{2\,|A \cap B|}{|A| + |B|}$$
+
+Hubungan keduanya:
+
+$$\mathrm{Dice} = \frac{2\,\mathrm{IoU}}{1 + \mathrm{IoU}}, \qquad \mathrm{IoU} = \frac{\mathrm{Dice}}{2 - \mathrm{Dice}}$$
+
+Dice selalu $\ge$ IoU, kecuali keduanya 0 atau 1. Contoh dari A vs B: IoU 0,3354 / 0,4685 / 0,6557 berpadanan dengan Dice 0,5023 / 0,638 / 0,7921.
+
+**Batas atas akibat beda luas.** Bila satu himpunan berada penuh di dalam yang lain, $\mathrm{IoU} = |A|/|B|$. Secara umum:
+
+$$\mathrm{IoU}(A,B) \le \frac{\min(|A|,|B|)}{\max(|A|,|B|)}$$
+
+Bila B lebih luas $+62\%$, $+84\%$, $+27\%$ dari A (tafsiran: $|B|/|A| - 1$ [Asumsi]), IoU paling tinggi 0,617 / 0,543 / 0,787. IoU terukur 0,335 / 0,469 / 0,656 berada di bawah batas itu, jadi konsisten. Artinya sebagian ketidaksepakatan berasal dari **luas** (B konsisten lebih lebar), sebagian lagi dari **letak** batas.
+
+**Jebakan:** IoU simetris, jadi tidak memberi tahu siapa yang benar. IoU dua penganotasi bukan akurasi.
+
+## 2. Label konsensus dan kelas ragu [Usulan desain]
+
+Dua penganotasi menghasilkan empat kelas yang saling lepas pada $\Omega_{sah}$:
+
+| Kelas | Definisi |
+|---|---|
+| pasti (1) | $A \cap B$ |
+| hanya-A | $A \setminus B$ |
+| hanya-B | $B \setminus A$ |
+| 0 | bukan $A$ dan bukan $B$ |
+
+Label akhir: $L(p) = 1$ bila $p \in A \cap B$, $L(p) = 0$ bila $p$ di luar keduanya, dan $L(p) = 255$ (ragu) untuk sisanya. Piksel ragu sejati adalah beda simetris $A \triangle B = (A \setminus B) \cup (B \setminus A)$. Luar bingkai disimpan terpisah. Di eval/konsensus.py, kelas 255 juga mencakup piksel yang memuat fitur bertanda ragu, yaitu (a_ragu irisan mask_b) gabung (b_ragu irisan mask_a), sehingga "pasti" adalah irisan A dan B tanpa irisan ragu itu; serta jumlah piksel dengan label 255 yang bukan hanya-A dan bukan hanya-B dan bukan luar bingkai (yaitu 255 akibat fitur ragu di dalam A irisan B) adalah tepat 0 piksel pada ketiga adegan pilot (0, 0, 0).
+
+Pemeriksaan partisi: $|1| + |\text{hanya-A}| + |\text{hanya-B}| + |0| = |\Omega_{sah}|$. Contoh 5 Sep: $8.191 + 4.224 + 11.934 + 262.371 = 286.720$. Jumlah ragu sejati $= 4.224 + 11.934 = 16.158$.
+
+**Jebakan:** kelas 0 berarti "kedua penganotasi tidak menandai", bukan "pasti bukan asap". Kelas 0 bisa memuat awan dan asap yang terlewat.
+
+## 3. Dua skenario evaluasi
+
+Misalkan $G = \{L = 1\}$ dan $V = \{L \ne 255\}$, sehingga $G \subset V$.
+
+$$\mathrm{IoU}_{(i)} = \frac{|P \cap G|}{|P \cup G|} \ \text{(ragu dianggap bukan asap)}, \qquad \mathrm{IoU}_{(ii)} = \frac{|P \cap G \cap V|}{|(P \cup G) \cap V|} \ \text{(ragu diabaikan)}$$
+
+Karena $G \subset V$, pembilangnya sama dan penyebut (ii) $\le$ penyebut (i). Jadi **$\mathrm{IoU}_{(ii)} \ge \mathrm{IoU}_{(i)}$ selalu** untuk prediksi yang sama. Ini terlihat di semua angka baseline Otsu.
+
+**Jebakan:** $\mathrm{IoU}_{(ii)}$ adalah batas atas $\mathrm{IoU}_{(i)}$ untuk prediksi yang sama. Ia **bukan** batas atas kinerja model. Memakainya sebagai klaim kinerja menyesatkan karena piksel sulit sudah dibuang. Kedua skenario wajib dilaporkan bersama.
+
+## 4. Histogram per kelas
+
+Tepi bin $e_k = e_0 + k\Delta$, hitungan, probabilitas, dan densitas untuk kelas $K$:
+
+$$h_k = \bigl|\{p \in K : e_k \le x(p) < e_{k+1}\}\bigr|, \qquad p_k = \frac{h_k}{\sum_j h_j}, \qquad f_k = \frac{p_k}{\Delta}$$
+
+Bin tetap di Upwind [Usulan desain]: albedo $\Delta = 0{,}02$ pada $[0, 1)$ (50 bin ditambah satu bin overflow); TB13 $\Delta = 2$ K pada $[200, 330)$ (65 bin). Bin ditetapkan **sebelum** melihat hasil agar tidak disetel mengikuti data.
+
+Histogram dinormalisasi per kelas karena ukuran kelas sangat berbeda (kelas 1 sekitar 2,9% sampai 24% luas, kelas 0 sekitar 55% sampai 92%). Tanpa normalisasi, bentuk kelas kecil tak terlihat.
+
+**Fraksi piksel dingin** per kelas, dengan $\text{dingin} = \{TB_{13} < 265\ \mathrm{K}\}$:
+
+$$f_K^{dingin} = \frac{|K \cap \text{dingin}|}{|K|}$$
+
+Contoh hanya-B 14 Sep: $8.035 / 62.300 = 12{,}90\%$.
+
+## 5. Jarak Wasserstein-1 (W1) [Literatur]
+
+$$W_1(P,Q) = \inf_{\pi}\ \mathbb{E}_{(X,Y)\sim\pi}\,|X - Y| = \int_{-\infty}^{\infty} \lvert F_P(x) - F_Q(x)\rvert\,dx = \int_0^1 \lvert F_P^{-1}(u) - F_Q^{-1}(u)\rvert\,du$$
+
+Untuk dua sampel berukuran sama $n$ yang diurutkan: $W_1 = \frac{1}{n}\sum_{i=1}^{n} \lvert x_{(i)} - y_{(i)}\rvert$.
+
+Sifat penting:
+- Satuannya sama dengan data (albedo atau kelvin). "W1 TB13 = 4,2 K" berarti kira-kira bergeser 4,2 K.
+- Geser murni: $W_1(P, P+\delta) = |\delta|$. Dicek numerik: geser 0,7 memberi 0,700.
+- $W_1 \ge |\mu_P - \mu_Q|$.
+- Bila dihitung dari piksel mentah, W1 tidak bergantung bin.
+
+**Jebakan:** W1 tidak bertanda, jadi arah geseran harus dilihat dari selisih median atau rerata. W1 mencampur efek asap dengan efek jenis permukaan (lihat bagian 9).
+
+## 6. Jarak Bhattacharyya dan Hellinger [Literatur]
+
+Untuk histogram probabilitas $p$, $q$ pada bin yang sama:
+
+$$BC(p,q) = \sum_k \sqrt{p_k\,q_k}\in[0,1], \qquad D_B = -\ln BC \in [0,\infty), \qquad H = \sqrt{1 - BC}\in[0,1]$$
+
+Contoh: $p = (\tfrac12,\tfrac12,0,0)$, $q = (0,\tfrac12,\tfrac12,0)$ memberi $BC = 0{,}5$, $D_B = 0{,}693$, $H = 0{,}707$. Distribusi identik memberi $BC = 1$ dan $D_B = 0$.
+
+W1 menjawab "seberapa jauh", $D_B$ menjawab "seberapa sedikit tumpang tindih". Keduanya tidak harus searah. Contoh di Upwind: B13 5 Sep punya W1 2,32 K ($D_B = 0{,}256$, $BC \approx 0{,}77$), B13 14 Sep punya W1 4,21 K ($D_B = 0{,}076$, $BC \approx 0{,}93$). Dugaan penyebab: sebaran kelas 14 Sep lebih lebar [Asumsi, belum diuji].
+
+**Jebakan:**
+- $D_B$ bergantung lebar bin. Bin terlalu kasar menaikkan $BC$ (tumpang tindih tampak besar). Bin terlalu halus dengan sampel sedikit menurunkan $BC$ (derau).
+- Bandingkan hanya pada kanal dan bin yang sama.
+- $D_B$ bukan metrik sejati (tidak memenuhi ketaksamaan segitiga). $H$ metrik.
+
+## 7. Ambang Otsu [Literatur: Otsu, 1979]
+
+Histogram dengan $L$ bin, probabilitas $p_i$, nilai pusat bin $x_i$. Untuk ambang $t$ (kelas bawah $i \le t$):
+
+$$\omega(t) = \sum_{i \le t} p_i, \quad \mu(t) = \sum_{i\le t} p_i x_i, \quad \mu_T = \mu(L)$$
+
+$$\sigma_B^2(t) = \frac{\bigl(\mu_T\,\omega(t) - \mu(t)\bigr)^2}{\omega(t)\,\bigl(1 - \omega(t)\bigr)} = \omega_0\,\omega_1\,(\mu_0 - \mu_1)^2, \qquad t^\* = \arg\max_t \sigma_B^2(t)$$
+
+Karena $\sigma_T^2 = \sigma_W^2 + \sigma_B^2$ dan $\sigma_T^2$ tetap, memaksimalkan variansi antar-kelas sama dengan meminimalkan variansi dalam-kelas.
+
+**Plato dan tie-break.** Bila ada bin kosong di antara dua modus, $\omega(t)$ dan $\mu(t)$ tidak berubah di bin kosong itu, sehingga $\sigma_B^2(t)$ **konstan** (plato). `argmax` biasa memilih bin paling kiri. Contoh yang dicek: dua titik massa di 0,1 dan 0,9 dengan 256 bin memberi plato kontigu dari bin 0 sampai 254. Bin pertama memberi ambang 0,102 (tepi kiri); titik tengah plato memberi 0,498, mendekati tengah celah. Aturan titik tengah yang dipakai Upwind:
+
+$$T = \frac{1}{|K_{max}|}\sum_{k\in K_{max}} x_k, \qquad K_{max} = \{k : \sigma_B^2(k) \approx \max_j \sigma_B^2(j)\}$$
+
+**Jebakan:**
+- Rumus rata-rata baru berarti "pusat plato" bila $K_{max}$ kontigu. Toleransi "$\approx$" harus ditulis (misal toleransi relatif). Bila tidak kontigu, pakai $(k_{min} + k_{max})/2$.
+- Rentang histogram adalah min sampai max adegan. Nilai pencilan atau nilai isian memperlebar rentang dan menurunkan resolusi efektif 256 bin.
+- Otsu bekerja baik bila histogram bimodal dengan dua kelas yang kira-kira sebanding. Bila kelas target kecil (asap 2,9% luas pada 5 Sep), Otsu cenderung memisahkan hal lain, misalnya darat dan laut atau awan terang [Literatur: sifat umum]. Hasil 5 Sep (IoU 0,04 sampai 0,09) konsisten dengan itu, tetapi penyebabnya belum diuji [Asumsi].
+
+## 8. Registrasi affine label ke patch
+
+Koordinat piksel di PNG anotasi $P$ dan di render baru $N$ (sama dengan patch) dihubungkan oleh:
+
+$$c_P = s_x\,c_N + t_x, \qquad r_P = s_y\,r_N + t_y$$
+
+Parameter $(s_x, t_x, s_y, t_y)$ dicari dengan memaksimalkan kemiripan citra, misalnya korelasi Pearson:
+
+$$\rho = \frac{\sum (a - \bar a)(b - \bar b)}{\sqrt{\sum (a-\bar a)^2\ \sum (b - \bar b)^2}}$$
+
+Di Upwind: skala $s_x \approx 0{,}980$, $s_y \approx 1{,}022$, dan korelasi naik dari 0,62 / 0,81 / 0,90 (hanya translasi) menjadi 0,993 / 0,997 / 0,998 (affine) untuk 5 Sep / 14 Sep / 23 Okt.
+
+**Warp label.** Untuk tiap piksel $(r_N, c_N)$ ambil label dari $L_P(r_P, c_P)$. Karena label itu kategori, pakai tetangga terdekat. Interpolasi bilinear pada label menghasilkan nilai antar-kelas yang tidak bermakna [Literatur: praktik umum; cek implementasi di `eval/registrasi_label.py`].
+
+**Luar bingkai.** Piksel dengan $(r_P, c_P)$ di luar $[0, H_P) \times [0, W_P)$ tidak punya label. Dengan $s_y \approx 1{,}022$ dan $t_y \approx 1{,}83$, baris $r_N$ yang menghasilkan $r_P \ge 460$ adalah sekitar 11 sampai 12 baris. Pipeline memakai pembulatan np.round pada pemetaan balik, r_P = round(s_y r_N + t_y); r_N = 448 memberi 459,6 sehingga r_P = 460 dan 12 baris keluar ($12 \times 640 = 7.680$ piksel). Hitung tangan tanpa pembulatan memberi 11 baris (terverifikasi di eval/registrasi_label.py). Kolom tidak keluar: $0{,}98\,c + 0{,}95$ selalu di dalam $[0, 640)$.
+
+**Mengapa translasi saja tidak cukup.** Setelah translasi konstan terbaik, sisa geser di tepi adalah $\lvert s - 1\rvert \cdot (\text{lebar}/2)$: sekitar $0{,}02 \times 320 \approx 6{,}4$ px pada kolom dan $0{,}0218 \times 230 \approx 5{,}0$ px pada baris. Ini cocok dengan sisa maksimum yang dilaporkan (±6,1 px). Skala 2% pada lebar 640 piksel sudah menggeser garis anotasi sekitar 6 piksel di tepi. Itu sebabnya warp affine perlu, bukan hanya geser.
+
+## 9. Perancu permukaan dan stratifikasi [Usulan desain, belum dikerjakan]
+
+Histogram kelas 1 vs 0 mencampur asap dengan jenis permukaan di bawahnya (laut, hutan, lahan terbuka). Selisih TB13 antar-kelas bisa berasal dari perbedaan permukaan, bukan dari asap (paradoks Simpson). Perbaikan yang mungkin: hitung W1 per stratum permukaan $s$ lalu gabungkan dengan bobot proporsi piksel:
+
+$$W_1^{strat} = \sum_s w_s\,W_1(P_s, Q_s), \qquad w_s = \frac{|\Omega_s|}{\sum_{s'}|\Omega_{s'}|}$$
+
+Syaratnya ada peta tutupan lahan atau garis pantai per piksel. Sumbernya belum dipilih. Dengan 3 adegan, semua hasil histogram tetap deskriptif, tanpa klaim sebab-akibat dan tanpa angka kinerja model.
+
+## 10. Daftar periksa sebelum mengutip angka
+
+1. Bin dan ambang ditulis sebelum melihat hasil.
+2. Kedua skenario (ragu = bukan asap, ragu diabaikan) dilaporkan bersama.
+3. $\mathrm{IoU}_{(ii)}$ tidak dikutip sebagai kinerja.
+4. Definisi $D_B$, jumlah bin Otsu, dan aturan tie-break ditulis di laporan.
+5. Hasil negatif dilaporkan apa adanya.
+6. Setiap pernyataan diberi label [Literatur], [Asumsi], atau [Usulan desain].

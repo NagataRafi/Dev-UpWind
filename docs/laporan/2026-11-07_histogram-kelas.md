@@ -73,10 +73,10 @@ di mana:
 $$\omega_1(t) = \sum_{i \le t} p_i, \quad \mu(t) = \sum_{i \le t} p_i x_i, \quad \mu_T = \mu(t_{max})$$
 
 - **Jumlah Bin Otsu (256 bin)**: Otsu dikomputasi menggunakan 256 bin linier antara nilai minimum dan maksimum data pada adegan tersebut. Alasan berbeda dari bin tetap: pencarian ambang pemisah univariat pada ruang kontinu membutuhkan resolusi interval yang lebih halus agar tidak terdistorsi oleh batas kuantisasi kasar ($50$ bin albedo atau $65$ bin TB13). Akibatnya, nilai ambang Otsu bersifat kontinu dan bukan merupakan kelipatan diskret dari bin tetap tampilan.
-- **Aturan Tie-Break Plato**: Pada data bimodal yang memiliki celah kosong di antara dua modus (misal tidak ada piksel di antara awan dan darat), kurva variansi antar-kelas $\sigma_B^2(t)$ mencapai nilai maksimum yang konstan (plato) pada beberapa bin. Jika hanya menggunakan `argmax` bawaan, algoritma akan selalu memilih bin paling kiri (nilai terkecil) dari plato tersebut. Oleh karena itu, diterapkan aturan tie-break titik tengah:
-  $$T_{otsu} = \frac{1}{|K_{max}|} \sum_{k \in K_{max}} x_k, \quad K_{max} = \{k \mid |\sigma_B^2(k) - \max(\sigma_B^2)| \le (\text{atol} + \text{rtol} \times \max(\sigma_B^2))\}$$
-  dengan toleransi numerik eksplisit pada `eval/histogram_kelas.py`: `rtol = 1e-4` dan `atol = 1e-4` (`np.isclose`).
-  - **Verifikasi Kontiguitas $K_{max}$**: Dari seluruh 12 kasus evaluasi (3 adegan $\times$ 4 kanal: B01, B03, B04, B13), himpunan indeks $K_{max}$ **selalu kontigu** ($12$ dari $12$ kasus kontigu tanpa celah). Karena himpunan indeks $K_{max} = \{k_{min}, k_{min}+1, \dots, k_{max}\}$ selalu kontigu dan interval bin linier seragam, nilai titik tengah plato $(x_{k_{min}} + x_{k_{max}})/2$ identik secara matematis dengan nilai rata-rata $\frac{1}{|K_{max}|} \sum_{k \in K_{max}} x_k$ (selisih floating point $\le 1{,}49 \times 10^{-8}$). Tidak ada kasus non-kontigu yang ditemukan.
+- **Aturan Tie-Break Plato dan Toleransi Relatif Murni**: Pada data bimodal yang memiliki celah kosong di antara dua modus (misal tidak ada piksel di antara awan dan darat), kurva variansi antar-kelas $\sigma_B^2(t)$ mencapai nilai maksimum yang konstan (plato) pada beberapa bin. Jika hanya menggunakan `argmax` bawaan, algoritma akan selalu memilih bin paling kiri (nilai terkecil) dari plato tersebut. Oleh karena itu, diterapkan aturan tie-break titik tengah:
+  $$T_{otsu} = \frac{1}{|K_{max}|} \sum_{k \in K_{max}} x_k, \quad K_{max} = \{k \mid |\sigma_B^2(k) - \max(\sigma_B^2)| \le \text{rtol} \times \max(\sigma_B^2)\}$$
+  dengan toleransi numerik bawaan kode `eval/histogram_kelas.py`: **`rtol = 1e-9` dan `atol = 0.0`** (`np.isclose`). Penggunaan toleransi relatif murni tanpa nilai absolut `atol` memastikan deteksi plato murni di atas derau pembulatan komputasi dan tidak bergantung pada rentang besaran fisis kanal (albedo vs TB13).
+  - **Verifikasi Kontiguitas $K_{max}$**: Dari seluruh 12 kasus evaluasi (3 adegan $\times$ 4 kanal: B01, B03, B04, B13), himpunan indeks $K_{max}$ **selalu kontigu** ($12$ dari $12$ kasus kontigu tanpa celah, seluruhnya memiliki $|K_{max}| = 1$). Karena $|K_{max}| = 1$, titik tengah plato identik tepat dengan indeks bin variansi maksimum unik. Tidak ada kasus non-kontigu yang ditemukan.
 
 #### (b) Definisi Persis Jarak Bhattacharyya
 Koefisien Bhattacharyya ($BC$) dan Jarak Bhattacharyya ($D_B$) dihitung dari histogram probabilitas diskret $p$ dan $q$ pada bin tetap yang sama ($\sum p_i = 1, \sum q_i = 1$):
@@ -89,7 +89,7 @@ dengan penjaga batas numerik $-\ln(\max(BC, 10^{-15}))$. Jarak ini bernilai $0{,
 Dua skenario evaluasi baseline ambang Otsu dihitung secara wajib:
 1. **Skenario (i) "Ragu = Bukan Asap"**: Ground truth positif hanya kelas 1 pasti ($GT = (\text{label} == 1)$). Seluruh piksel ragu (hanya-A dan hanya-B, label 255) dianggap negatif (bukan asap).
 2. **Skenario (ii) "Ragu Diabaikan"**: Seluruh piksel bernilai 255 (hanya-A dan hanya-B) dieksklusikan dari denominator maupun numerator evaluasi ($eval\_mask = (\text{label} == 1) \lor (\text{label} == 0)$).
-- **Peringatan Interpretasi**: Untuk prediksi yang sama, secara matematis $IoU(ii) \ge IoU(i)$ karena pembilang sama ($TP$) sementara penyebut skenario (ii) ($TP + FP + FN$) lebih kecil akibat piksel bernilai 255 (hanya-A dan hanya-B) dieksklusikan dari denominator maupun numerator evaluasi. Peningkatan nilai IoU (misalnya dari $0{,}4800$ ke **$0{,}6449$** pada B01 adegan 14 Sep) ini bukan batas atas kinerja model segmentasi, melainkan konsekuensi aritmatika dari penyusutan ruang evaluasi saat piksel perbatasan yang ambigu disingkirkan.
+- **Peringatan Interpretasi**: Untuk prediksi yang sama, secara matematis $IoU(ii) \ge IoU(i)$ karena pembilang sama ($TP$) sementara penyebut skenario (ii) ($TP + FP + FN$) lebih kecil akibat piksel bernilai 255 (hanya-A dan hanya-B) dieksklusikan dari denominator maupun numerator evaluasi. Peningkatan nilai IoU (misalnya dari $0{,}4802$ ke **$0{,}6438$** pada B01 adegan 14 Sep) ini bukan batas atas kinerja model segmentasi, melainkan konsekuensi aritmatika dari penyusutan ruang evaluasi saat piksel perbatasan yang ambigu disingkirkan.
 
 #### (d) Pencampuran Jenis Permukaan dalam Histogram Per Kelas
 - **[Asumsi]** Kisi mozaik Kalteng mencakup tipe tutupan lahan yang heterogen: permukaan laut Jawa di selatan, hutan gambut lebat di dataran rendah, serta lahan terbuka dan permukiman di sepanjang bantaran sungai.
@@ -98,8 +98,29 @@ Dua skenario evaluasi baseline ambang Otsu dihitung secara wajib:
 #### (e) Hasil Negatif Adegan 5 September 2019
 Pada adegan `asap_2019-09-05` (asap tipis / lokal):
 - Jarak Wasserstein 1 vs 0 sangat rendah ($0{,}0442$ pada B01, $0{,}0406$ pada B03, dan $2{,}32$ K pada B13).
-- Ambang Otsu global gagal memisahkan kepulan asap: nilai IoU skenario (i) hanya berkisar **$0{,}04$ s.d. $0{,}09$** ($0{,}0807$ pada B01, $0{,}0472$ pada B03, $0{,}0399$ pada B04, dan $0{,}0607$ pada B13).
+- Ambang Otsu global gagal memisahkan kepulan asap: nilai IoU skenario (i) hanya berkisar **$0{,}04$ s.d. $0{,}08$** ($0{,}0770$ pada B01, $0{,}0498$ pada B03, $0{,}0400$ pada B04, dan $0{,}0607$ pada B13).
 - Hal ini membuktikan secara empiris bahwa pendekatan ambang univariat global tidak mampu mendeteksi asap tipis yang kalah kontras terhadap variabilitas alami latar belakang darat dan laut.
+
+#### (f) Analisis Sensitivitas Toleransi Plato Otsu (12 Kasus: 3 Adegan x 4 Kanal)
+Tabel perbandingan sensitivitas antara toleransi lama (`rtol=1e-4, atol=1e-4`) yang memiliki ketergantungan skala kanal fisik versus toleransi relatif murni baru (`rtol=1e-9, atol=0.0`):
+
+| Adegan | Kanal | Ambang Lama (`atol=1e-4`) | Ambang Baru (`rtol=1e-9`) | Selisih Fisik | Selisih Bin (256) | IoU (i) Lama | IoU (i) Baru | IoU (ii) Lama | IoU (ii) Baru | $K_{max}$ Baru Kontigu? |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `asap_2019-09-05` | **B01** | $0{,}2209$ | $0{,}2129$ | $-0{,}0080$ | $-3{,}50$ | $0{,}0807$ | $0{,}0770$ | $0{,}0859$ | $0{,}0821$ | Ya ($|K|=1$) |
+| `asap_2019-09-05` | **B03** | $0{,}1824$ | $0{,}1787$ | $-0{,}0037$ | $-1{,}50$ | $0{,}0472$ | $0{,}0498$ | $0{,}0477$ | $0{,}0504$ | Ya ($|K|=1$) |
+| `asap_2019-09-05` | **B04** | $0{,}1956$ | $0{,}1982$ | $+0{,}0025$ | $+1{,}00$ | $0{,}0399$ | $0{,}0400$ | $0{,}0436$ | $0{,}0436$ | Ya ($|K|=1$) |
+| `asap_2019-09-05` | **B13** | $298{,}1234$ K | $298{,}1234$ K | $0{,}0000$ K | $0{,}00$ | $0{,}0607$ | $0{,}0607$ | $0{,}0687$ | $0{,}0687$ | Ya ($|K|=1$) |
+| `asap_2019-09-14` | **B01** | $0{,}2381$ | $0{,}2392$ | $+0{,}0010$ | $+0{,}50$ | $0{,}4800$ | $0{,}4802$ | $0{,}6449$ | $0{,}6438$ | Ya ($|K|=1$) |
+| `asap_2019-09-14` | **B03** | $0{,}1873$ | $0{,}1861$ | $-0{,}0012$ | $-0{,}50$ | $0{,}3806$ | $0{,}3842$ | $0{,}4917$ | $0{,}4972$ | Ya ($|K|=1$) |
+| `asap_2019-09-14` | **B04** | $0{,}2024$ | $0{,}2066$ | $+0{,}0042$ | $+1{,}50$ | $0{,}3149$ | $0{,}3152$ | $0{,}4859$ | $0{,}4864$ | Ya ($|K|=1$) |
+| `asap_2019-09-14` | **B13** | $269{,}1644$ K | $268{,}9545$ K | $-0{,}2098$ K | $-0{,}50$ | $0{,}2274$ | $0{,}2273$ | $0{,}2925$ | $0{,}2924$ | Ya ($|K|=1$) |
+| `terkini_2026-10-23` | **B01** | $0{,}2965$ | $0{,}2980$ | $+0{,}0015$ | $+0{,}50$ | $0{,}4058$ | $0{,}4082$ | $0{,}4976$ | $0{,}5000$ | Ya ($|K|=1$) |
+| `terkini_2026-10-23` | **B03** | $0{,}2478$ | $0{,}2478$ | $0{,}0000$ | $0{,}00$ | $0{,}4718$ | $0{,}4718$ | $0{,}5447$ | $0{,}5447$ | Ya ($|K|=1$) |
+| `terkini_2026-10-23` | **B04** | $0{,}2277$ | $0{,}2329$ | $+0{,}0052$ | $+1{,}50$ | $0{,}3651$ | $0{,}3664$ | $0{,}4495$ | $0{,}4514$ | Ya ($|K|=1$) |
+| `terkini_2026-10-23` | **B13** | $290{,}9134$ K | $290{,}9134$ K | $0{,}0000$ K | $0{,}00$ | $0{,}2872$ | $0{,}2872$ | $0{,}3368$ | $0{,}3368$ | Ya ($|K|=1$) |
+
+*Kesimpulan Sensitivitas*:
+Pada toleransi lama, `atol=1e-4` memperlakukan variansi albedo ($\sim 10^{-3}$) dengan ambang toleransi sebesar $\approx 5\%$ dari puncak variansi, sehingga rentang $K_{max}$ melebar menjadi 14–39 bin. Sebaliknya, toleransi relatif murni `rtol=1e-9, atol=0.0` menyingkirkan pengaruh skala fisik kanal, menghasilkan himpunan plato sejati di atas derau pembulatan floating point ($|K_{max}|=1$ pada seluruh 12 kasus dan selalu kontigu $100\%$). Pergeseran nilai ambang berada dalam rentang kecil $-3{,}50$ s.d. $+1{,}50$ bin (maksimal $0{,}0080$ pada albedo dan $0{,}21$ K pada TB13) dengan perubahan nilai IoU $\le 0{,}0056$. Seluruh hasil keluaran lama tetap diarsipkan di `D:\upwind_data\histogram_kelas\versi_atol_1e-4\`.
 
 ---
 
@@ -144,9 +165,9 @@ Seluruh 8.035 piksel dingin hanya-B mozaik berada di patch `p00` ($8.035$ piksel
 
 | Kanal | Median Kelas 1 | Median Hanya-A | Median Hanya-B | Median Kelas 0 | Jarak Wasserstein-1 (1 vs 0) | Jarak Wasserstein-1 (A vs B) | Jarak Bhattacharyya (1 vs 0) | Ambang Otsu | IoU Otsu (ragu=0) | IoU Otsu (ragu abaikan) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **B01** (albedo) | $0{,}215$ | $0{,}223$ | $0{,}169$ | $0{,}157$ | $0{,}0442$ | $0{,}0323$ | $0{,}1264$ | $0{,}221$ | $0{,}0807$ | $0{,}0859$ |
-| **B03** (albedo) | $0{,}142$ | $0{,}143$ | $0{,}104$ | $0{,}092$ | $0{,}0406$ | $0{,}0253$ | $0{,}1540$ | $0{,}182$ | $0{,}0472$ | $0{,}0477$ |
-| **B04** (albedo) | $0{,}318$ | $0{,}297$ | $0{,}322$ | $0{,}316$ | $0{,}0807$ | $0{,}0426$ | $0{,}1451$ | $0{,}196$ | $0{,}0399$ | $0{,}0436$ |
+| **B01** (albedo) | $0{,}215$ | $0{,}223$ | $0{,}169$ | $0{,}157$ | $0{,}0442$ | $0{,}0323$ | $0{,}1264$ | $0{,}213$ | $0{,}0770$ | $0{,}0821$ |
+| **B03** (albedo) | $0{,}142$ | $0{,}143$ | $0{,}104$ | $0{,}092$ | $0{,}0406$ | $0{,}0253$ | $0{,}1540$ | $0{,}179$ | $0{,}0498$ | $0{,}0504$ |
+| **B04** (albedo) | $0{,}318$ | $0{,}297$ | $0{,}322$ | $0{,}316$ | $0{,}0807$ | $0{,}0426$ | $0{,}1451$ | $0{,}198$ | $0{,}0400$ | $0{,}0436$ |
 | **B13** (K) | $299{,}65$ | $298{,}19$ | $299{,}40$ | $296{,}70$ | $2{,}3221$ K | $1{,}1481$ K | $0{,}2561$ | $298{,}12$ K | $0{,}0607$ | $0{,}0687$ |
 
 ---
@@ -155,10 +176,10 @@ Seluruh 8.035 piksel dingin hanya-B mozaik berada di patch `p00` ($8.035$ piksel
 
 | Kanal | Median Kelas 1 | Median Hanya-A | Median Hanya-B | Median Kelas 0 | Jarak Wasserstein-1 (1 vs 0) | Jarak Wasserstein-1 (A vs B) | Jarak Bhattacharyya (1 vs 0) | Ambang Otsu | IoU Otsu (ragu=0) | IoU Otsu (ragu abaikan) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **B01** (albedo) | $0{,}290$ | $0{,}272$ | $0{,}212$ | $0{,}148$ | $0{,}1251$ | $0{,}0548$ | $0{,}5618$ | $0{,}238$ | $0{,}4800$ | **$0{,}6449$** |
-| **B03** (albedo) | $0{,}210$ | $0{,}202$ | $0{,}145$ | $0{,}084$ | $0{,}1198$ | $0{,}0453$ | $0{,}5232$ | $0{,}187$ | $0{,}3806$ | **$0{,}4917$** |
-| **B04** (albedo) | $0{,}343$ | $0{,}382$ | $0{,}345$ | $0{,}085$ | $0{,}1810$ | $0{,}0297$ | $0{,}5110$ | $0{,}202$ | $0{,}3149$ | **$0{,}4859$** |
-| **B13** (K) | $297{,}00$ | $296{,}75$ | $297{,}90$ | $296{,}13$ | $4{,}2123$ K | $10{,}5777$ K | $0{,}0757$ | $269{,}16$ K | $0{,}2274$ | $0{,}2925$ |
+| **B01** (albedo) | $0{,}290$ | $0{,}272$ | $0{,}212$ | $0{,}148$ | $0{,}1251$ | $0{,}0548$ | $0{,}5618$ | $0{,}239$ | $0{,}4802$ | **$0{,}6438$** |
+| **B03** (albedo) | $0{,}210$ | $0{,}202$ | $0{,}145$ | $0{,}084$ | $0{,}1198$ | $0{,}0453$ | $0{,}5232$ | $0{,}186$ | $0{,}3842$ | **$0{,}4972$** |
+| **B04** (albedo) | $0{,}343$ | $0{,}382$ | $0{,}345$ | $0{,}085$ | $0{,}1810$ | $0{,}0297$ | $0{,}5110$ | $0{,}207$ | $0{,}3152$ | **$0{,}4864$** |
+| **B13** (K) | $297{,}00$ | $296{,}75$ | $297{,}90$ | $296{,}13$ | $4{,}2123$ K | $10{,}5777$ K | $0{,}0757$ | $268{,}95$ K | $0{,}2273$ | $0{,}2924$ |
 
 ---
 
@@ -166,9 +187,9 @@ Seluruh 8.035 piksel dingin hanya-B mozaik berada di patch `p00` ($8.035$ piksel
 
 | Kanal | Median Kelas 1 | Median Hanya-A | Median Hanya-B | Median Kelas 0 | Jarak Wasserstein-1 (1 vs 0) | Jarak Wasserstein-1 (A vs B) | Jarak Bhattacharyya (1 vs 0) | Ambang Otsu | IoU Otsu (ragu=0) | IoU Otsu (ragu abaikan) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **B01** (albedo) | $0{,}419$ | $0{,}392$ | $0{,}337$ | $0{,}243$ | $0{,}1452$ | $0{,}0503$ | $0{,}5571$ | $0{,}296$ | $0{,}4058$ | **$0{,}4976$** |
+| **B01** (albedo) | $0{,}419$ | $0{,}392$ | $0{,}337$ | $0{,}243$ | $0{,}1452$ | $0{,}0503$ | $0{,}5571$ | $0{,}298$ | $0{,}4082$ | **$0{,}5000$** |
 | **B03** (albedo) | $0{,}414$ | $0{,}310$ | $0{,}241$ | $0{,}157$ | $0{,}2039$ | $0{,}0600$ | $0{,}6236$ | $0{,}248$ | $0{,}4718$ | **$0{,}5447$** |
-| **B04** (albedo) | $0{,}454$ | $0{,}364$ | $0{,}316$ | $0{,}184$ | $0{,}2287$ | $0{,}0511$ | $0{,}5763$ | $0{,}228$ | $0{,}3651$ | **$0{,}4495$** |
+| **B04** (albedo) | $0{,}454$ | $0{,}364$ | $0{,}316$ | $0{,}184$ | $0{,}2287$ | $0{,}0511$ | $0{,}5763$ | $0{,}233$ | $0{,}3664$ | **$0{,}4514$** |
 | **B13** (K) | $294{,}94$ | $296{,}06$ | $295{,}49$ | $292{,}90$ | $2{,}9176$ K | $0{,}9112$ K | $0{,}1464$ | $290{,}91$ K | $0{,}2872$ | $0{,}3368$ |
 
 *Catatan Karakteristik Sensor*:
@@ -212,8 +233,8 @@ Seluruh 6 pengujian unit pada [`eval/test_histogram_kelas.py`](file:///c:/Users/
 1. **Modifikasi Aturan Tie-Break Plato dan Diskretisasi Otsu 256 Bin**:
    Pada rancangan awal, ambang Otsu dihitung langsung dari larik univariat. Pada implementasi praktis di `eval/histogram_kelas.py`, perhitungan Otsu menggunakan diskretisasi 256 bin dengan aturan **titik tengah plato variansi maksimum** (*center of maximum variance plateau*).
    - *Alasan*: Pada data bimodal yang memiliki celah kosong di antara dua modus, kurva variansi inter-class bersifat datar (plato); fungsi `argmax` bawaan akan memilih batas kiri (nilai terkecil) dari plato tersebut secara artifisial, sementara aturan titik tengah menghasilkan nilai ambang yang berada tepat di tengah lembah pemisah bimodal.
-   - *Toleransi Numerik dan Kontiguitas $K_{max}$*: Deteksi plato variansi maksimum menggunakan toleransi `rtol = 1e-4` dan `atol = 1e-4` (`np.isclose`). Telah diverifikasi bahwa himpunan indeks $K_{max}$ selalu kontigu tanpa celah pada seluruh 12 kasus (3 adegan $\times$ 4 kanal), sehingga nilai titik tengah plato $(x_{k_{min}} + x_{k_{max}})/2$ identik secara matematis dengan rata-rata seluruh elemen plato $\frac{1}{|K_{max}|} \sum_{k \in K_{max}} x_k$ (selisih floating point $\le 1{,}49 \times 10^{-8}$).
-   - *Implikasi*: Ambang Otsu yang dihasilkan bersifat kontinu pada ruang fisik fitur dan bukan merupakan kelipatan dari bin tetap tampilan ($50$ bin albedo / $65$ bin TB13).
+   - *Toleransi Numerik Bebas Skala Kanal*: Berdasarkan analisis sensitivitas, deteksi plato variansi maksimum telah distandarkan menggunakan toleransi relatif murni **`rtol = 1e-9` dan `atol = 0.0`** (`np.isclose`) sehingga bebas dari pengaruh skala absolut variansi kanal ($10^{-3}$ pada albedo vs $10^2$ pada TB13). Telah diverifikasi bahwa himpunan indeks $K_{max}$ selalu kontigu tanpa celah pada seluruh 12 kasus (3 adegan $\times$ 4 kanal, $|K_{max}| = 1$), sehingga nilai titik tengah plato identik tepat dengan bin variansi puncak sejati di atas derau pembulatan floating point.
+   - *Implikasi*: Ambang Otsu yang dihasilkan bersifat kontinu pada ruang fisik fitur dan bukan merupakan kelipatan dari bin tetap tampilan ($50$ bin albedo / $65$ bin TB13). Hasil lama dengan `atol=1e-4` disimpan di subfolder `D:\upwind_data\histogram_kelas\versi_atol_1e-4\`.
 
 ---
 

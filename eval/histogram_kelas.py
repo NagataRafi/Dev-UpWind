@@ -85,8 +85,8 @@ TB13_BIN_WIDTH = 2.0
 TB13_EDGES = np.arange(200.0, 330.0 + 1e-9, TB13_BIN_WIDTH)  # 66 edges -> 65 bins
 
 
-def hitung_ambang_otsu(data, nbins=256):
-    """Menghitung ambang batas Otsu menggunakan numpy murni dengan titik tengah plato maksimum."""
+def hitung_ambang_otsu(data, nbins=256, rtol=1e-9, atol=0.0):
+    """Menghitung ambang batas Otsu menggunakan numpy murni dengan titik tengah plato maksimum (toleransi relatif murni)."""
     data = np.asarray(data)
     if data.size == 0:
         return 0.0
@@ -110,7 +110,8 @@ def hitung_ambang_otsu(data, nbins=256):
         return float(np.mean(data))
 
     # Ambil nilai tengah dari seluruh bin yang mencapai variansi maksimum (plato)
-    idx_max = np.where(np.isclose(variance, max_var, rtol=1e-4, atol=1e-4))[0]
+    # Toleransi relatif saja (rtol=1e-9, atol=0.0) agar tidak bergantung skala variansi kanal fisik
+    idx_max = np.where(np.isclose(variance, max_var, rtol=rtol, atol=atol))[0]
     return float(np.mean(centers[idx_max]))
 
 
