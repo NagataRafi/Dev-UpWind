@@ -1,6 +1,6 @@
 # Laporan Analisis Histogram Per Kelas Label dan TB13 di Atas Label Konsensus Terregistrasi
 
-Laporan teknis evaluasi distribusi radiometrik dan termal per kelas label konsensus terregistrasi pada tiga adegan pilot Kalteng, penghitungan jarak Wasserstein-1 dan Bhattacharyya, evaluasi baseline ambang Otsu dua skenario, serta investigasi spasial anomali termal awan dingin pada poligon anotasi.
+Laporan teknis evaluasi distribusi radiometrik dan termal per kelas label konsensus terregistrasi pada tiga adegan pilot Kalteng, penghitungan jarak Wasserstein-1 dan Bhattacharyya, evaluasi baseline ambang Otsu dua skenario, serta investigasi spasial anomali termal piksel dingin ($TB_{13} < 265$ K) pada poligon anotasi.
 
 ---
 
@@ -74,8 +74,9 @@ $$\omega_1(t) = \sum_{i \le t} p_i, \quad \mu(t) = \sum_{i \le t} p_i x_i, \quad
 
 - **Jumlah Bin Otsu (256 bin)**: Otsu dikomputasi menggunakan 256 bin linier antara nilai minimum dan maksimum data pada adegan tersebut. Alasan berbeda dari bin tetap: pencarian ambang pemisah univariat pada ruang kontinu membutuhkan resolusi interval yang lebih halus agar tidak terdistorsi oleh batas kuantisasi kasar ($50$ bin albedo atau $65$ bin TB13). Akibatnya, nilai ambang Otsu bersifat kontinu dan bukan merupakan kelipatan diskret dari bin tetap tampilan.
 - **Aturan Tie-Break Plato**: Pada data bimodal yang memiliki celah kosong di antara dua modus (misal tidak ada piksel di antara awan dan darat), kurva variansi antar-kelas $\sigma_B^2(t)$ mencapai nilai maksimum yang konstan (plato) pada beberapa bin. Jika hanya menggunakan `argmax` bawaan, algoritma akan selalu memilih bin paling kiri (nilai terkecil) dari plato tersebut. Oleh karena itu, diterapkan aturan tie-break titik tengah:
-  $$T_{otsu} = \frac{1}{|K_{max}|} \sum_{k \in K_{max}} x_k, \quad K_{max} = \{k \mid \sigma_B^2(k) \approx \max(\sigma_B^2)\}$$
-  Aturan ini menempatkan ambang pemisah tepat di tengah lembah pemisah bimodal secara adil dan stabil.
+  $$T_{otsu} = \frac{1}{|K_{max}|} \sum_{k \in K_{max}} x_k, \quad K_{max} = \{k \mid |\sigma_B^2(k) - \max(\sigma_B^2)| \le (\text{atol} + \text{rtol} \times \max(\sigma_B^2))\}$$
+  dengan toleransi numerik eksplisit pada `eval/histogram_kelas.py`: `rtol = 1e-4` dan `atol = 1e-4` (`np.isclose`).
+  - **Verifikasi Kontiguitas $K_{max}$**: Dari seluruh 12 kasus evaluasi (3 adegan $\times$ 4 kanal: B01, B03, B04, B13), himpunan indeks $K_{max}$ **selalu kontigu** ($12$ dari $12$ kasus kontigu tanpa celah). Karena himpunan indeks $K_{max} = \{k_{min}, k_{min}+1, \dots, k_{max}\}$ selalu kontigu dan interval bin linier seragam, nilai titik tengah plato $(x_{k_{min}} + x_{k_{max}})/2$ identik secara matematis dengan nilai rata-rata $\frac{1}{|K_{max}|} \sum_{k \in K_{max}} x_k$ (selisih floating point $\le 1{,}49 \times 10^{-8}$). Tidak ada kasus non-kontigu yang ditemukan.
 
 #### (b) Definisi Persis Jarak Bhattacharyya
 Koefisien Bhattacharyya ($BC$) dan Jarak Bhattacharyya ($D_B$) dihitung dari histogram probabilitas diskret $p$ dan $q$ pada bin tetap yang sama ($\sum p_i = 1, \sum q_i = 1$):
@@ -88,11 +89,11 @@ dengan penjaga batas numerik $-\ln(\max(BC, 10^{-15}))$. Jarak ini bernilai $0{,
 Dua skenario evaluasi baseline ambang Otsu dihitung secara wajib:
 1. **Skenario (i) "Ragu = Bukan Asap"**: Ground truth positif hanya kelas 1 pasti ($GT = (\text{label} == 1)$). Seluruh piksel ragu (hanya-A dan hanya-B, label 255) dianggap negatif (bukan asap).
 2. **Skenario (ii) "Ragu Diabaikan"**: Seluruh piksel bernilai 255 (hanya-A dan hanya-B) dieksklusikan dari denominator maupun numerator evaluasi ($eval\_mask = (\text{label} == 1) \lor (\text{label} == 0)$).
-- **Peringatan Interpretasi**: Nilai IoU pada skenario (ii) melonjak tinggi (misalnya dari $0{,}4800$ ke **$0{,}6449$** pada B01 adegan 14 Sep). Hal ini terjadi secara artifisial karena seluruh piksel ambigu di wilayah perbatasan kepulan asap telah disingkirkan. Metrik ini murni bersifat deskriptif atas batas atas teoritis pada 3 adegan pilot, bukan klaim performa model segmentasi.
+- **Peringatan Interpretasi**: Untuk prediksi yang sama, secara matematis $IoU(ii) \ge IoU(i)$ karena pembilang sama ($TP$) sementara penyebut skenario (ii) ($TP + FP + FN$) lebih kecil akibat piksel bernilai 255 (hanya-A dan hanya-B) dieksklusikan dari denominator maupun numerator evaluasi. Peningkatan nilai IoU (misalnya dari $0{,}4800$ ke **$0{,}6449$** pada B01 adegan 14 Sep) ini bukan batas atas kinerja model segmentasi, melainkan konsekuensi aritmatika dari penyusutan ruang evaluasi saat piksel perbatasan yang ambigu disingkirkan.
 
 #### (d) Pencampuran Jenis Permukaan dalam Histogram Per Kelas
 - **[Asumsi]** Kisi mozaik Kalteng mencakup tipe tutupan lahan yang heterogen: permukaan laut Jawa di selatan, hutan gambut lebat di dataran rendah, serta lahan terbuka dan permukiman di sepanjang bantaran sungai.
-- Seluruh tipe tutupan permukaan ini tergabung tanpa stratifikasi ke dalam kelas 0 ("bukan asap"). Pada kanal termal TB13, variasi suhu alami antara air laut ($297$ K) dan daratan tropis siang hari ($> 305$ K) menciptakan sebaran bimodal internal pada kelas 0. Oleh karena itu, selisih jarak Wasserstein pada TB13 belum dapat dikaitkan secara murni ke emisi termal asap karhutla tanpa segmentasi tipe tutupan lahan.
+- Seluruh tipe tutupan permukaan ini tergabung tanpa stratifikasi ke dalam kelas 0 ("bukan asap"). Pada kanal termal TB13, variasi suhu alami antara air laut (**[Asumsi]** $\approx 297$ K) dan daratan tropis siang hari (**[Asumsi]** $> 305$ K) menciptakan sebaran bimodal internal pada kelas 0. Oleh karena itu, selisih jarak Wasserstein pada TB13 belum dapat dikaitkan secara murni ke emisi termal asap karhutla tanpa segmentasi tipe tutupan lahan [Asumsi].
 
 #### (e) Hasil Negatif Adegan 5 September 2019
 Pada adegan `asap_2019-09-05` (asap tipis / lokal):
@@ -102,29 +103,30 @@ Pada adegan `asap_2019-09-05` (asap tipis / lokal):
 
 ---
 
-### 5. Investigasi Termal Awan Dingin pada Anotasi 14 September 2019
+### 5. Investigasi Termal Piksel Dingin (TB13 < 265 K) pada Anotasi 14 September 2019
 
-#### Rincian Piksel Awan Dingin (`cloud_mask == 1`, $TB_{13} < 265$ K)
+#### Rincian Piksel Dingin (`cloud_mask == 1`, $TB_{13} < 265$ K)
 Pada adegan `asap_2019-09-14`, ditemukan anomali termal signifikan pada poligon penganotasi B:
 - Total piksel `hanya_B` pada mozaik utuh (bebas tumpang tindih): $62.300$ piksel.
-- Total piksel `hanya_B` yang beririsan dengan awan dingin ($TB_{13} < 265$ K): **$8.035$ piksel ($12{,}90\%$)**.
-- Sebaliknya, kelas 1 pasti dan kelas hanya-A memiliki **$0{,}00\%$** awan dingin.
+- Total piksel `hanya_B` yang beririsan dengan piksel dingin ($TB_{13} < 265$ K): **$8.035$ piksel ($12{,}90\%$)**.
+- Sebaliknya, kelas 1 pasti dan kelas hanya-A memiliki **$0{,}00\%$** piksel dingin.
 
 #### Rincian Per Patch Kalteng (p00–p05)
 
-| Patch ID | Irisan Baris (`row_slice`) | Irisan Kolom (`col_slice`) | Lokasi Geografis | Piksel Hanya-B | Hanya-B Awan Dingin | Persentase Awan Dingin |
+| Patch ID | Irisan Baris (`row_slice`) | Irisan Kolom (`col_slice`) | Lokasi Geografis | Piksel Hanya-B | Hanya-B Piksel Dingin | Persentase Piksel Dingin |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: |
 | **`p00`** | $[0, 256]$ | $[0, 256]$ | Barat Laut Kalteng | $24.041$ | **$8.035$** | **$33{,}42\%$** |
 | **`p01`** | $[0, 256]$ | $[192, 448]$ | Tengah Utara Kalteng | $16.939$ | $471$ | $2{,}78\%$ |
-| **`p02`** | $[0, 256]$ | $[384, 640]$ | Timur Laut Kalteng | $19.987$ | $0$ | $0{,}00\%$ |
+| **`p02`** | $[0, 256]$ | $[384, 640]$ | Timur Laut Kalteng | $19.987$ | **$0$** | **$0{,}00\%$** |
 | **`p03`** | $[204, 460]$ | $[0, 256]$ | Barat Daya Kalteng | $4.727$ | $519$ | $10{,}98\%$ |
-| **`p04`** | $[204, 460]$ | $[192, 448]$ | Tengah Selatan Kalteng | $7.521$ | $0$ | $0{,}00\%$ |
-| **`p05`** | $[204, 460]$ | $[384, 640]$ | Tenggara Kalteng | $18.978$ | $0$ | $0{,}00\%$ |
+| **`p04`** | $[204, 460]$ | $[192, 448]$ | Tengah Selatan Kalteng | $7.521$ | **$0$** | **$0{,}00\%$** |
+| **`p05`** | $[204, 460]$ | $[384, 640]$ | Tenggara Kalteng | $18.978$ | **$0$** | **$0{,}00\%$** |
 
-*Catatan Tumpang Tindih*: Awan dingin pada patch `p01` ($471$ px) dan `p03` ($519$ px) berada di wilayah irisan batas tumpang tindih kolom $192-256$ dan baris $204-256$ dengan patch `p00`. Seluruh $8.035$ piksel awan dingin mozaik terkonsentrasi secara spasial di wilayah barat laut Kalteng.
+*Catatan Distribusi Spasial dan Tumpang Tindih*:
+Seluruh 8.035 piksel dingin hanya-B mozaik berada di patch `p00` ($8.035$ piksel atau $33{,}42\%$ dari hanya-B di patch tersebut) dan bernilai **0 (tidak ada sama sekali, $0{,}00\%$)** pada patch `p02`, `p04`, dan `p05`. Kemunculan piksel dingin pada patch `p01` ($471$ px) dan `p03` ($519$ px) murni berada di batas irisan tumpang tindih spasial (kolom $192-256$ dan baris $204-256$) dengan patch `p00`.
 
 - **Interpretasi Fisis [Asumsi]**:
-  Suhu kecerahan $TB_{13} < 265$ K (di bawah $-8^{\circ}$C) merupakan indikasi kuat keberadaan awan es/awan konvektif tinggi di troposfer tengah/atas, bukan kepulan asap karhutla di lapisan batas atmosfer permukaan ($TB_{13} \approx 295$–$300$ K). Ini menjelaskan penyebab penurunan tajam persentil P10 TB13 pada kelas Hanya-B menjadi $253{,}58$ K. Meskipun demikian, temuan ini dicatat sebagai indikasi termal dan bukan bukti definitif tanpa profil sounding atmosfer, karena asap tebal pyrocumulonimbus yang menembus batas troposfer dapat bersuhu dingin.
+  Suhu kecerahan $TB_{13} < 265$ K (di bawah $-8^{\circ}$C) merupakan indikasi termal kuat untuk piksel dingin, bukan bukti jenis awan. Kepulan asap permukaan umumnya berada pada suhu lapisan batas atmosfer permukaan (**[Asumsi]** $TB_{13} \approx 295$–$300$ K), sehingga anomali dingin ini menjelaskan penurunan tajam persentil P10 TB13 pada kelas Hanya-B menjadi $253{,}58$ K. Meskipun demikian, ditekankan bahwa ini murni indikasi termal dan bukan bukti definitif jenis awan: kepulan asap tebal atau pirokumulus (*pyrocumulus* / *pyrocumulonimbus*) yang membubung tinggi menembus batas troposfer juga dapat memiliki puncak yang bersuhu dingin.
 
 - **Visualisasi Overlay**:
   Telah dibuat berkas gambar PNG di luar repositori:
@@ -210,6 +212,7 @@ Seluruh 6 pengujian unit pada [`eval/test_histogram_kelas.py`](file:///c:/Users/
 1. **Modifikasi Aturan Tie-Break Plato dan Diskretisasi Otsu 256 Bin**:
    Pada rancangan awal, ambang Otsu dihitung langsung dari larik univariat. Pada implementasi praktis di `eval/histogram_kelas.py`, perhitungan Otsu menggunakan diskretisasi 256 bin dengan aturan **titik tengah plato variansi maksimum** (*center of maximum variance plateau*).
    - *Alasan*: Pada data bimodal yang memiliki celah kosong di antara dua modus, kurva variansi inter-class bersifat datar (plato); fungsi `argmax` bawaan akan memilih batas kiri (nilai terkecil) dari plato tersebut secara artifisial, sementara aturan titik tengah menghasilkan nilai ambang yang berada tepat di tengah lembah pemisah bimodal.
+   - *Toleransi Numerik dan Kontiguitas $K_{max}$*: Deteksi plato variansi maksimum menggunakan toleransi `rtol = 1e-4` dan `atol = 1e-4` (`np.isclose`). Telah diverifikasi bahwa himpunan indeks $K_{max}$ selalu kontigu tanpa celah pada seluruh 12 kasus (3 adegan $\times$ 4 kanal), sehingga nilai titik tengah plato $(x_{k_{min}} + x_{k_{max}})/2$ identik secara matematis dengan rata-rata seluruh elemen plato $\frac{1}{|K_{max}|} \sum_{k \in K_{max}} x_k$ (selisih floating point $\le 1{,}49 \times 10^{-8}$).
    - *Implikasi*: Ambang Otsu yang dihasilkan bersifat kontinu pada ruang fisik fitur dan bukan merupakan kelipatan dari bin tetap tampilan ($50$ bin albedo / $65$ bin TB13).
 
 ---
