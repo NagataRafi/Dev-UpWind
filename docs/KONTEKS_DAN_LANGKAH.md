@@ -165,7 +165,10 @@ Selesai bila: dataset baru lulus uji dan reviu antar-laptop LULUS (gerbang G1).
 2.4 Pilih hari tambahan dari kandidat (target [Usulan] 15 sampai 20 hari asap dari beberapa kejadian). Unduh hanya setelah ukuran terverifikasi dan ruang disk cukup. Sisa D: laptop-1 sekitar 36,9 GB.
 Selesai bila: jumlah hari berlabel dan kesepakatan antar-penganotasi dicatat (gerbang G2, ambang ditentukan pemilik).
 
-Konvensi grid anotasi: .pgw mendefinisikan pusat piksel kiri atas; pipeline memakai sudut kiri atas; sensitivitas terhadap konvensi: selisih IoU antara -0,0025 dan +0,0010 (reviu G1, PR #16), kira-kira 0,5 piksel. Tidak diubah.
+Konvensi grid anotasi: .pgw mendefinisikan pusat piksel kiri atas; pipeline memakai sudut kiri atas terverifikasi empiris (uji Pillow, 7 Nov 2026); terdapat offset nyata sebesar 0,5 piksel terhadap georeferensi .pgw yang menyebabkan dampak pergeseran IoU antara -0,0025 dan +0,0010 (reviu G1, PR #16); keputusan memperbaikinya milik pemilik, saat ini tidak diubah.
+
+### Penguncian label pilot (keputusan pemilik, 7 Nov 2026)
+Pemilik proyek resmi mengunci label pilot untuk tiga adegan Kalteng (asap_2019-09-05, asap_2019-09-14, terkini_2026-10-23). Cakupan penguncian ini hanya untuk tiga adegan Kalteng (wilayah Riau belum berlabel). Label acuan resmi yang dikunci adalah dataset_p3a_label_v1 (18 patch .npz, 4 kelas: pasti, hanya-A, hanya-B, 0, ditambah luar bingkai) dengan evaluasi dua skenario wajib (ragu = bukan asap; ragu diabaikan). Gerbang G2 ditetapkan deskriptif tanpa ambang numerik (keputusan 7 Nov 2026). Catatan terbuka yang tidak diselesaikan pada versi ini: konvensi grid (offset 0,5 piksel terhadap .pgw), 8.035 piksel dingin hanya-B 14 Sep tetap 255 (penilaian B condong asap sekitar 70%, subjektif), kesepakatan A vs B IoU 0,3354 / 0,4685 / 0,6557, dan kelas 0 bukan "pasti bukan asap".
 
 ### Tahap 3: model (gerbang G3 harus dibuka pemilik)
 B1 (aturan ambang), B2 (Random Forest), U-Net satu bingkai, U-Net multi-bingkai, SegFormer opsional. Tiga seed, leave-one-event-out, metrik dari eval/metrik.py. Ablasi: satu bingkai vs multi-bingkai (menguji hipotesis bahwa konteks waktu membantu), resolusi B03 efektif native vs r20_ekuivalen. Pra-latih SmokeViz opsional dan hanya setelah pilot G3-pra disetujui pemilik (usulan: U-Net 3 kanal pada subset 2023 yang sudah dibersihkan, dibagi per tanggal scan bukan per tile, hanya untuk memverifikasi alur dan mendapat baseline di SmokeViz, tanpa klaim untuk Indonesia; uji pada komposit RGB Himawari hanya secara visual). Lisensi harus diverifikasi lebih dulu, dan perbedaan normalisasi per potongan harus dicatat. Laporkan per kejadian, jangan memilih angka terbaik. Hasil negatif dicatat.
@@ -188,7 +191,7 @@ Agen BERHENTI dan bertanya sebelum: menghapus berkas, force-push, push ke main, 
 | Gerbang | Syarat dibuka |
 |---|---|
 | G0 | Kunci dirotasi, satu repo kanonik, .env aman |
-| G1 | Dataset satuan fisik lulus uji dan reviu antar-laptop |
+| G1 | Dataset satuan fisik lulus uji dan reviu antar-laptop. Keputusan pemilik (7 Nov 2026): G1 dideklarasikan tertutup. Dasar: dataset fisik v3 (PR #10) dan reviu antar-laptop atas PR itu; isi reviu PR #10 tidak diverifikasi ulang pada tanggal ini. |
 | G2 | Label cukup dan kesepakatan antar-penganotasi terukur (ambang oleh pemilik). Keputusan pemilik (7 Nov 2026): G2 deskriptif tanpa ambang numerik. Angka kesepakatan A vs B dilaporkan apa adanya (IoU 0,3354 / 0,4685 / 0,6557); label dipakai dengan evaluasi dua skenario (ragu = bukan asap; ragu diabaikan). Alasan: tiga adegan tidak cukup untuk menetapkan ambang. |
 | G3 | Pemilik menyetujui memulai P3 |
 | G4 | Hasil model dilaporkan per kejadian dengan seed, sebelum klaim di laporan |

@@ -22,7 +22,7 @@ flowchart TD
   L4 --> L5["Reviu independen, G2"]:::selesai
   HK --> L5
   N1["Tambah adegan, 22 kandidat"]:::belum --> L6
-  L5 --> L6["Label pilot terkunci"]:::belum
+  L5 --> L6["Label pilot terkunci"]:::selesai
   L6 --> M1["Pilot Colab: dari nol, pralatih, zero-shot"]:::belum
   S2 --> M1
   D3 --> M1
@@ -49,7 +49,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-07 21:15 WIB | commit 862a0d4
+Terakhir diperbarui: 2026-11-07 21:40 WIB | commit eb46153
 
 ---
 
@@ -98,3 +98,6 @@ Analisis distribusi fitur per kelas label (kelas 1 pasti, hanya-A, hanya-B, kela
 
 ### L5: Reviu independen, G2 (`selesai`)
 Reviu independen atas kesepakatan anotasi pilot, registrasi spasial affine P ke N, konsensus 4 kelas di grid P, serta integritas 18 patch dataset label v1 telah diselesaikan secara mandiri melalui laporan [`docs/laporan/2026-11-07_reviu-g1-label-pilot.md`](file:///c:/Users/ADMIN/tarik_klaim/docs/laporan/2026-11-07_reviu-g1-label-pilot.md) dan digabungkan ke cabang utama via PR #16 (commit `862a0d4`). Keputusan pemilik mengenai gerbang G2 (deskriptif tanpa ambang numerik, evaluasi dua skenario) telah resmi dicatat pada 7 Nov 2026.
+
+### L6: Label pilot terkunci (`selesai`)
+Label pilot untuk 3 adegan Kalteng (`asap_2019-09-05`, `asap_2019-09-14`, `terkini_2026-10-23`) resmi dikunci oleh keputusan pemilik proyek pada 7 Nov 2026. Label acuan tersimpan kanonik dalam `dataset_p3a_label_v1` (18 patch `.npz`) dengan evaluasi model wajib menerapkan dua skenario (ragu = bukan asap dan ragu diabaikan).
