@@ -19,7 +19,7 @@ flowchart TD
   LC --> LR["Registrasi PNG ke patch"]:::selesai
   LR --> LP["Label konsensus di patch"]:::selesai
   LP --> HK["Histogram per kelas"]:::selesai
-  L4 --> L5["Reviu independen, G1"]:::belum
+  L4 --> L5["Reviu independen, G2"]:::selesai
   HK --> L5
   N1["Tambah adegan, 22 kandidat"]:::belum --> L6
   L5 --> L6["Label pilot terkunci"]:::belum
@@ -49,7 +49,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-07 11:12 WIB | commit a15e548
+Terakhir diperbarui: 2026-11-07 21:15 WIB | commit 862a0d4
 
 ---
 
@@ -79,7 +79,7 @@ Penganotasi A telah menyelesaikan delineasi poligon asap pada 3 adegan pilot Kal
 Penganotasi B telah menyelesaikan delineasi poligon asap untuk 3 adegan pilot yang sama di QGIS. Berkas GeoJSON dari sumber `D:\upwind_data\anotasi_pilot\B_dari_teman` telah disalin dan diverifikasi identik SHA256 ke cabang `laptop1/kesepakatan` di jalur `docs/anotasi/kalteng/<adegan>/penganotasi_B/hasil_anotasi_kalteng_B.geojson` (commit `2a40086`).
 
 ### L3: Kesepakatan A vs B dihitung (`selesai`)
-Perhitungan kuantitatif metrik kesepakatan antara penganotasi A dan B telah diimplementasikan dalam skrip `eval/kesepakatan.py` dan dilaporkan secara komprehensif dalam `docs/laporan/2026-11-01_kesepakatan-A-vs-B.md` (cabang `laptop1/kesepakatan`, commit `2a40086` dan `09d36cf`), menghasilkan metrik IoU dasar (0,3354; 0,4685; 0,6557), sensitivitas pergeseran $[-12, 12]$, dan toleransi dua arah.
+Perhitungan kuantitatif metrik kesepakatan antara penganotasi A dan B telah diimplementasikan dalam skrip `eval/kesepakatan.py` dan dilaporkan secara komprehensif dalam `docs/laporan/2026-11-01_kesepakatan-A-vs-B.md` (cabang `laptop1/kesepakatan`, commit `2a40086` dan `09d36cf`), menghasilkan metrik IoU dasar (0,3354; 0,4685; 0,6557) dan sensitivitas pergeseran $[-12, 12]$.
 
 ### L4: Uji alas dan salinan poligon (`jalan`)
 Investigasi akar masalah disparitas anotasi dan potensi anomali alas citra sedang berjalan aktif di cabang `laptop1/kesepakatan` (commit `09d36cf`): telah dihasilkan panel overlay visual 3x3 dan overlay AB di `D:\upwind_data\anotasi_pilot\kesepakatan\`, analisis matriks luminans dan suhu terang terhadap ketiga citra `rgb.png` historis, pengujian pergeseran piksel integer, serta pelaporan tumpang tindih tinggi (IoU antar-adegan 0,5251 pada A dan 0,6763 pada B) antara adegan 14 Sep dan 23 Okt yang masih dalam tahap pembuktian penyebabnya.
@@ -95,3 +95,6 @@ Pemindahan label konsensus dari bingkai anotasi lama (P) ke bingkai kisi terregi
 
 ### HK: Histogram per kelas (`selesai`)
 Analisis distribusi fitur per kelas label (kelas 1 pasti, hanya-A, hanya-B, kelas 0) pada mozaik 460x640 bebas tumpang tindih untuk kanal optik (B01, B03, B04) dan inframerah bersih (B13) telah diimplementasikan pada [`eval/histogram_kelas.py`](file:///c:/Users/ADMIN/histogram_kelas/eval/histogram_kelas.py) dan diuji pada [`eval/test_histogram_kelas.py`](file:///c:/Users/ADMIN/histogram_kelas/eval/test_histogram_kelas.py). Menghasilkan 12 CSV hitungan mentah pada bin tetap, 12 panel histogram visual, perhitungan jarak Wasserstein-1 dan Bhattacharyya, serta baseline ambang Otsu dua skenario di `D:\upwind_data\histogram_kelas\` (laporan [`docs/laporan/2026-11-07_histogram-kelas.md`](file:///c:/Users/ADMIN/histogram_kelas/docs/laporan/2026-11-07_histogram-kelas.md)).
+
+### L5: Reviu independen, G2 (`selesai`)
+Reviu independen atas kesepakatan anotasi pilot, registrasi spasial affine P ke N, konsensus 4 kelas di grid P, serta integritas 18 patch dataset label v1 telah diselesaikan secara mandiri melalui laporan [`docs/laporan/2026-11-07_reviu-g1-label-pilot.md`](file:///c:/Users/ADMIN/tarik_klaim/docs/laporan/2026-11-07_reviu-g1-label-pilot.md) dan digabungkan ke cabang utama via PR #16 (commit `862a0d4`). Keputusan pemilik mengenai gerbang G2 (deskriptif tanpa ambang numerik, evaluasi dua skenario) telah resmi dicatat pada 7 Nov 2026.

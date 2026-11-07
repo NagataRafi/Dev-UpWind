@@ -82,8 +82,11 @@ $$\text{IoU}_{\text{toleransi\_dua\_arah}} = \frac{\text{Irisan}_{\text{tol}}}{\
 | IoU dasar (tanpa toleransi) | 0,3354 | 0,4685 | 0,6557 | 0,4865 | Batas eksak poligon |
 | IoU setelah Masker A didilasi (+2 px) | 0,3678 | 0,4998 | 0,6598 | 0,5091 | Piksel B diuji terhadap batas A yang diperluas 2 px |
 | IoU setelah Masker B didilasi (+2 px) | 0,3465 | 0,4662 | 0,6562 | 0,4896 | Piksel A diuji terhadap batas B yang diperluas 2 px |
-| **IoU toleransi dua arah** | **0,4782** | **0,5200** | **0,7021** | **0,5668** | Irisan diperlonggar jika jatuh dalam radius 2 px |
+| ~~**IoU toleransi dua arah**~~ | ~~**0,4782**~~ | ~~**0,5200**~~ | ~~**0,7021**~~ | ~~**0,5668**~~ | ~~Irisan diperlonggar jika jatuh dalam radius 2 px~~ |
 | Recall B thd A setelah B didilasi | 0,7764 | 0,9370 | 0,9327 | 0,8820 | Cakupan B terhadap A meningkat jika toleransi 2 px |
+
+> [!WARNING]
+> **DICABUT (7 Nov 2026)**: metrik toleransi dua arah (angka 0,5668) tidak dapat direproduksi dengan hitung tangan dan tidak boleh dikutip; lihat laporan reviu G1.
 
 ---
 

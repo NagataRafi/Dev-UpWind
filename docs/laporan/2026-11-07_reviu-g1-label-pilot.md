@@ -312,3 +312,31 @@ Tidak ada penyimpangan dari tugas. Semua pembacaan berkas dibatasi secara ketat 
 ## G. Usulan Langkah Berikutnya
 
 Membersihkan rujukan metrik toleransi dua arah dari `docs/DIAGRAM_PROSES.md`, menyelaraskan teks gerbang G1/G2 di seluruh dokumen, lalu menyerahkan keputusan penguncian node L6 kepada pemilik proyek.
+
+
+---
+
+## H. Tanggapan Pemilik (Pesan Lisan, 7 Nov 2026)
+
+*Catatan: Bagian ini ditambahkan berdasarkan arahan pemilik proyek dan bukan bagian dari temuan atau verdict penguji independen.*
+
+1. **Pernyataan Pemilik atas Revisi Anotasi A (A2)**:
+   - Pemilik proyek menyatakan bahwa revisi anotasi A (A2) dibuat tanpa melihat berkas B sama sekali, dan anotasi A dibuat lebih dulu.
+   - Pernyataan ini merupakan keterangan lisan dari pemilik dan tidak dapat diverifikasi secara langsung dari riwayat git **[Asumsi]**.
+   - Penyandingan dengan kronologi git objektif yang telah tercatat di laporan ini:
+     - Berkas anotasi B dari rekanan tersimpan di sistem berkas lokal `D:\upwind_data\anotasi_pilot\B_dari_teman\` dengan stempel waktu 31 Oktober 2026 18:37 WIB sampai 1 November 2026 08:20 WIB.
+     - Komit revisi A (A2) dilakukan pada 1 November 2026 09:10:31 WIB (commit `e07e81e`) dengan pesan komit persis dari git log:
+       `data(anotasi): hasil penganotasi A direvisi (14 Sep 14 poligon), kolom ragu = 0`
+     - Komit berkas B pertama kali ke repositori git dilakukan pada 1 November 2026 15:32:59 WIB (commit `2a40086`).
+
+2. **Keputusan Pemilik tentang Gerbang G2**:
+   - Pemilik memutuskan bahwa **G2 bersifat deskriptif tanpa ambang numerik**.
+   - Angka kesepakatan A vs B dilaporkan apa adanya (IoU: 0,3354 / 0,4685 / 0,6557; Dice: 0,5023 / 0,6380 / 0,7921).
+   - Label konsensus dipakai dengan protokol evaluasi dua skenario:
+     - Skenario (i): ragu = bukan asap (kelas 255 diperlakukan sebagai kelas 0).
+     - Skenario (ii): ragu diabaikan dari metrik evaluasi.
+   - **Alasan Pemilik**: Tiga adegan pilot tidak cukup untuk menetapkan ambang numerik yang representatif bagi kebakaran hutan dan lahan gambut.
+
+3. **Tindakan Lanjutan**:
+   - Penarikan klaim metrik "toleransi dua arah" dan angka agregat `0,5668` (dicoret di `docs/laporan/2026-11-01_kesepakatan-A-vs-B.md` dan dihapus dari catatan `docs/DIAGRAM_PROSES.md`).
+   - Pencatatan konvensi grid rasterisasi anotasi di `docs/KONTEKS_DAN_LANGKAH.md` (pipeline memakai sudut kiri atas; sensitivitas terhadap konvensi: selisih IoU antara -0,0025 dan +0,0010, kira-kira 0,5 piksel; tidak diubah).

@@ -160,10 +160,12 @@ Selesai bila: dataset baru lulus uji dan reviu antar-laptop LULUS (gerbang G1).
 ### Tahap 2: label
 2.1 Pemilik memverifikasi di NASA Worldview (lapisan Terra MODIS True Color, sekitar 10:30 lokal, paling dekat dengan 03:00 UTC) tanggal 5, 12, 14 Sep 2019, 15 Okt 2019, 15 Jan 2019, 23 Okt 2026. Catat: asap jelas, tipis, atau tertutup awan. Isi kolom verifikasi di docs/kandidat_hari_asap.md.
 2.2 Ganti label "bersih" 15 Okt 2019 menjadi "berawan, tanpa asap jelas" bila terbukti demikian.
-2.3 Pasang QGIS. Anotasi percobaan dua orang pada tiga adegan: 5 Sep Kalteng (mudah), 14 Sep Kalteng (sedang), 23 Okt 2026 Kalteng (sulit). Ukur IoU antar-penganotasi. Target dari protokol IoU > 0,70 [belum divalidasi].
+2.3 Pasang QGIS. Anotasi percobaan dua orang pada tiga adegan: 5 Sep Kalteng (mudah), 14 Sep Kalteng (sedang), 23 Okt 2026 Kalteng (sulit). Ukur IoU antar-penganotasi. ~~Target dari protokol IoU > 0,70 [belum divalidasi]~~ DICABUT sebagai syarat (keputusan pemilik 7 Nov 2026).
 2.3a Pastikan docs/PROTOKOL_ANOTASI.md punya kelas "ragu" (diabaikan dalam loss dan metrik) dan daftar pengacau: kumulus rendah, air laut keruh, sirus tipis, parut bakar, gumpalan terang ambigu.
 2.4 Pilih hari tambahan dari kandidat (target [Usulan] 15 sampai 20 hari asap dari beberapa kejadian). Unduh hanya setelah ukuran terverifikasi dan ruang disk cukup. Sisa D: laptop-1 sekitar 36,9 GB.
 Selesai bila: jumlah hari berlabel dan kesepakatan antar-penganotasi dicatat (gerbang G2, ambang ditentukan pemilik).
+
+Konvensi grid anotasi: .pgw mendefinisikan pusat piksel kiri atas; pipeline memakai sudut kiri atas; sensitivitas terhadap konvensi: selisih IoU antara -0,0025 dan +0,0010 (reviu G1, PR #16), kira-kira 0,5 piksel. Tidak diubah.
 
 ### Tahap 3: model (gerbang G3 harus dibuka pemilik)
 B1 (aturan ambang), B2 (Random Forest), U-Net satu bingkai, U-Net multi-bingkai, SegFormer opsional. Tiga seed, leave-one-event-out, metrik dari eval/metrik.py. Ablasi: satu bingkai vs multi-bingkai (menguji hipotesis bahwa konteks waktu membantu), resolusi B03 efektif native vs r20_ekuivalen. Pra-latih SmokeViz opsional dan hanya setelah pilot G3-pra disetujui pemilik (usulan: U-Net 3 kanal pada subset 2023 yang sudah dibersihkan, dibagi per tanggal scan bukan per tile, hanya untuk memverifikasi alur dan mendapat baseline di SmokeViz, tanpa klaim untuk Indonesia; uji pada komposit RGB Himawari hanya secara visual). Lisensi harus diverifikasi lebih dulu, dan perbedaan normalisasi per potongan harus dicatat. Laporkan per kejadian, jangan memilih angka terbaik. Hasil negatif dicatat.
@@ -187,7 +189,7 @@ Agen BERHENTI dan bertanya sebelum: menghapus berkas, force-push, push ke main, 
 |---|---|
 | G0 | Kunci dirotasi, satu repo kanonik, .env aman |
 | G1 | Dataset satuan fisik lulus uji dan reviu antar-laptop |
-| G2 | Label cukup dan kesepakatan antar-penganotasi terukur (ambang oleh pemilik) |
+| G2 | Label cukup dan kesepakatan antar-penganotasi terukur (ambang oleh pemilik). Keputusan pemilik (7 Nov 2026): G2 deskriptif tanpa ambang numerik. Angka kesepakatan A vs B dilaporkan apa adanya (IoU 0,3354 / 0,4685 / 0,6557); label dipakai dengan evaluasi dua skenario (ragu = bukan asap; ragu diabaikan). Alasan: tiga adegan tidak cukup untuk menetapkan ambang. |
 | G3 | Pemilik menyetujui memulai P3 |
 | G4 | Hasil model dilaporkan per kejadian dengan seed, sebelum klaim di laporan |
 | G5 | Reviu independen sebelum presentasi atau laporan akhir |
