@@ -382,14 +382,14 @@ Berkas ini bisa berdiri sendiri atau ditempel sebagai satu bab ke `PELAJARI.md`.
 Label yang dipakai: **[Literatur]** untuk rumus atau sifat baku, **[Asumsi]** untuk dugaan yang belum diuji, **[Usulan desain]** untuk keputusan proyek yang bukan standar.
 Angka Upwind di bawah berasal dari laporan `docs/laporan/` (PR #14 dan PR #15) dan belum direviu secara independen. Semua angka contoh abstrak sudah dicek dengan Python pada 7 Nov 2026.
 
-## 0. Notasi
+### 9.0 Notasi
 
 - Grid anotasi Kalimantan Tengah: $H = 460$ baris, $W = 640$ kolom, piksel $p = (r, c)$, himpunan semua piksel $\Omega$.
 - $A$, $B$: himpunan piksel asap menurut penganotasi A dan B. $G$: label acuan. $P$: prediksi (model atau ambang).
 - $|\cdot|$ = jumlah piksel. $\Omega_{sah}$ = piksel yang bukan luar bingkai (dan siang hari). Di Upwind $|\Omega_{sah}| = 294.400 - 7.680 = 286.720$.
 - $x(p)$ = nilai kanal di piksel $p$ (albedo tak berdimensi, atau TB13 dalam kelvin).
 
-## 1. Kesepakatan dua himpunan: IoU dan Dice
+### 9.1 Kesepakatan dua himpunan: IoU dan Dice
 
 $$\mathrm{IoU}(A,B) = \frac{|A \cap B|}{|A \cup B|}, \qquad \mathrm{Dice}(A,B) = \frac{2\,|A \cap B|}{|A| + |B|}$$
 
@@ -407,7 +407,7 @@ Bila B lebih luas $+62\%$, $+84\%$, $+27\%$ dari A (tafsiran: $|B|/|A| - 1$ [Asu
 
 **Jebakan:** IoU simetris, jadi tidak memberi tahu siapa yang benar. IoU dua penganotasi bukan akurasi.
 
-## 2. Label konsensus dan kelas ragu [Usulan desain]
+### 9.2 Label konsensus dan kelas ragu [Usulan desain]
 
 Dua penganotasi menghasilkan empat kelas yang saling lepas pada $\Omega_{sah}$:
 
@@ -424,7 +424,7 @@ Pemeriksaan partisi: $|1| + |\text{hanya-A}| + |\text{hanya-B}| + |0| = |\Omega_
 
 **Jebakan:** kelas 0 berarti "kedua penganotasi tidak menandai", bukan "pasti bukan asap". Kelas 0 bisa memuat awan dan asap yang terlewat.
 
-## 3. Dua skenario evaluasi
+### 9.3 Dua skenario evaluasi
 
 Misalkan $G = \{L = 1\}$ dan $V = \{L \ne 255\}$, sehingga $G \subset V$.
 
@@ -434,7 +434,7 @@ Karena $G \subset V$, pembilangnya sama dan penyebut (ii) $\le$ penyebut (i). Ja
 
 **Jebakan:** $\mathrm{IoU}_{(ii)}$ adalah batas atas $\mathrm{IoU}_{(i)}$ untuk prediksi yang sama. Ia **bukan** batas atas kinerja model. Memakainya sebagai klaim kinerja menyesatkan karena piksel sulit sudah dibuang. Kedua skenario wajib dilaporkan bersama.
 
-## 4. Histogram per kelas
+### 9.4 Histogram per kelas
 
 Tepi bin $e_k = e_0 + k\Delta$, hitungan, probabilitas, dan densitas untuk kelas $K$:
 
@@ -450,7 +450,7 @@ $$f_K^{dingin} = \frac{|K \cap \text{dingin}|}{|K|}$$
 
 Contoh hanya-B 14 Sep: $8.035 / 62.300 = 12{,}90\%$.
 
-## 5. Jarak Wasserstein-1 (W1) [Literatur]
+### 9.5 Jarak Wasserstein-1 (W1) [Literatur]
 
 $$W_1(P,Q) = \inf_{\pi}\ \mathbb{E}_{(X,Y)\sim\pi}\,|X - Y| = \int_{-\infty}^{\infty} \lvert F_P(x) - F_Q(x)\rvert\,dx = \int_0^1 \lvert F_P^{-1}(u) - F_Q^{-1}(u)\rvert\,du$$
 
@@ -462,9 +462,9 @@ Sifat penting:
 - $W_1 \ge |\mu_P - \mu_Q|$.
 - Bila dihitung dari piksel mentah, W1 tidak bergantung bin.
 
-**Jebakan:** W1 tidak bertanda, jadi arah geseran harus dilihat dari selisih median atau rerata. W1 mencampur efek asap dengan efek jenis permukaan (lihat bagian 9).
+**Jebakan:** W1 tidak bertanda, jadi arah geseran harus dilihat dari selisih median atau rerata. W1 mencampur efek asap dengan efek jenis permukaan (lihat bagian 9.9).
 
-## 6. Jarak Bhattacharyya dan Hellinger [Literatur]
+### 9.6 Jarak Bhattacharyya dan Hellinger [Literatur]
 
 Untuk histogram probabilitas $p$, $q$ pada bin yang sama:
 
@@ -479,7 +479,7 @@ W1 menjawab "seberapa jauh", $D_B$ menjawab "seberapa sedikit tumpang tindih". K
 - Bandingkan hanya pada kanal dan bin yang sama.
 - $D_B$ bukan metrik sejati (tidak memenuhi ketaksamaan segitiga). $H$ metrik.
 
-## 7. Ambang Otsu [Literatur: Otsu, 1979]
+### 9.7 Ambang Otsu [Literatur: Otsu, 1979]
 
 Histogram dengan $L$ bin, probabilitas $p_i$, nilai pusat bin $x_i$. Untuk ambang $t$ (kelas bawah $i \le t$):
 
@@ -493,12 +493,14 @@ Karena $\sigma_T^2 = \sigma_W^2 + \sigma_B^2$ dan $\sigma_T^2$ tetap, memaksimal
 
 $$T = \frac{1}{|K_{max}|}\sum_{k\in K_{max}} x_k, \qquad K_{max} = \{k : \sigma_B^2(k) \approx \max_j \sigma_B^2(j)\}$$
 
+Catatan verifikasi data riil Upwind: pada ke-12 kasus (3 adegan $\times$ 4 kanal), $|K_{max}|$ bernilai tepat 1 bin (tidak ada plato ganda atau celah kosong berbobot variansi identik). Oleh karena itu, aturan titik tengah plato tidak pernah aktif pada data riil Upwind dan tidak memengaruhi hasil sama sekali; implementasi ini murni pengaman analitis untuk mencegah bias pemilihan tepi kiri jika ada celah kosong.
+
 **Jebakan:**
-- Rumus rata-rata baru berarti "pusat plato" bila $K_{max}$ kontigu. Toleransi "$\approx$" harus ditulis (misal toleransi relatif). Bila tidak kontigu, pakai $(k_{min} + k_{max})/2$.
+- Rumus rata-rata di atas berfungsi sebagai titik tengah bila $K_{max}$ kontigu. Toleransi numerik yang dipakai adalah toleransi relatif (`rtol=1e-9, atol=0`). Karena $|K_{max}| = 1$ di ke-12 kasus, isu himpunan non-kontigu tidak muncul pada data pilot.
 - Rentang histogram adalah min sampai max adegan. Nilai pencilan atau nilai isian memperlebar rentang dan menurunkan resolusi efektif 256 bin.
 - Otsu bekerja baik bila histogram bimodal dengan dua kelas yang kira-kira sebanding. Bila kelas target kecil (asap 2,9% luas pada 5 Sep), Otsu cenderung memisahkan hal lain, misalnya darat dan laut atau awan terang [Literatur: sifat umum]. Hasil 5 Sep (IoU 0,04 sampai 0,09) konsisten dengan itu, tetapi penyebabnya belum diuji [Asumsi].
 
-## 8. Registrasi affine label ke patch
+### 9.8 Registrasi affine label ke patch
 
 Koordinat piksel di PNG anotasi $P$ dan di render baru $N$ (sama dengan patch) dihubungkan oleh:
 
@@ -516,7 +518,7 @@ Di Upwind: skala $s_x \approx 0{,}980$, $s_y \approx 1{,}022$, dan korelasi naik
 
 **Mengapa translasi saja tidak cukup.** Setelah translasi konstan terbaik, sisa geser di tepi adalah $\lvert s - 1\rvert \cdot (\text{lebar}/2)$: sekitar $0{,}02 \times 320 \approx 6{,}4$ px pada kolom dan $0{,}0218 \times 230 \approx 5{,}0$ px pada baris. Ini cocok dengan sisa maksimum yang dilaporkan (±6,1 px). Skala 2% pada lebar 640 piksel sudah menggeser garis anotasi sekitar 6 piksel di tepi. Itu sebabnya warp affine perlu, bukan hanya geser.
 
-## 9. Perancu permukaan dan stratifikasi [Usulan desain, belum dikerjakan]
+### 9.9 Perancu permukaan dan stratifikasi [Usulan desain, belum dikerjakan]
 
 Histogram kelas 1 vs 0 mencampur asap dengan jenis permukaan di bawahnya (laut, hutan, lahan terbuka). Selisih TB13 antar-kelas bisa berasal dari perbedaan permukaan, bukan dari asap (paradoks Simpson). Perbaikan yang mungkin: hitung W1 per stratum permukaan $s$ lalu gabungkan dengan bobot proporsi piksel:
 
@@ -524,7 +526,7 @@ $$W_1^{strat} = \sum_s w_s\,W_1(P_s, Q_s), \qquad w_s = \frac{|\Omega_s|}{\sum_{
 
 Syaratnya ada peta tutupan lahan atau garis pantai per piksel. Sumbernya belum dipilih. Dengan 3 adegan, semua hasil histogram tetap deskriptif, tanpa klaim sebab-akibat dan tanpa angka kinerja model.
 
-## 10. Daftar periksa sebelum mengutip angka
+### 9.10 Daftar periksa sebelum mengutip angka
 
 1. Bin dan ambang ditulis sebelum melihat hasil.
 2. Kedua skenario (ragu = bukan asap, ragu diabaikan) dilaporkan bersama.

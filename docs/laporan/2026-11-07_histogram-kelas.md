@@ -76,7 +76,7 @@ $$\omega_1(t) = \sum_{i \le t} p_i, \quad \mu(t) = \sum_{i \le t} p_i x_i, \quad
 - **Aturan Tie-Break Plato dan Toleransi Relatif Murni**: Pada data bimodal yang memiliki celah kosong di antara dua modus (misal tidak ada piksel di antara awan dan darat), kurva variansi antar-kelas $\sigma_B^2(t)$ mencapai nilai maksimum yang konstan (plato) pada beberapa bin. Jika hanya menggunakan `argmax` bawaan, algoritma akan selalu memilih bin paling kiri (nilai terkecil) dari plato tersebut. Oleh karena itu, diterapkan aturan tie-break titik tengah:
   $$T_{otsu} = \frac{1}{|K_{max}|} \sum_{k \in K_{max}} x_k, \quad K_{max} = \{k \mid |\sigma_B^2(k) - \max(\sigma_B^2)| \le \text{rtol} \times \max(\sigma_B^2)\}$$
   dengan toleransi numerik bawaan kode `eval/histogram_kelas.py`: **`rtol = 1e-9` dan `atol = 0.0`** (`np.isclose`). Penggunaan toleransi relatif murni tanpa nilai absolut `atol` memastikan deteksi plato murni di atas derau pembulatan komputasi dan tidak bergantung pada rentang besaran fisis kanal (albedo vs TB13).
-  - **Verifikasi Kontiguitas $K_{max}$**: Dari seluruh 12 kasus evaluasi (3 adegan $\times$ 4 kanal: B01, B03, B04, B13), himpunan indeks $K_{max}$ **selalu kontigu** ($12$ dari $12$ kasus kontigu tanpa celah, seluruhnya memiliki $|K_{max}| = 1$). Karena $|K_{max}| = 1$, titik tengah plato identik tepat dengan indeks bin variansi maksimum unik. Tidak ada kasus non-kontigu yang ditemukan.
+  - **Status Aturan Tie-Break pada Data Pilot**: Pada ke-12 kasus evaluasi (3 adegan $\times$ 4 kanal: B01, B03, B04, B13), himpunan indeks $K_{max}$ dengan toleransi relatif murni bawaan (`rtol=1e-9, atol=0.0`) hanya memuat **satu bin tunggal** ($|K_{max}| = 1$). Oleh karena itu, aturan titik tengah plato **tidak aktif dan sama sekali tidak memengaruhi hasil ambang Otsu** pada dataset pilot ini; ambang yang diperoleh murni merupakan bin puncak variansi antar-kelas unik. Aturan titik tengah plato ini murni berfungsi sebagai pengaman teoretis (*safety guard*) apabila kelak ditemukan histogram bimodal dengan celah kosong di antara dua modus. (Penyebutan "kontigu" pada $|K_{max}|=1$ bersifat trivial matematis dan bukan indikasi bahwa aturan perataan plato berperan dalam menentukan nilai ambang).
 
 #### (b) Definisi Persis Jarak Bhattacharyya
 Koefisien Bhattacharyya ($BC$) dan Jarak Bhattacharyya ($D_B$) dihitung dari histogram probabilitas diskret $p$ dan $q$ pada bin tetap yang sama ($\sum p_i = 1, \sum q_i = 1$):
@@ -120,7 +120,7 @@ Tabel perbandingan sensitivitas antara toleransi lama (`rtol=1e-4, atol=1e-4`) y
 | `terkini_2026-10-23` | **B13** | $290{,}9134$ K | $290{,}9134$ K | $0{,}0000$ K | $0{,}00$ | $0{,}2872$ | $0{,}2872$ | $0{,}3368$ | $0{,}3368$ | Ya ($|K|=1$) |
 
 *Kesimpulan Sensitivitas*:
-Pada toleransi lama, `atol=1e-4` memperlakukan variansi albedo ($\sim 10^{-3}$) dengan ambang toleransi sebesar $\approx 5\%$ dari puncak variansi, sehingga rentang $K_{max}$ melebar menjadi 14–39 bin. Sebaliknya, toleransi relatif murni `rtol=1e-9, atol=0.0` menyingkirkan pengaruh skala fisik kanal, menghasilkan himpunan plato sejati di atas derau pembulatan floating point ($|K_{max}|=1$ pada seluruh 12 kasus dan selalu kontigu $100\%$). Pergeseran nilai ambang berada dalam rentang kecil $-3{,}50$ s.d. $+1{,}50$ bin (maksimal $0{,}0080$ pada albedo dan $0{,}21$ K pada TB13) dengan perubahan nilai IoU $\le 0{,}0056$. Seluruh hasil keluaran lama tetap diarsipkan di `D:\upwind_data\histogram_kelas\versi_atol_1e-4\`.
+Pada toleransi lama, `atol=1e-4` memperlakukan variansi albedo ($\sim 10^{-3}$) dengan ambang toleransi sebesar $\approx 5\%$ dari puncak variansi, sehingga rentang $K_{max}$ melebar menjadi 14–39 bin. Sebaliknya, toleransi relatif murni `rtol=1e-9, atol=0.0` menyingkirkan pengaruh skala fisik kanal, menghasilkan himpunan plato sejati di atas derau pembulatan floating point ($|K_{max}|=1$ pada seluruh 12 kasus). Karena himpunan $K_{max}$ hanya memuat satu bin, aturan titik tengah plato tidak aktif dan tidak berperan dalam menggeser hasil. Pergeseran nilai ambang berada dalam rentang kecil $-3{,}50$ s.d. $+1{,}50$ bin (maksimal $0{,}0080$ pada albedo dan $0{,}21$ K pada TB13) dengan perubahan nilai IoU $\le 0{,}0056$. Seluruh hasil keluaran lama tetap diarsipkan di `D:\upwind_data\histogram_kelas\versi_atol_1e-4\`.
 
 ---
 
@@ -156,6 +156,16 @@ Seluruh 8.035 piksel dingin hanya-B mozaik berada di patch `p00` ($8.035$ piksel
   - Hijau: Kelas 1 Pasti ($61.101$ piksel)
   - Merah: Hanya-B Biasa ($54.265$ piksel)
   - **Sian Terang**: Hanya-B Irisan Awan Dingin ($8.035$ piksel) dengan kontur pembatas.
+
+#### Keterangan penganotasi B (pesan lisan, 7 Nov 2026)
+
+Berikut adalah pernyataan dan tanggapan lisan yang disampaikan oleh penganotasi B pada 7 November 2026 setelah mencermati berkas visualisasi overlay di atas:
+- Setelah melihat visualisasi `overlay_hanya_b_awan_dingin_asap_2019-09-14.png` (terutama gumpalan warna sian terang pada patch `p00` di barat laut Kalteng), B menilai gumpalan tersebut condong ke arah asap tebal dengan tingkat keyakinan subjektif sekitar 70% (kepercayaan subjektif B, tidak diverifikasi) **[Asumsi]**.
+- **Keputusan**: Label ground truth konsensus **tidak diubah**. Sebanyak $8.035$ piksel tersebut tetap dipertahankan pada kelas `hanya_B` (nilai label 255, ragu sejati). Konsekuensinya:
+  1. Pada evaluasi skenario (ii) ("ragu diabaikan"), seluruh piksel ini otomatis dieksklusikan dari denominator maupun numerator evaluasi.
+  2. Pada evaluasi skenario (i) ("ragu = bukan asap"), seluruh piksel ini diperlakukan sebagai bukan asap (negatif).
+  3. Kelas 1 (asap pasti) memiliki $0{,}00\%$ piksel dingin sehingga keutuhan konsensus pasti sama sekali tidak terpengaruh oleh anomali ini.
+- **Catatan Metodologis**: Indikasi termal fisik ($TB_{13} < 265$ K) dan penilaian subjektif penganotasi B tidak saling meniadakan, dan tidak ada satupun yang cukup sebagai dasar untuk mengubah label secara sepihak tanpa bukti pengukuran profil atmosferik vertikal (*sounding*) independen.
 
 ---
 
