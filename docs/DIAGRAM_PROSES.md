@@ -16,9 +16,10 @@ flowchart TD
   L2 --> L3
   L3 --> L4["Uji alas dan salinan poligon"]:::jalan
   L3 --> LC["Label konsensus A dan B"]:::selesai
-  LC --> LR["Registrasi PNG ke patch"]:::jalan
+  LC --> LR["Registrasi PNG ke patch"]:::selesai
+  LR --> LP["Label konsensus di patch"]:::jalan
   L4 --> L5["Reviu independen, G1"]:::belum
-  LR --> L5
+  LP --> L5
   N1["Tambah adegan, 22 kandidat"]:::belum --> L6
   L5 --> L6["Label pilot terkunci"]:::belum
   L6 --> M1["Pilot Colab: dari nol, pralatih, zero-shot"]:::belum
@@ -47,7 +48,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-07 10:00 WIB | commit 1347e9a
+Terakhir diperbarui: 2026-11-07 10:47 WIB | commit 691ffc3
 
 ---
 
@@ -85,5 +86,8 @@ Investigasi akar masalah disparitas anotasi dan potensi anomali alas citra sedan
 ### LC: Label konsensus A dan B (`selesai`)
 Penyusunan label konsensus biner-teranotasi dengan partisi 3-kelas (1: asap pasti, 255: ragu, 0: bukan asap) diimplementasikan pada skrip [`eval/konsensus.py`](file:///c:/Users/ADMIN/labelpatch/eval/konsensus.py) dan diuji secara analitik di [`eval/test_konsensus.py`](file:///c:/Users/ADMIN/labelpatch/eval/test_konsensus.py). Hasil label 3 adegan pilot disimpan di `D:\upwind_data\anotasi_pilot\konsensus\` beserta laporan metodologi dan batasannya di [`docs/laporan/2026-11-02_label-konsensus.md`](file:///c:/Users/ADMIN/labelpatch/docs/laporan/2026-11-02_label-konsensus.md), serta telah digabungkan ke cabang utama `origin/main` via PR #12 (commit `1347e9a`).
 
-### LR: Registrasi PNG ke patch (`jalan`)
-Uji pemetaan dan keselarasan spasial antara citra `rgb.png` (kanonik `docs/anotasi/kalteng/<scene_id>/`) dengan potongan data fisik `dataset_p3a_fisik_v3` (112 patch) diimplementasikan pada modul [`eval/uji_registrasi_png_patch.py`](file:///c:/Users/ADMIN/labelpatch/eval/uji_registrasi_png_patch.py) dan diuji unit pada [`eval/test_uji_registrasi_png_patch.py`](file:///c:/Users/ADMIN/labelpatch/eval/test_uji_registrasi_png_patch.py). Pemetaan M1 (indeks) dan status M2 (lon/lat) didokumentasikan dalam laporan [`docs/laporan/2026-11-07_registrasi-png-patch.md`](file:///c:/Users/ADMIN/labelpatch/docs/laporan/2026-11-07_registrasi-png-patch.md).
+### LR: Registrasi PNG ke patch (`selesai`)
+Uji pemetaan dan estimasi transformasi affine antara citra `rgb.png` (kanonik `docs/anotasi/kalteng/<scene_id>/`, commit `5064f3c`) dengan render baru dan potongan fisik `dataset_p3a_fisik_v3` telah selesai diimplementasikan pada [`eval/registrasi_label.py`](file:///c:/Users/ADMIN/registrasi/eval/registrasi_label.py). Keselarasan N vs D mencapai korelasi > 0,999 dan korelasi global sesudah koreksi affine mencapai 0,992 s.d. 0,998 (laporan [`docs/laporan/2026-11-07_registrasi-label.md`](file:///c:/Users/ADMIN/registrasi/docs/laporan/2026-11-07_registrasi-label.md)).
+
+### LP: Label konsensus di patch (`jalan`)
+Pemindahan label konsensus dari bingkai anotasi lama (P) ke bingkai kisi terregistrasi (N/D) diselesaikan dengan warping affine nearest neighbor (nilai di luar bingkai = 255). Label terregistrasi disimpan di `D:\upwind_data\anotasi_pilot\konsensus_terregistrasi\` dan diiris menjadi 18 berkas patch `.npz` (`label`, `mask_a`, `mask_b`, `luar_bingkai`) pada `D:\upwind_data\dataset_p3a_label_v1\` dengan `manifest.json`. Berstatus `jalan` menunggu pemeriksaan visual oleh pemilik proyek.

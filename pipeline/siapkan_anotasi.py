@@ -230,8 +230,9 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         anotasi_dir = out / "kalteng"
         anotasi_dir.mkdir(parents=True, exist_ok=True)
-        global ANOTASI_DIR
+        global ANOTASI_DIR, LAPORAN_DIR
         ANOTASI_DIR = anotasi_dir
+        LAPORAN_DIR = out / "laporan"
     ANOTASI_DIR.mkdir(parents=True, exist_ok=True)
     LAPORAN_DIR.mkdir(parents=True, exist_ok=True)
 
