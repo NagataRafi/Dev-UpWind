@@ -145,7 +145,7 @@ MODE SEMENTARA (sejak 31 Okt, keputusan pemilik): semua pekerjaan dilakukan di l
 | 0.3 [SELESAI 30 Okt] Satu repo kanonik: kedua laptop origin Dev-UpWind | Pemilik | Tercatat di Changelog |
 | 0.4 Pasang Python resmi di laptop-2; buat requirements.txt dari laptop-1 | Pemilik + Laptop-1 | python --version sama |
 | 0.5 [Uji numpy LULUS 30 Okt di laptop-1] Gabungkan laptop2/metrik setelah amankan-env; menyisakan satu jalur numpy bersifat opsional | Laptop-2 + reviu Laptop-1 | Keluaran uji nyata terlampir |
-| 0.6 Pastikan .gitignore menutup .venv, node_modules, npz, data mentah. Lepas duplikat besar (_ne_coast.geojson, _gibs.xml, PNG debug, Pelajarin.md duplikat) | Laptop-2 | Dilaporkan |
+| 0.6 [SELESAI 8 Nov 2026] Pastikan .gitignore menutup .venv, node_modules, npz, data mentah. Lepas duplikat besar (_ne_coast.geojson, _gibs.xml, PNG debug, Pelajarin.md duplikat) | Laptop-2 | Dilaporkan (tiga berkas besar diarsip dan dilepas 8 Nov 2026) |
 
 ### Tahap 1: perbaikan P3a (laptop-1)
 1.1 Simpan dataset dalam satuan fisik: reflektansi B01 sampai B04 dari koefisien kalibrasi header HSD (via pipeline/hsd_header.py), B07 dan B13 dalam K. Tidak ada peregangan data-dependen. Normalisasi dilakukan di pemuat data saat latih (konstanta tetap, atau rata-rata dan simpangan baku dari kejadian latih saja). Catat apakah dikoreksi cos(SZA). Regenerasi ke folder baru, jangan menimpa yang lama sebelum lulus uji.
