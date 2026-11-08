@@ -51,3 +51,8 @@ node_modules/
 
 # Berkas bantu GIS / QGIS
 *.aux.xml
+
+# Berkas besar yang dilepas dari pohon kerja (8 Nov 2026)
+/_ne_coast.geojson
+/_gibs.xml
+docs/fm1/debug_*.png
