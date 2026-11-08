@@ -21,7 +21,8 @@
 ## 2. Changelog dengan Jam Sistem
 
 Setiap selesai satu perubahan bermakna, tambahkan entri di bagian paling atas [Changelog.md](file:///C:/Users/ADMIN/upwind_proj/Changelog.md) sebelum melapor:
-`YYYY-MM-DD HH:mm WIB (HH:mm UTC) | peran | fase | ringkasan satu kalimat | berkas yang berubah | hal yang belum selesai`
+`v0.N | YYYY-MM-DD HH:mm WIB (HH:mm UTC) | peran | fase | ringkasan satu kalimat | berkas yang berubah | hal yang belum selesai`
+- Nomor versi memakai skema urut `v0.N` (entri baru wajib memakai nomor versi berikutnya; versi lama retroaktif 8 Nov 2026).
 - Jam diambil dari jam sistem, bukan ditebak.
 - Keputusan penting diawali tanda `KEPUTUSAN:`.
 - Temuan teknis penting diawali tanda `TEMUAN:`.

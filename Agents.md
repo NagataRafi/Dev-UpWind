@@ -36,9 +36,9 @@ Satu agen boleh memegang beberapa peran, tetapi peran QA tidak boleh dipegang ag
 
 Setiap selesai satu perubahan bermakna, agen menambahkan entri di **bagian atas** Changelog.md (terbaru di atas) sebelum melapor. Format:
 
-`YYYY-MM-DD HH:mm WIB (HH:mm UTC) | peran | fase | ringkasan satu kalimat | berkas yang berubah | hal yang belum selesai`
+`v0.N | YYYY-MM-DD HH:mm WIB (HH:mm UTC) | peran | fase | ringkasan satu kalimat | berkas yang berubah | hal yang belum selesai`
 
-Jam diambil dari jam sistem, bukan ditebak. Entri mencatat apa yang dikerjakan, bukan apa yang diniatkan. Hasil evaluasi disertai seed dan versi data. Keputusan penting (pilihan stack, perubahan kontrak, hasil pemeriksaan kelayakan) diberi tanda `KEPUTUSAN:` di awal ringkasan.
+Nomor versi memakai skema urut per entri `v0.N` (entri tertua `v0.1`, naik satu setiap entri; entri baru wajib memakai nomor versi berikutnya; versi lama ditetapkan retroaktif pada 8 Nov 2026). Jam diambil dari jam sistem, bukan ditebak. Entri mencatat apa yang dikerjakan, bukan apa yang diniatkan. Hasil evaluasi disertai seed dan versi data. Keputusan penting (pilihan stack, perubahan kontrak, hasil pemeriksaan kelayakan) diberi tanda `KEPUTUSAN:` di awal ringkasan.
 
 ## 4. Definisi selesai
 
