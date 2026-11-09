@@ -28,6 +28,8 @@ from pilot.metrik import (
     W_GRID,
 )
 from pilot.latih import BCEDiceLoss
+from pilot.statistik_domain import hitung_statistik_larik, hitung_wasserstein
+from pilot.siapkan_paket_drive import hitung_sha256
 
 
 class TestPilotColab(unittest.TestCase):
@@ -185,6 +187,22 @@ class TestPilotColab(unittest.TestCase):
         targets_all_ignore = torch.full((2, 32, 32), 255, dtype=torch.long)
         loss_ignore = loss_fn(logits, targets_all_ignore)
         self.assertEqual(loss_ignore.item(), 0.0)
+
+    def test_statistik_larik_dan_wasserstein(self):
+        """Memeriksa fungsi kalkulasi statistik dan jarak Wasserstein sintetis."""
+        arr = np.array([1.0, 2.0, 3.0, 4.0, 5.0], dtype=np.float32)
+        st = hitung_statistik_larik(arr)
+        self.assertAlmostEqual(st["mean"], 3.0)
+        self.assertAlmostEqual(st["p50"], 3.0)
+
+        # Wasserstein dua distribusi identik adalah 0.0
+        w0 = hitung_wasserstein(arr, arr)
+        self.assertAlmostEqual(w0, 0.0)
+
+        # Wasserstein dengan pergeseran konstan +2.0 harus mendekati 2.0
+        arr_shifted = arr + 2.0
+        w2 = hitung_wasserstein(arr, arr_shifted)
+        self.assertAlmostEqual(w2, 2.0, places=4)
 
 
 if __name__ == "__main__":
