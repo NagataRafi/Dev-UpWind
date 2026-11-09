@@ -1,0 +1,191 @@
+"""
+Pengujian unit untuk modul pilot Colab Upwind (berjalan di CPU tanpa GPU):
+1. test_tensor_shapes: memeriksa bentuk tensor masukan dan keluaran model
+2. test_mosaik_tanpa_tumpang_tindih: memeriksa perakitan mozaik 460x640 dari 6 patch
+3. test_metrik_dua_skenario_analitik: verifikasi analitik metrik biner untuk skenario (i) dan (ii)
+4. test_split_per_kejadian_tanpa_bocor: verifikasi pemisahan 3-fold LOEO bebas kebocoran
+"""
+
+import unittest
+import numpy as np
+import torch
+
+from pilot.dataset import (
+    HimawariPilotDataset,
+    SmokeVizDataset,
+    get_loeo_folds,
+    render_himawari_rgb,
+    SLICES_KALTENG,
+    SCENES_PILOT,
+)
+from pilot.model import SimpleUNet, get_unet_model
+from pilot.metrik import (
+    hitung_metrik_biner,
+    rakit_mosaik_prediksi_460x640,
+    rakit_mosaik_label_460x640,
+    evaluasi_mosaik_dua_skenario,
+    H_GRID,
+    W_GRID,
+)
+from pilot.latih import BCEDiceLoss
+
+
+class TestPilotColab(unittest.TestCase):
+
+    def test_tensor_shapes(self):
+        """Memeriksa bentuk tensor pada dataset sintetis dan luaran model U-Net."""
+        # 1. Dataset sintetis Himawari
+        syn_rgb = np.random.rand(3, 256, 256).astype(np.float32)
+        syn_lbl = np.random.choice([0, 1, 2, 3], size=(256, 256)).astype(np.uint8)
+        syn_lb = np.zeros((256, 256), dtype=np.uint8)
+
+        patch_list = [{"patch_id": "test_p00", "scene_id": "scene1", "patch_idx": 0}]
+        syn_dict = {"test_p00": (syn_rgb, syn_lbl, syn_lb)}
+
+        ds = HimawariPilotDataset(patch_list, scenario="ragu_bukan", synthetic_data=syn_dict)
+        sample = ds[0]
+        self.assertEqual(sample["image"].shape, (3, 256, 256))
+        self.assertEqual(sample["target"].shape, (256, 256))
+
+        # 2. Model Forward Pass
+        model = get_unet_model(force_simple=True)
+        model.eval()
+        with torch.no_grad():
+            inp = sample["image"].unsqueeze(0)  # (1, 3, 256, 256)
+            out = model(inp)
+            self.assertEqual(out.shape, (1, 1, 256, 256))
+
+        # 3. Dataset sintetis SmokeViz
+        syn_x = np.random.randint(0, 256, size=(2, 256, 256, 3), dtype=np.uint8)
+        syn_y = np.random.choice([0, 4, 6, 7], size=(2, 256, 256)).astype(np.uint8)
+        ds_smk = SmokeVizDataset([], synthetic_x=syn_x, synthetic_y=syn_y)
+        self.assertEqual(len(ds_smk), 2)
+        smk_sample = ds_smk[0]
+        self.assertEqual(smk_sample["image"].shape, (3, 256, 256))
+        self.assertEqual(smk_sample["target"].shape, (256, 256))
+
+    def test_mosaik_tanpa_tumpang_tindih(self):
+        """Memeriksa bahwa perakitan 6 patch membentuk mozaik 460x640 dengan benar."""
+        # Buat 6 patch probabilitas konstan
+        patch_probs = [np.full((256, 256), float(i + 1), dtype=np.float32) for i in range(6)]
+        mosaik = rakit_mosaik_prediksi_460x640(patch_probs)
+
+        self.assertEqual(mosaik.shape, (H_GRID, W_GRID))
+
+        # Periksa area non-overlap: sudut kiri atas (r=0..204, c=0..192) hanya berasal dari patch 0
+        self.assertTrue(np.allclose(mosaik[0:200, 0:190], 1.0))
+
+        # Periksa area overlap horizontal p00 dan p01: (c=192..256, r=0..204)
+        # Rata-rata (1.0 + 2.0) / 2 = 1.5
+        self.assertTrue(np.allclose(mosaik[0:200, 200:250], 1.5))
+
+    def test_metrik_dua_skenario_analitik(self):
+        """
+        Pengujian analitik dua skenario pada kasus terkontrol:
+        - 100 piksel pasti (kelas 1)
+        - 50 piksel ragu A (kelas 2)
+        - 50 piksel ragu B (kelas 3)
+        - 200 piksel luar bingkai (1)
+        - Sisanya bukan asap (kelas 0)
+        Prediksi model:
+        - 80 piksel pasti terdeteksi (TP=80, FN=20)
+        - 20 piksel latar belakang salah terdeteksi (FP_latar=20)
+        - 30 piksel ragu terdeteksi
+        """
+        lbl_mosaic = np.zeros((H_GRID, W_GRID), dtype=np.uint8)
+        lb_mosaic = np.zeros((H_GRID, W_GRID), dtype=np.uint8)
+        pred_prob = np.zeros((H_GRID, W_GRID), dtype=np.float32)
+
+        # 1. Pasti (kelas 1) di baris 0..99, kolom 0
+        lbl_mosaic[0:100, 0] = 1
+        # Prediksi mendeteksi 80 piksel pasti (baris 0..79)
+        pred_prob[0:80, 0] = 0.9  # TP
+        pred_prob[80:100, 0] = 0.1  # FN
+
+        # 2. Ragu (kelas 2 & 3) di baris 0..99, kolom 1
+        lbl_mosaic[0:50, 1] = 2
+        lbl_mosaic[50:100, 1] = 3
+        # Prediksi mendeteksi 30 piksel ragu (baris 0..29)
+        pred_prob[0:30, 1] = 0.9
+
+        # 3. Latar belakang (kelas 0) dengan 20 false positives
+        pred_prob[0:20, 2] = 0.9  # FP
+
+        # 4. Luar bingkai di kolom 3
+        lb_mosaic[0:200, 3] = 1
+
+        hasil = evaluasi_mosaik_dua_skenario(pred_prob, lbl_mosaic, lb_mosaic, threshold=0.5)
+
+        # Skenario (i): ragu = bukan asap
+        # Target: kelas 1 = 1, sisanya = 0. Ragu yang terdeteksi (30) menjadi FP tambahan!
+        # TP = 80, FP = 20 + 30 = 50, FN = 20
+        # Union = 80 + 50 + 20 = 150
+        # IoU = 80 / 150 = 0.5333...
+        # Dice = 160 / (160 + 50 + 20) = 160 / 230 = 0.6956...
+        # Presisi = 80 / 130 = 0.6153...
+        # Recall = 80 / 100 = 0.8
+        met_i = hasil["skenario_i_ragu_bukan"]
+        self.assertEqual(met_i["tp"], 80)
+        self.assertEqual(met_i["fp"], 50)
+        self.assertEqual(met_i["fn"], 20)
+        self.assertAlmostEqual(met_i["iou"], 80.0 / 150.0, places=4)
+        self.assertAlmostEqual(met_i["dice"], 160.0 / 230.0, places=4)
+        self.assertAlmostEqual(met_i["presisi"], 80.0 / 130.0, places=4)
+        self.assertAlmostEqual(met_i["recall"], 0.8, places=4)
+
+        # Skenario (ii): ragu diabaikan
+        # Ragu dikeluarkan dari valid mask sehingga tidak menjadi FP!
+        # TP = 80, FP = 20, FN = 20
+        # Union = 80 + 20 + 20 = 120
+        # IoU = 80 / 120 = 2/3 = 0.6666...
+        # Dice = 160 / 200 = 0.8
+        # Presisi = 80 / 100 = 0.8
+        # Recall = 80 / 100 = 0.8
+        met_ii = hasil["skenario_ii_ragu_diabaikan"]
+        self.assertEqual(met_ii["tp"], 80)
+        self.assertEqual(met_ii["fp"], 20)
+        self.assertEqual(met_ii["fn"], 20)
+        self.assertAlmostEqual(met_ii["iou"], 80.0 / 120.0, places=4)
+        self.assertAlmostEqual(met_ii["dice"], 0.8, places=4)
+        self.assertAlmostEqual(met_ii["presisi"], 0.8, places=4)
+        self.assertAlmostEqual(met_ii["recall"], 0.8, places=4)
+
+    def test_split_per_kejadian_tanpa_bocor(self):
+        """Memeriksa pembagian LOEO 3 lipatan bebas kebocoran antar-kejadian."""
+        folds = get_loeo_folds()
+        self.assertEqual(len(folds), 3)
+
+        all_scenes_set = set(SCENES_PILOT)
+
+        for fold in folds:
+            test_sc = fold["test_scene"]
+            train_sc = fold["train_scenes"]
+
+            # 1 kejadian uji, 2 kejadian latih
+            self.assertEqual(len(train_sc), 2)
+            self.assertIn(test_sc, all_scenes_set)
+
+            # Irisan antara latih dan uji harus KOSONG (bebas bocor)
+            self.assertNotIn(test_sc, train_sc)
+
+            # Gabungan harus mencakup ketiga kejadian
+            combined = set(train_sc) | {test_sc}
+            self.assertEqual(combined, all_scenes_set)
+
+    def test_loss_bce_dice_ignore(self):
+        """Memeriksa bahwa BCEDiceLoss mengabaikan piksel berlabel 255."""
+        loss_fn = BCEDiceLoss(ignore_index=255)
+        logits = torch.randn(2, 1, 32, 32)
+        targets = torch.randint(0, 2, (2, 32, 32)).long()
+
+        loss_base = loss_fn(logits, targets)
+        self.assertTrue(torch.isfinite(loss_base))
+
+        # Jika seluruh target adalah 255, loss harus 0
+        targets_all_ignore = torch.full((2, 32, 32), 255, dtype=torch.long)
+        loss_ignore = loss_fn(logits, targets_all_ignore)
+        self.assertEqual(loss_ignore.item(), 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
