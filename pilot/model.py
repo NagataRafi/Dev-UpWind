@@ -78,25 +78,26 @@ def get_unet_model(
     encoder_name: str = "resnet18",
     in_channels: int = 3,
     classes: int = 1,
-    pretrained: bool = True,
+    encoder_weights: Optional[str] = None,
     force_simple: bool = False
 ) -> nn.Module:
     """
     Inisialisasi model U-Net.
+    PENTING: encoder_weights default adalah None untuk SEMUA skenario (tanpa bobot ImageNet),
+    sehingga skenario A benar-benar dilatih dari nol (from scratch), dan selisih A vs B
+    murni mengukur transfer representasi pralatih SmokeViz, bukan representasi ImageNet.
     Bila segmentation_models_pytorch tersedia dan tidak force_simple, memakai SMP Unet.
     Bila tidak, menggunakan SimpleUNet (fallback murni PyTorch).
     """
     if not force_simple:
         try:
             import segmentation_models_pytorch as smp
-            weights = "imagenet" if pretrained else None
             return smp.Unet(
                 encoder_name=encoder_name,
-                encoder_weights=weights,
+                encoder_weights=encoder_weights,  # Wajib None untuk skenario A, B, C
                 in_channels=in_channels,
                 classes=classes,
             )
         except ImportError:
             pass
-
     return SimpleUNet(in_channels=in_channels, classes=classes)

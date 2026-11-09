@@ -1,9 +1,12 @@
 # Protokol Pilot Pelatihan Model di Google Colab (Fase P3b)
 
 > **Status:** Dibekukan SEBELUM Pelatihan (Fase 0) **[Usulan desain]**  
-> **Tanggal:** 8 November 2026  
+> **Tanggal:** 8 November 2026 (Diamandemen: 9 November 2026)  
 > **Target Lingkungan:** Google Colab (1 akun resmi yang ditunjuk pengguna, GPU T4/V100/A100)  
 > **Peran:** Arsitek / Model / Evaluasi (laptop-1)  
+
+> **Catatan Amandemen (9 November 2026):**  
+> Protokol diamandemen sebelum pelatihan apa pun dijalankan, setelah PR #21 ter-merge, untuk (a) mengganti bobot ImageNet menjadi `encoder_weights=None`, dan (b) koreksi statistik domain.
 
 ---
 
@@ -12,16 +15,19 @@
 Protokol ini membekukan metodologi, skenario, metrik, dan parameter pelatihan sebelum pelatihan model dimulai (Fase 1). Tiga skenario dirancang untuk menguji hipotesis transfer learning data satelit:
 
 1. **Skenario A (Pelatihan dari Nol / From Scratch pada Himawari):**
-   - Model diinisialisasi secara acak (atau bobot awal ImageNet pada encoder) dan dilatih langsung hanya pada patch RGB Himawari pilot Kalteng.
-   - Mengukur kemampuan belajar representasi asap gambut Indonesia dari data berlabel terbatas.
+   - Inisialisasi encoder: `encoder_weights=None` (seluruh bobot diinisialisasi acak dari nol tanpa bobot ImageNet).
+   - Model dilatih langsung hanya pada patch RGB Himawari pilot Kalteng.
+   - Menjadi garis dasar murni (*pure baseline*) untuk mengukur kemampuan belajar representasi asap gambut Indonesia dari nol pada data berlabel terbatas.
 
 2. **Skenario B (Pralatih SmokeViz + Fine-tune Himawari):**
+   - Inisialisasi awal pralatih: `encoder_weights=None` (tanpa bobot ImageNet).
    - Model dilatih terlebih dahulu (*pre-training*) pada dataset SmokeViz (GOES ABI True Color), kemudian dilakukan penyesuaian bobot (*fine-tuning*) pada patch Himawari Kalteng.
-   - Menguji apakah fitur asap dari satelit GOES di Amerika Utara membantu konvergensi dan generalisasi pada satelit Himawari di Indonesia.
+   - Karena Skenario A dan Skenario B sama-sama berawal dari `encoder_weights=None`, selisih metrik antara A dan B secara murni hanya mengukur efektivitas transfer representasi dari pralatih SmokeViz, bebas dari pengaruh fitur prapelatihan ImageNet.
 
 3. **Skenario C (Zero-Shot Transfer SmokeViz ke Himawari):**
-   - Model yang telah dilatih pada SmokeViz diuji langsung pada adegan Himawari tanpa proses *fine-tuning* sama sekali.
-   - Mengukur keselarasan domain langsung antara citra RGB GOES ABI dan RGB True Color Himawari.
+   - Model yang telah dilatih pada SmokeViz (dari bobot acak tanpa ImageNet) diuji langsung pada adegan Himawari tanpa proses *fine-tuning* sama sekali.
+   - Ambang probabilitas dipatok tetap pada 0,5 tanpa dilakukan penyetelan (*tuning*) ambang apa pun pada data Himawari.
+   - Mengukur keselarasan domain langsung (*domain gap*) antara representasi asap GOES ABI Amerika Utara dan RGB Himawari Indonesia.
 
 ---
 
@@ -30,20 +36,88 @@ Protokol ini membekukan metodologi, skenario, metrik, dan parameter pelatihan se
 Agar perbandingan adil dan terkontrol:
 - **Kanal Masukan:** Hanya 3 kanal optik **RGB** untuk ketiga skenario.
 - **Ukuran Masukan:** $256 \times 256$ piksel.
-- **Resep RGB Himawari:**
-  - Kanal Red: B03 ($0,64\ \mu\text{m}$)
-  - Kanal Green: B02 ($0,51\ \mu\text{m}$)
-  - Kanal Blue: B01 ($0,47\ \mu\text{m}$)
-  - Reflektansi albedo dengan peregangan tetap maksimum $0,75$ dan koreksi gamma $1,2$ ($1,0 / 1,2$ eksponen), dinormalisasi ke rentang $[0.0, 1.0]$.
+- **Resep Normalisasi Masukan & Alasan:**
+  1. **Himawari RGB:**
+     - Kanal Red: B03 ($0,64\ \mu\text{m}$)
+     - Kanal Green: B02 ($0,51\ \mu\text{m}$)
+     - Kanal Blue: B01 ($0,47\ \mu\text{m}$)
+     - Rumus normalisasi: $\text{clip}\left(\frac{\text{albedo}}{0,75},\ 0,0,\ 1,0\right)^{1,0 / 1,2}$
+     - Alasan: Peregangan albedo dengan batas atas tetap 0,75 dan koreksi non-linear gamma 1,2 mengikuti resep resmi *True Color Reproduction* BMKG/JMA untuk meningkatkan kontras visual asap tipis di atas kanopi hutan tropis dan memetakan nilai ke rentang kontinu $[0.0, 1.0]$.
+  2. **SmokeViz RGB:**
+     - Data masukan berupa array `uint8` 3 kanal $[0, 255]$ hasil komposit kanal GOES ABI True Color.
+     - Rumus normalisasi: $\frac{x}{255,0}$
+     - Alasan: Memetakan intensitas piksel 8-bit secara linear ke rentang $[0.0, 1.0]$.
+  3. **Tanpa Normalisasi ImageNet:**
+     - Karena `encoder_weights=None` untuk semua skenario, kedua masukan tidak distandarisasi menggunakan rerata dan varians ImageNet, melainkan langsung berada pada skala fisik/visual $[0.0, 1.0]$.
 - **Karakteristik Spasial:**
   - Patch Himawari memiliki grid berjarak $0,01^\circ$ (sekitar $1,1\text{ km}$ pada lintang ekuator).
   - SmokeViz memiliki resolusi nominal $\approx 1\text{ km}$ per piksel. Ukuran piksel keduanya sebanding **[Asumsi]**.
 
 ---
 
-## 3. Pembagian Data: Leave-One-Event-Out (LOEO) 3 Lipatan
+## 2b. Catatan Kecocokan Domain (Deskriptif)
 
-Untuk mencegah kebocoran informasi (*data leakage*) akibat autokorelasi spasial dan temporal dalam satu kejadian kebakaran, pembagian data dilakukan strictly berbasis kejadian (*event-level*):
+Untuk memahami perbedaan domain sebelum pelatihan model, dilakukan analisis statistik kuantitatif pada 1.000 subsampel acak SmokeViz (seed 0) dibandingkan dengan 18 patch pilot Himawari Kalteng (skrip `pilot/statistik_domain.py`):
+
+### 1. Laju Piksel Asap (Smoke Pixel Rate)
+- **SmokeViz ($y > 0$):** $44,56\%$ piksel berlabel asap.
+- **Himawari Pasti (label $= 1$):** $18,02\%$ ($207.545$ piksel dari $1.152.000$ piksel sah).
+- **Himawari Ragu Sejati (label $= 255$):** $15,14\%$ ($174.467$ piksel dari $1.152.000$ piksel sah).
+- **Himawari Total (Pasti + Ragu):** $33,16\%$ ($382.012$ piksel dari $1.152.000$ piksel sah).
+- *Catatan:* Kepadatan asap pada SmokeViz jauh lebih masif (sering kali memenuhi separuh tile), sedangkan pada Himawari Kalteng proporsi asap terbagi antara $18,02\%$ konsensus pasti dan $15,14\%$ daerah ragu sejati di tepi kabut asap.
+
+### 2. Distribusi Nilai Piksel Kanal & Jarak Wasserstein-1 ($W_1$)
+
+| Kelas | Kanal | Domain | Rerata | Std | p5 | p50 (Median) | p95 | Jarak Wasserstein-1 ($W_1$) |
+|---|---|---|---|---|---|---|---|---|
+| **Latar** | Red | SmokeViz | 0,1966 | 0,1499 | 0,0000 | 0,1647 | 0,5216 | **0,0459** |
+| | | Himawari | 0,2335 | 0,1295 | 0,1000 | 0,1880 | 0,5180 | |
+| | Green | SmokeViz | 0,2211 | 0,1514 | 0,0588 | 0,1922 | 0,5529 | **0,0870** |
+| | | Himawari | 0,2976 | 0,1203 | 0,1819 | 0,2533 | 0,5646 | |
+| | Blue | SmokeViz | 0,1677 | 0,1611 | 0,0000 | 0,1294 | 0,5373 | **0,1747** |
+| | | Himawari | 0,3351 | 0,1189 | 0,2184 | 0,2926 | 0,5974 | |
+| **Asap** | Red | SmokeViz | 0,2503 | 0,1705 | 0,0588 | 0,2039 | 0,6039 | **0,2190** |
+| | | Himawari | 0,4639 | 0,1539 | 0,2211 | 0,4706 | 0,6572 | |
+| | Green | SmokeViz | 0,2836 | 0,1735 | 0,0824 | 0,2392 | 0,6471 | **0,2280** |
+| | | Himawari | 0,5009 | 0,1236 | 0,2831 | 0,5342 | 0,6396 | |
+| | Blue | SmokeViz | 0,2545 | 0,1843 | 0,0000 | 0,2039 | 0,6353 | **0,2804** |
+| | | Himawari | 0,5260 | 0,1113 | 0,3233 | 0,5658 | 0,6471 | |
+
+*Temuan Statistik:*
+- Latar belakang vegetasi dan daratan kedua satelit memiliki keselarasan tinggi (jarak Wasserstein-1 rendah, khususnya kanal Red $W_1 = 0,0459$).
+- Pada area asap, piksel Himawari memiliki intensitas reflektansi yang jauh lebih terang (rerata RGB $\approx 0,46 - 0,53$) dibandingkan SmokeViz (rerata RGB $\approx 0,25 - 0,28$), menghasilkan jarak $W_1 > 0,21$. Perbedaan ini dipengaruhi oleh resep rendering True Color yang berbeda antara GOES ABI dan Himawari AHI.
+
+### 3. Metadata Koordinat & Panel Visualisasi
+- **Metadata Temporal SmokeViz:** Terdiri atas satelit GOES-16, GOES-17, dan GOES-18 untuk tahun 2023 dengan rentang hari Julian 3 s.d. 365.
+- **Koordinat Geografis:** Metadata per-tile SmokeViz tidak mencatat koordinat lintang/bujur eksplisit (hanya identifier tile, waktu scan UTC, satelit, dan densitas label).
+- **Panel Visualisasi Tersimpan:**
+  - Panel 8 contoh SmokeViz (RGB + masker merah): `D:\upwind_data\pilot_hasil\domain\panel_smokeviz_8_contoh.png`
+  - Panel 3 mosaik Himawari Kalteng (RGB + masker cyan/kuning): `D:\upwind_data\pilot_hasil\domain\panel_himawari_3_mosaik.png`
+  - Berkas ringkasan metrik: `D:\upwind_data\pilot_hasil\domain\statistik_domain.json`
+
+### 4. Analisis Piksel Nol Penuh SmokeViz & Usulan Penanganan
+- **Statistik Nilai Nol Penuh ($R=G=B=0$ pada 7.839 tile):**
+  - Tile dengan piksel nol $>50\%$: $160$ tile ($2,04\%$), dengan rerata fraksi asap ($y > 0$) sebesar $60,58\%$.
+  - Tile dengan piksel nol $>90\%$: $108$ tile ($1,38\%$), dengan rerata fraksi asap ($y > 0$) sebesar $57,81\%$.
+  - Hasil lengkap tersimpan di: `D:\upwind_data\pilot_hasil\domain\statistik_tile_nol.json`.
+- **Usulan Aturan Penanganan [Usulan desain] (Belum Diterapkan):**
+  1. *Opsi Pembuangan Tile (Drop Tile):* Mengecualikan $160$ tile yang memiliki piksel nol $>50\%$ dari himpunan data pralatih SmokeViz agar model tidak mempelajari pemotongan tepi sensor yang ekstrem.
+  2. *Opsi Pengabaian Piksel (Pixel Masking):* Memetakan piksel bernilai nol penuh $(R=G=B=0)$ ke `ignore_index = 255` pada target pelatihan, serupa dengan penanganan `luar_bingkai` pada Himawari.
+  *(Kedua opsi ini dicatat sebagai usulan desain dan tidak diaktifkan pada Fase 0b).*
+
+---
+
+## 3. Pembagian Data & Partisi Pralatih
+
+### A. Pembagian Pralatih SmokeViz (Tanpa Kebocoran Domain)
+- Dataset SmokeViz dibagi secara **temporal** berdasarkan hari/tanggal scan UTC:
+  - $80\%$ data awal secara kronologis dialokasikan untuk partisi latih (*train*).
+  - $20\%$ data akhir secara kronologis dialokasikan untuk partisi validasi (*val*).
+- **Ketegasan Tanpa Bocor:** Pemilihan model terbaik (*checkpoint*) selama pralatih SmokeViz **hanya dievaluasi pada partisi validasi SmokeViz**, tanpa pernah menyentuh satu pun patch maupun adegan Himawari.
+- **Konsistensi Seed:** Pralatih SmokeViz dijalankan pada 3 seed (`0`, `1`, `2`). Bobot model hasil pralatih pada seed $s$ menjadi inisialisasi awal bagi Skenario B pada seed $s$, serta langsung diuji pada Skenario C pada seed $s$.
+
+### B. Pembagian Himawari: Leave-One-Event-Out (LOEO) 3 Lipatan
+Untuk mencegah kebocoran informasi (*data leakage*) spasial dan temporal:
 
 - **Kejadian 1:** `asap_2019-09-05` (6 patch: p00 s.d. p05)
 - **Kejadian 2:** `asap_2019-09-14` (6 patch: p00 s.d. p05)
@@ -180,3 +254,18 @@ Total ukuran berkas yang perlu disalin ke Google Drive:
 2. **Penggelembungan Tepi Masker:** Uji empiris konvensi Pillow (v2) membuktikan adanya penggelembungan luas poligon sebesar $+5,06\%$ pada skala bujur sangkar hingga $+35,56\%$ pada poligon sempit akibat aturan rasterisasi inklusif tepi. Keterbatasan ini dicatat dan berlaku simetris bagi kedua penganotasi.
 3. **Piksel Dingin 14 Sep:** Terdapat 8.035 piksel dingin ($T_{B13} < 265\text{ K}$) pada patch p00 adegan 14 Sep yang tetap dipertahankan sebagai kelas 255/ragu sesuai keputusan pemilik.
 4. **Evaluasi Ulang:** Apabila dataset label pilot v2 dibuat di masa mendatang, seluruh protokol evaluasi ini harus dijalankan ulang tanpa mengubah bobot model yang telah dibekukan.
+
+---
+
+## 13. Status Lisensi Dataset & Pustaka Pihak Ketiga
+
+1. **Status Lisensi Dataset SmokeViz:**
+   - Berstatus **"belum terkonfirmasi"**. Repositori resmi GitHub (`reykoki/SmokeViz`) maupun berkas manifes pada bucket publik tidak menyertakan berkas `LICENSE` eksplisit.
+   - Anggapan bahwa citra GOES ABI dan produk deteksi HMS NOAA berada di bawah domain publik pemerintah AS (*U.S. Government Public Domain*) ditandai sebagai **[Asumsi]** karena belum diverifikasi melalui pernyataan lisensi tertulis dari tim penyusun SmokeViz.
+   - Batasan operasional: Seluruh pemanfaatan data SmokeViz dibatasi secara ketat untuk eksperimen riset internal akademik proyek Upwind; data mentah maupun bobot model hasil latihannya dilarang didistribusikan ulang (*no redistribution*).
+2. **Status Lisensi Pustaka Pihak Ketiga (Terpisah dari Lisensi Data):**
+   - `satpy`: Lisensi bergantung pada versi — rilis lama di PyPI bertanda GPLv3+, sedangkan cabang `main` di repositori GitHub bertanda **Apache License 2.0** berdasarkan berkas [LICENSE.txt di github.com/pytroll/satpy](https://github.com/pytroll/satpy/blob/main/LICENSE.txt) (commit `17bf08d` "Switch license file", diverifikasi pemilik proyek pada 2026-11-09) **[Literatur]**.  
+     *Catatan Versi Colab:* Kode modul pelatihan pilot Colab Upwind (`pilot/`) tidak mengimpor `satpy` secara langsung (hanya bergantung pada `torch` dan `segmentation_models_pytorch`). Versi satpy yang akan terpasang di Colab atau dirujuk paket Drive jika dipasang via pip tanpa pinning berstatus **belum terverifikasi**.
+   - `pyresample`: **LGPL-3.0** (metadata PyPI [pypi.org/project/pyresample/](https://pypi.org/project/pyresample/); belum dibuka dari berkas LICENSE) **[Literatur]**.
+   - `segmentation_models_pytorch`: Berlisensi **MIT License** [Literatur](https://github.com/qubvel/segmentation_models.pytorch/blob/master/LICENSE).
+   - Tidak ada kode pustaka eksternal di atas yang disalin langsung ke repositori Upwind; instalasi dilakukan secara terisolasi via pengelola paket pip di lingkungan Colab.
