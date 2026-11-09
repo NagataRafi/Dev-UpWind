@@ -17,6 +17,8 @@ from pilot.dataset import (
     render_himawari_rgb,
     SLICES_KALTENG,
     SCENES_PILOT,
+    hitung_fraksi_nol_penuh,
+    get_smokeviz_temporal_split,
 )
 from pilot.model import SimpleUNet, get_unet_model
 from pilot.metrik import (
@@ -234,6 +236,83 @@ class TestPilotColab(unittest.TestCase):
             "Pasti+ragu tidak boleh sama dengan pasti jika ada piksel ragu (255)!"
         )
         self.assertGreater(fraksi["fraksi_total_asap"], fraksi["fraksi_pasti"])
+
+    def test_penyaringan_tile_nol_dan_split_temporal(self):
+        """
+        Memverifikasi aturan penyaringan tile nol SmokeViz:
+        1. Operator '>50%' didefinisikan eksplisit: fraksi_nol > 0.50
+        2. Tile dengan nol 51% terkecualikan
+        3. Tile dengan nol 50% persis tetap masuk (lolos penyaringan)
+        4. Split temporal 80/20 tidak bocor (irisan kosong dan urutan kronologis terjaga)
+        """
+        # Buat 3 tile sintetis (256, 256, 3)
+        total_px = 256 * 256
+        px_50 = total_px // 2  # 32768 piksel (50.00% persis)
+        px_51 = int(0.51 * total_px)  # 33423 piksel (51.00%)
+        px_10 = int(0.10 * total_px)  # 6553 piksel (10.00%)
+
+        t_50 = np.full((256, 256, 3), 100, dtype=np.uint8)
+        t_50.reshape(-1, 3)[:px_50] = 0
+
+        t_51 = np.full((256, 256, 3), 100, dtype=np.uint8)
+        t_51.reshape(-1, 3)[:px_51] = 0
+
+        t_10 = np.full((256, 256, 3), 100, dtype=np.uint8)
+        t_10.reshape(-1, 3)[:px_10] = 0
+
+        zf_50 = hitung_fraksi_nol_penuh(t_50)
+        zf_51 = hitung_fraksi_nol_penuh(t_51)
+        zf_10 = hitung_fraksi_nol_penuh(t_10)
+
+        self.assertAlmostEqual(zf_50, 0.50, places=4)
+        self.assertGreater(zf_51, 0.50)
+        self.assertLess(zf_10, 0.50)
+
+        # Uji operator eksplisit > 0.50
+        self.assertFalse(zf_50 > 0.50, "Tile 50% persis tidak boleh > 0.50!")
+        self.assertTrue(zf_51 > 0.50, "Tile 51% harus > 0.50!")
+
+        syn_x = np.stack([t_50, t_51, t_10], axis=0)
+        syn_y = np.zeros((3, 256, 256), dtype=np.uint8)
+        syn_meta = [
+            {"filename": "tile_50.tif", "start_time_utc": "2023-01-01T01:00:00Z"},
+            {"filename": "tile_51.tif", "start_time_utc": "2023-01-01T02:00:00Z"},
+            {"filename": "tile_10.tif", "start_time_utc": "2023-01-01T03:00:00Z"},
+        ]
+
+        # Dataset dengan filter_zero_gt50=True
+        ds = SmokeVizDataset([], synthetic_x=syn_x, synthetic_y=syn_y, synthetic_meta=syn_meta, filter_zero_gt50=True)
+        # Tile 51% harus dibuang, tile 50% dan 10% harus tetap ada
+        self.assertEqual(len(ds), 2)
+        filenames_masuk = [ds[i]["meta"]["filename"] for i in range(len(ds))]
+        self.assertIn("tile_50.tif", filenames_masuk)
+        self.assertIn("tile_10.tif", filenames_masuk)
+        self.assertNotIn("tile_51.tif", filenames_masuk)
+
+        # Uji split temporal bebas bocor pada 10 sampel
+        syn_10_samples = []
+        for i in range(10):
+            img = np.full((256, 256, 3), 100, dtype=np.uint8)
+            lbl = np.zeros((256, 256), dtype=np.uint8)
+            meta = {
+                "filename": f"sample_{i:02d}.tif",
+                "start_time_utc": f"2023-01-{i+1:02d}T00:00:00Z"
+            }
+            syn_10_samples.append((img, lbl, meta))
+
+        train_s, val_s = get_smokeviz_temporal_split(syn_10_samples, train_ratio=0.80)
+        self.assertEqual(len(train_s), 8)
+        self.assertEqual(len(val_s), 2)
+
+        train_files = set(s[2]["filename"] for s in train_s)
+        val_files = set(s[2]["filename"] for s in val_s)
+        # Irisan harus kosong (bebas bocor)
+        self.assertEqual(len(train_files & val_files), 0)
+
+        # Urutan temporal: max train <= min val
+        max_train_time = max(s[2]["start_time_utc"] for s in train_s)
+        min_val_time = min(s[2]["start_time_utc"] for s in val_s)
+        self.assertLess(max_train_time, min_val_time)
 
 
 if __name__ == "__main__":
