@@ -33,6 +33,32 @@ def hitung_statistik_larik(val: np.ndarray) -> Dict[str, float]:
     }
 
 
+def hitung_fraksi_kelas(lbl: np.ndarray, lb: np.ndarray) -> Dict[str, float]:
+    """
+    Menghitung fraksi piksel pasti (label 1), ragu sejati (label 255 / 2 / 3),
+    dan total asap (pasti + ragu) dari penyebut piksel sah (luar_bingkai == 0).
+    """
+    valid = (lb == 0)
+    pasti = (lbl == 1) & valid
+    ragu = ((lbl == 255) | (lbl == 2) | (lbl == 3)) & valid
+    latar = (lbl == 0) & valid
+
+    n_valid = int(np.sum(valid))
+    n_pasti = int(np.sum(pasti))
+    n_ragu = int(np.sum(ragu))
+    n_latar = int(np.sum(latar))
+
+    return {
+        "fraksi_pasti": float(n_pasti / n_valid) if n_valid > 0 else 0.0,
+        "fraksi_ragu": float(n_ragu / n_valid) if n_valid > 0 else 0.0,
+        "fraksi_total_asap": float((n_pasti + n_ragu) / n_valid) if n_valid > 0 else 0.0,
+        "n_valid": n_valid,
+        "n_pasti": n_pasti,
+        "n_ragu": n_ragu,
+        "n_latar": n_latar,
+    }
+
+
 def hitung_wasserstein(u: np.ndarray, v: np.ndarray, max_subsample: int = 100000, seed: int = 0) -> float:
     """Menghitung jarak Wasserstein-1 dengan batas subsampel efisien."""
     if len(u) == 0 or len(v) == 0:
@@ -72,7 +98,7 @@ def ekstrak_piksel_himawari(
         valid = (lb == 0)
         pasti = (lbl == 1) & valid
         latar = (lbl == 0) & valid
-        ragu = ((lbl == 2) | (lbl == 3)) & valid
+        ragu = ((lbl == 255) | (lbl == 2) | (lbl == 3)) & valid
 
         n_valid += int(np.sum(valid))
         n_pasti += int(np.sum(pasti))
@@ -101,6 +127,7 @@ def ekstrak_piksel_himawari(
 
     fraksi = {
         "fraksi_pasti": float(n_pasti / n_valid) if n_valid > 0 else 0.0,
+        "fraksi_ragu": float(n_ragu / n_valid) if n_valid > 0 else 0.0,
         "fraksi_total_asap": float((n_pasti + n_ragu) / n_valid) if n_valid > 0 else 0.0,
         "n_valid": n_valid,
         "n_pasti": n_pasti,
@@ -273,8 +300,8 @@ def rakit_dan_simpan_panel(
         overlay = np.zeros((H_GRID, W_GRID, 4), dtype=np.uint8)
         # Warna pasti: cyan transparan
         overlay[lbl_canvas == 1] = [0, 220, 255, 120]
-        # Warna ragu: kuning transparan
-        overlay[(lbl_canvas == 2) | (lbl_canvas == 3)] = [255, 220, 0, 100]
+        # Warna ragu: kuning transparan (label 255 atau 2/3)
+        overlay[(lbl_canvas == 255) | (lbl_canvas == 2) | (lbl_canvas == 3)] = [255, 220, 0, 100]
 
         combined = Image.alpha_composite(im_pil, Image.fromarray(overlay, "RGBA")).convert("RGB")
 
@@ -310,7 +337,8 @@ def main():
     print("\n--- LAJU PIKSEL ASAP (SMOKE PIXEL RATE) ---")
     print(f"SmokeViz (y > 0)                         : {smk_fraksi['fraksi_asap']:.4f} ({smk_fraksi['fraksi_asap']*100:.2f}%)")
     print(f"Himawari Pasti (label == 1)               : {hima_fraksi['fraksi_pasti']:.4f} ({hima_fraksi['fraksi_pasti']*100:.2f}%)")
-    print(f"Himawari Total (Pasti + Ragu A + Ragu B)  : {hima_fraksi['fraksi_total_asap']:.4f} ({hima_fraksi['fraksi_total_asap']*100:.2f}%)")
+    print(f"Himawari Ragu Sejati (label == 255)       : {hima_fraksi['fraksi_ragu']:.4f} ({hima_fraksi['fraksi_ragu']*100:.2f}%)")
+    print(f"Himawari Total (Pasti + Ragu)             : {hima_fraksi['fraksi_total_asap']:.4f} ({hima_fraksi['fraksi_total_asap']*100:.2f}%)")
 
     # Metadata SmokeViz (rentang temporal dan satelit)
     sats = sorted(list(set(m.get("satellite", "") for m in smk_meta)))
@@ -362,6 +390,7 @@ def main():
     ringkasan = {
         "smokeviz_fraksi_asap": smk_fraksi["fraksi_asap"],
         "himawari_fraksi_pasti": hima_fraksi["fraksi_pasti"],
+        "himawari_fraksi_ragu": hima_fraksi["fraksi_ragu"],
         "himawari_fraksi_total_asap": hima_fraksi["fraksi_total_asap"],
         "statistik_kanal": hasil_stat,
         "panel_smokeviz": smk_path,

@@ -28,7 +28,7 @@ from pilot.metrik import (
     W_GRID,
 )
 from pilot.latih import BCEDiceLoss
-from pilot.statistik_domain import hitung_statistik_larik, hitung_wasserstein
+from pilot.statistik_domain import hitung_statistik_larik, hitung_wasserstein, hitung_fraksi_kelas
 from pilot.siapkan_paket_drive import hitung_sha256
 
 
@@ -203,6 +203,37 @@ class TestPilotColab(unittest.TestCase):
         arr_shifted = arr + 2.0
         w2 = hitung_wasserstein(arr, arr_shifted)
         self.assertAlmostEqual(w2, 2.0, places=4)
+
+    def test_laju_asap_ragu_terpisah_gagal_bila_sama(self):
+        """
+        Memastikan laju pasti, ragu, dan pasti+ragu dihitung terpisah,
+        dan tes GAGAL bila pasti+ragu dilaporkan sama dengan pasti saat ada piksel 255.
+        """
+        # Kanvas 100 piksel sah, 20 piksel luar bingkai
+        lbl = np.zeros((120,), dtype=np.uint8)
+        lb = np.zeros((120,), dtype=np.uint8)
+        lb[100:] = 1  # 20 piksel luar bingkai (dikecualikan)
+
+        # Di antara 100 piksel sah: 20 pasti (1), 15 ragu (255), 65 latar (0)
+        lbl[0:20] = 1
+        lbl[20:35] = 255
+        lbl[35:100] = 0
+
+        fraksi = hitung_fraksi_kelas(lbl, lb)
+
+        # Verifikasi penyebut hanya piksel sah
+        self.assertEqual(fraksi["n_valid"], 100)
+        self.assertAlmostEqual(fraksi["fraksi_pasti"], 0.20)
+        self.assertAlmostEqual(fraksi["fraksi_ragu"], 0.15)
+        self.assertAlmostEqual(fraksi["fraksi_total_asap"], 0.35)
+
+        # Wajib: pasti+ragu TIDAK BOLEH sama dengan pasti jika ada piksel ragu (255)
+        self.assertNotEqual(
+            fraksi["fraksi_total_asap"],
+            fraksi["fraksi_pasti"],
+            "Pasti+ragu tidak boleh sama dengan pasti jika ada piksel ragu (255)!"
+        )
+        self.assertGreater(fraksi["fraksi_total_asap"], fraksi["fraksi_pasti"])
 
 
 if __name__ == "__main__":

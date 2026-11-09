@@ -1,9 +1,12 @@
 # Protokol Pilot Pelatihan Model di Google Colab (Fase P3b)
 
 > **Status:** Dibekukan SEBELUM Pelatihan (Fase 0) **[Usulan desain]**  
-> **Tanggal:** 8 November 2026  
+> **Tanggal:** 8 November 2026 (Diamandemen: 9 November 2026)  
 > **Target Lingkungan:** Google Colab (1 akun resmi yang ditunjuk pengguna, GPU T4/V100/A100)  
 > **Peran:** Arsitek / Model / Evaluasi (laptop-1)  
+
+> **Catatan Amandemen (9 November 2026):**  
+> Protokol diamandemen sebelum pelatihan apa pun dijalankan, setelah PR #21 ter-merge, untuk (a) mengganti bobot ImageNet menjadi `encoder_weights=None`, dan (b) koreksi statistik domain.
 
 ---
 
@@ -58,9 +61,10 @@ Untuk memahami perbedaan domain sebelum pelatihan model, dilakukan analisis stat
 
 ### 1. Laju Piksel Asap (Smoke Pixel Rate)
 - **SmokeViz ($y > 0$):** $44,56\%$ piksel berlabel asap.
-- **Himawari Pasti (label $= 1$):** $18,02\%$ piksel berlabel asap pasti.
-- **Himawari Total (Pasti + Ragu):** $18,02\%$ (seluruh piksel asap pada 18 patch berlabel konsensus pasti).
-- *Catatan:* Kepadatan asap pada SmokeViz jauh lebih pekat dan masif (sering kali memenuhi separuh tile), sedangkan asap pada Himawari Kalteng lebih tersebar (*sparse*).
+- **Himawari Pasti (label $= 1$):** $18,02\%$ ($207.545$ piksel dari $1.152.000$ piksel sah).
+- **Himawari Ragu Sejati (label $= 255$):** $15,14\%$ ($174.467$ piksel dari $1.152.000$ piksel sah).
+- **Himawari Total (Pasti + Ragu):** $33,16\%$ ($382.012$ piksel dari $1.152.000$ piksel sah).
+- *Catatan:* Kepadatan asap pada SmokeViz jauh lebih masif (sering kali memenuhi separuh tile), sedangkan pada Himawari Kalteng proporsi asap terbagi antara $18,02\%$ konsensus pasti dan $15,14\%$ daerah ragu sejati di tepi kabut asap.
 
 ### 2. Distribusi Nilai Piksel Kanal & Jarak Wasserstein-1 ($W_1$)
 
@@ -250,7 +254,17 @@ Total ukuran berkas yang perlu disalin ke Google Drive:
    - Anggapan bahwa citra GOES ABI dan produk deteksi HMS NOAA berada di bawah domain publik pemerintah AS (*U.S. Government Public Domain*) ditandai sebagai **[Asumsi]** karena belum diverifikasi melalui pernyataan lisensi tertulis dari tim penyusun SmokeViz.
    - Batasan operasional: Seluruh pemanfaatan data SmokeViz dibatasi secara ketat untuk eksperimen riset internal akademik proyek Upwind; data mentah maupun bobot model hasil latihannya dilarang didistribusikan ulang (*no redistribution*).
 2. **Status Lisensi Pustaka Pihak Ketiga (Terpisah dari Lisensi Data):**
-   - `satpy`: Berlisensi **Apache License 2.0** (resmi via `https://github.com/pytroll/satpy`).
-   - `pyresample`: Berlisensi **GNU Lesser General Public License v3.0 (LGPL-3.0)** (resmi via `https://github.com/pytroll/pyresample`), bukan GPLv3.
-   - `segmentation_models_pytorch`: Berlisensi **MIT License**.
+   - `satpy`: Berlisensi **Apache License 2.0** [Literatur](https://github.com/pytroll/satpy/blob/main/LICENSE.txt).  
+     Kutipan baris kunci berkas `LICENSE.txt`:  
+     `Apache License, Version 2.0, January 2004, http://www.apache.org/licenses/`  
+     `Copyright 2009 Satpy developers. Licensed under the Apache License, Version 2.0 (the "License"); you may not use these files except in compliance with the License.`  
+     Di `pyproject.toml`: `license = "Apache-2.0"`, `license-files = ["LICENSE.txt"]`.  
+     (Catatan: Metadata PyPI pada [pypi.org/project/satpy/](https://pypi.org/project/satpy/) mencatat classifier GPLv3+ pada varian rilis lama, namun kode sumber resmi saat ini berada di bawah Apache-2.0).
+   - `pyresample`: Berlisensi **GNU Lesser General Public License v3.0 (LGPL-3.0-or-later)** [Literatur](https://github.com/pytroll/pyresample/blob/main/LICENSE.txt).  
+     Kutipan baris kunci berkas `LICENSE.txt`:  
+     `GNU LESSER GENERAL PUBLIC LICENSE, Version 3, 29 June 2007`  
+     `Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>`  
+     Kutipan header sumber: `This program is free software: you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.`  
+     Metadata PyPI pada [pypi.org/project/pyresample/](https://pypi.org/project/pyresample/): `License :: OSI Approved :: GNU Lesser General Public License v3 or later (LGPLv3+)`.
+   - `segmentation_models_pytorch`: Berlisensi **MIT License** [Literatur](https://github.com/qubvel/segmentation_models.pytorch/blob/master/LICENSE).
    - Tidak ada kode pustaka eksternal di atas yang disalin langsung ke repositori Upwind; instalasi dilakukan secara terisolasi via pengelola paket pip di lingkungan Colab.
