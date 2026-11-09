@@ -173,6 +173,19 @@ Pemilik proyek resmi mengunci label pilot untuk tiga adegan Kalteng (asap_2019-0
 ### Tahap 3: model (gerbang G3 harus dibuka pemilik)
 B1 (aturan ambang), B2 (Random Forest), U-Net satu bingkai, U-Net multi-bingkai, SegFormer opsional. Tiga seed, leave-one-event-out, metrik dari eval/metrik.py. Ablasi: satu bingkai vs multi-bingkai (menguji hipotesis bahwa konteks waktu membantu), resolusi B03 efektif native vs r20_ekuivalen. Pra-latih SmokeViz opsional dan hanya setelah pilot G3-pra disetujui pemilik (usulan: U-Net 3 kanal pada subset 2023 yang sudah dibersihkan, dibagi per tanggal scan bukan per tile, hanya untuk memverifikasi alur dan mendapat baseline di SmokeViz, tanpa klaim untuk Indonesia; uji pada komposit RGB Himawari hanya secara visual). Lisensi harus diverifikasi lebih dulu, dan perbedaan normalisasi per potongan harus dicatat. Laporkan per kejadian, jangan memilih angka terbaik. Hasil negatif dicatat.
 
+#### Perkembangan Pilot Colab (Status per 2026-11-09):
+- **Fase 0: Persiapan & Protokol [SELESAI 8 Nov 2026, PR #21 / v0.72]**: Protokol resmi dibekukan di `docs/PROTOKOL_PILOT_COLAB.md`. Modul model U-Net ResNet18 (`pilot/model.py`), dataset loader Himawari & SmokeViz (`pilot/dataset.py`), pipeline latih & evaluasi LOEO (`pilot/latih.py`), metrik evaluasi mozaik dua skenario (`pilot/metrik.py`), generator notebook (`pilot/make_notebook.py`), dan generator paket Drive (`pilot/siapkan_paket_drive.py`).
+- **Fase 0b: Revisi Protokol & Audit Domain [SELESAI 9 Nov 2026, PR #22 / v0.73-v0.74]**: Penetapan eksplisit `encoder_weights=None` (tanpa ImageNet) untuk seluruh skenario, normalisasi adil, pemisahan perhitungan fraksi label ragu sejati (255) dari pasti (1), audit piksel nol SmokeViz (160 tile memiliki piksel nol >50%), catatan lisensi dependensi (Satpy Apache-2.0 di main commit 17bf08d vs PyPI lama GPLv3+; pyresample LGPL-3.0 via PyPI; SmokeViz makalah menyatakan GOES ABI dan HMS NOAA tanpa batasan).
+- **Fase 0c: Amandemen Pra-Pelatihan Tile Nol SmokeViz [SELESAI 9 Nov 2026, PR #23 / v0.75]**: Keputusan pemilik 9 Nov 2026 mengecualikan 160 tile (2,04%) dari 7.839 tile yang memiliki fraksi piksel nol penuh (R=G=B=0) >50%. Sisa 7.679 tile dibagi temporal 80/20 (6.143 train, 1.536 val). Daftar tersimpan deterministik di `pilot/tile_terkecualikan_nol.json`.
+- **Fase 1: Pelatihan Colab Mandiri oleh Pemilik [SIAP DIJALANKAN, MENUNGGU EKSEKUSI PEMILIK]**: Sel notebook `pilot/pilot_colab.ipynb` terverifikasi bit-for-bit, lulus uji asap (smoke test) CPU sintetis (forward pass, loss BCE+Dice, checkpointing). Paket zip Google Drive 1.404,44 MB (SHA256: `9e197e9d...`) siap diunggah. Menunggu pemilik menjalankan 21 run pelatihan (Skenario A 9 run, Skenario B Pralatih 3 run + Fine-tune 9 run) dan 3 evaluasi zero-shot Skenario C.
+- **Fase 2: Analisis & Pelaporan Hasil [MENUNGGU HASIL]**: Analisis hasil evaluasi mosaik dua skenario per adegan dan per seed setelah berkas checkpoint/log dikembalikan ke `D:\upwind_data\pilot_hasil\`.
+
+#### Butir Roadmap Tertunda (Pending Roadmap Items):
+1. **Analisis sensitivitas rasterisasi Pillow**: Evaluasi dampak penggelembungan tepi poligon (+5% s.d. +35% pada poligon sempit) terhadap statistik per kelas dan IoU.
+2. **Keputusan label pilot v2**: Penanganan 8.035 piksel dingin $T_{B13} < 265\text{ K}$ pada adegan p00 14 Sep (apakah tetap 255 atau diklasifikasikan ulang).
+3. **Verifikasi lisensi resmi berkas**: Pengecekan langsung berkas lisensi resmi repositori SmokeViz dan berkas LICENSE pyresample jika akses internet luar diizinkan.
+4. **Delineasi label wilayah Riau**: Wilayah Riau saat ini belum berlabel (label pilot saat ini baru mencakup 3 adegan Kalteng).
+
 ### Tahap 4: smoke-to-source
 Interface mengikuti docs/KONTRAK_DATA.md (SmokeFrame, Hotspot, WindSample, RankedSource). Pemilik memutuskan sumber titik panas operasional (Himawari vs VIIRS tertunda) dan syarat Open-Meteo harus dibaca. Prototipe dengan data sintetis (berlabel sintetis) boleh dikerjakan paralel oleh laptop-2 sebagai pipeline/smoke_to_source.py [Usulan, perlu persetujuan pemilik]. Pembanding: titik panas terdekat dan acak.
 
@@ -239,7 +252,7 @@ Keterbatasan: reviu agen terhadap agen dengan model serupa bisa memiliki bias ya
 - Angka titik panas di docs/kandidat_hari_asap.md.
 - Syarat Open-Meteo, lisensi SmokeViz, sumber validasi BRIN.
 - Sumber titik panas operasional.
-- Pilot Colab SmokeViz (G3-pra): disetujui atau tidak; data lewat Drive atau langsung dari S3 NOAA; kuota Drive pemilik; versi Python dan torch yang dipakai di Colab dibanding laptop-1 (3.14.7).
+- Pilot Colab SmokeViz (G3-pra) [TERJAWAB / FASE 0 SELESAI 8-9 Nov 2026]: Protokol resmi disetujui (Skenario A/B/C, LOEO 3 fold, 3 seed), paket data lewat Drive (1.404,44 MB zip), torch di Colab memakai bawaan runtime T4 (Python 3.10+ / PyTorch CUDA), Fase 1 siap dieksekusi manual oleh pemilik.
 - Apakah 4 hari asap cukup untuk apa pun selain uji pipeline (tidak).
 - Konflik nama "Upwind".
 - Toleransi ambang awan dingin 265 K terhadap sirus tipis tropis.
