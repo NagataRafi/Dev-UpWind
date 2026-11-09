@@ -95,6 +95,16 @@ Untuk memahami perbedaan domain sebelum pelatihan model, dilakukan analisis stat
   - Panel 3 mosaik Himawari Kalteng (RGB + masker cyan/kuning): `D:\upwind_data\pilot_hasil\domain\panel_himawari_3_mosaik.png`
   - Berkas ringkasan metrik: `D:\upwind_data\pilot_hasil\domain\statistik_domain.json`
 
+### 4. Analisis Piksel Nol Penuh SmokeViz & Usulan Penanganan
+- **Statistik Nilai Nol Penuh ($R=G=B=0$ pada 7.839 tile):**
+  - Tile dengan piksel nol $>50\%$: $160$ tile ($2,04\%$), dengan rerata fraksi asap ($y > 0$) sebesar $60,58\%$.
+  - Tile dengan piksel nol $>90\%$: $108$ tile ($1,38\%$), dengan rerata fraksi asap ($y > 0$) sebesar $57,81\%$.
+  - Hasil lengkap tersimpan di: `D:\upwind_data\pilot_hasil\domain\statistik_tile_nol.json`.
+- **Usulan Aturan Penanganan [Usulan desain] (Belum Diterapkan):**
+  1. *Opsi Pembuangan Tile (Drop Tile):* Mengecualikan $160$ tile yang memiliki piksel nol $>50\%$ dari himpunan data pralatih SmokeViz agar model tidak mempelajari pemotongan tepi sensor yang ekstrem.
+  2. *Opsi Pengabaian Piksel (Pixel Masking):* Memetakan piksel bernilai nol penuh $(R=G=B=0)$ ke `ignore_index = 255` pada target pelatihan, serupa dengan penanganan `luar_bingkai` pada Himawari.
+  *(Kedua opsi ini dicatat sebagai usulan desain dan tidak diaktifkan pada Fase 0b).*
+
 ---
 
 ## 3. Pembagian Data & Partisi Pralatih
@@ -254,17 +264,8 @@ Total ukuran berkas yang perlu disalin ke Google Drive:
    - Anggapan bahwa citra GOES ABI dan produk deteksi HMS NOAA berada di bawah domain publik pemerintah AS (*U.S. Government Public Domain*) ditandai sebagai **[Asumsi]** karena belum diverifikasi melalui pernyataan lisensi tertulis dari tim penyusun SmokeViz.
    - Batasan operasional: Seluruh pemanfaatan data SmokeViz dibatasi secara ketat untuk eksperimen riset internal akademik proyek Upwind; data mentah maupun bobot model hasil latihannya dilarang didistribusikan ulang (*no redistribution*).
 2. **Status Lisensi Pustaka Pihak Ketiga (Terpisah dari Lisensi Data):**
-   - `satpy`: Berlisensi **Apache License 2.0** [Literatur](https://github.com/pytroll/satpy/blob/main/LICENSE.txt).  
-     Kutipan baris kunci berkas `LICENSE.txt`:  
-     `Apache License, Version 2.0, January 2004, http://www.apache.org/licenses/`  
-     `Copyright 2009 Satpy developers. Licensed under the Apache License, Version 2.0 (the "License"); you may not use these files except in compliance with the License.`  
-     Di `pyproject.toml`: `license = "Apache-2.0"`, `license-files = ["LICENSE.txt"]`.  
-     (Catatan: Metadata PyPI pada [pypi.org/project/satpy/](https://pypi.org/project/satpy/) mencatat classifier GPLv3+ pada varian rilis lama, namun kode sumber resmi saat ini berada di bawah Apache-2.0).
-   - `pyresample`: Berlisensi **GNU Lesser General Public License v3.0 (LGPL-3.0-or-later)** [Literatur](https://github.com/pytroll/pyresample/blob/main/LICENSE.txt).  
-     Kutipan baris kunci berkas `LICENSE.txt`:  
-     `GNU LESSER GENERAL PUBLIC LICENSE, Version 3, 29 June 2007`  
-     `Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>`  
-     Kutipan header sumber: `This program is free software: you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.`  
-     Metadata PyPI pada [pypi.org/project/pyresample/](https://pypi.org/project/pyresample/): `License :: OSI Approved :: GNU Lesser General Public License v3 or later (LGPLv3+)`.
+   - `satpy`: Lisensi bergantung pada versi — rilis lama di PyPI bertanda GPLv3+, sedangkan cabang `main` di repositori GitHub bertanda **Apache License 2.0** berdasarkan berkas [LICENSE.txt di github.com/pytroll/satpy](https://github.com/pytroll/satpy/blob/main/LICENSE.txt) (commit `17bf08d` "Switch license file", diverifikasi pemilik proyek pada 2026-11-09) **[Literatur]**.  
+     *Catatan Versi Colab:* Kode modul pelatihan pilot Colab Upwind (`pilot/`) tidak mengimpor `satpy` secara langsung (hanya bergantung pada `torch` dan `segmentation_models_pytorch`). Versi satpy yang akan terpasang di Colab atau dirujuk paket Drive jika dipasang via pip tanpa pinning berstatus **belum terverifikasi**.
+   - `pyresample`: **LGPL-3.0** (metadata PyPI [pypi.org/project/pyresample/](https://pypi.org/project/pyresample/); belum dibuka dari berkas LICENSE) **[Literatur]**.
    - `segmentation_models_pytorch`: Berlisensi **MIT License** [Literatur](https://github.com/qubvel/segmentation_models.pytorch/blob/master/LICENSE).
    - Tidak ada kode pustaka eksternal di atas yang disalin langsung ke repositori Upwind; instalasi dilakukan secara terisolasi via pengelola paket pip di lingkungan Colab.
