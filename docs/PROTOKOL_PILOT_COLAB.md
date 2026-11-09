@@ -6,7 +6,7 @@
 > **Peran:** Arsitek / Model / Evaluasi (laptop-1)  
 
 > **Catatan Amandemen (9 November 2026):**  
-> Protokol diamandemen sebelum pelatihan apa pun dijalankan, setelah PR #21 ter-merge, untuk (a) mengganti bobot ImageNet menjadi `encoder_weights=None`, dan (b) koreksi statistik domain.
+> Protokol diamandemen sebelum pelatihan apa pun dijalankan, setelah PR #21 dan PR #22 ter-merge, untuk (a) mengganti bobot ImageNet menjadi `encoder_weights=None`, (b) koreksi statistik domain dengan pemisahan ragu sejati label 255, dan (c) penyaringan tile SmokeViz dengan fraksi piksel nol penuh >50% dari himpunan data pralatih.
 
 ---
 
@@ -95,24 +95,25 @@ Untuk memahami perbedaan domain sebelum pelatihan model, dilakukan analisis stat
   - Panel 3 mosaik Himawari Kalteng (RGB + masker cyan/kuning): `D:\upwind_data\pilot_hasil\domain\panel_himawari_3_mosaik.png`
   - Berkas ringkasan metrik: `D:\upwind_data\pilot_hasil\domain\statistik_domain.json`
 
-### 4. Analisis Piksel Nol Penuh SmokeViz & Usulan Penanganan
+### 4. Analisis Piksel Nol Penuh SmokeViz & Keputusan Penyaringan Tile
 - **Statistik Nilai Nol Penuh ($R=G=B=0$ pada 7.839 tile):**
   - Tile dengan piksel nol $>50\%$: $160$ tile ($2,04\%$), dengan rerata fraksi asap ($y > 0$) sebesar $60,58\%$.
   - Tile dengan piksel nol $>90\%$: $108$ tile ($1,38\%$), dengan rerata fraksi asap ($y > 0$) sebesar $57,81\%$.
   - Hasil lengkap tersimpan di: `D:\upwind_data\pilot_hasil\domain\statistik_tile_nol.json`.
-- **Usulan Aturan Penanganan [Usulan desain] (Belum Diterapkan):**
-  1. *Opsi Pembuangan Tile (Drop Tile):* Mengecualikan $160$ tile yang memiliki piksel nol $>50\%$ dari himpunan data pralatih SmokeViz agar model tidak mempelajari pemotongan tepi sensor yang ekstrem.
-  2. *Opsi Pengabaian Piksel (Pixel Masking):* Memetakan piksel bernilai nol penuh $(R=G=B=0)$ ke `ignore_index = 255` pada target pelatihan, serupa dengan penanganan `luar_bingkai` pada Himawari.
-  *(Kedua opsi ini dicatat sebagai usulan desain dan tidak diaktifkan pada Fase 0b).*
+- **Keputusan Pemilik (Amandemen Pra-Pelatihan, 2026-11-09):**
+  Tile SmokeViz dengan fraksi piksel nol penuh $(R=G=B=0) > 50\%$ secara apriori **dikecualikan dari himpunan data pralatih** (sebanyak 160 tile, 2,04%). Piksel nol pada tile lain yang lolos penyaringan ($\le 50\%$) **TIDAK di-masking**.
+  Ambang batas $50\%$ adalah ambang tetap yang diputuskan sebelum pelatihan dimulai dan tidak boleh diubah pasca-melihat hasil evaluasi.
+  *Alasan Keputusan:* Tile-tile yang didominasi piksel nol penuh tersebut memiliki fraksi label asap rerata $\sim 58 - 61\%$ pada area citra hitam pekat, yang secara jelas menunjukkan ketidakcocokan parah antara label anotasi dan informasi citra. Piksel nol sendiri terbukti tidak terkonsentrasi di tepi pemindaian (laju di margin 16px sebesar $3,18\%$ vs area dalam $3,12\%$).
 
 ---
 
 ## 3. Pembagian Data & Partisi Pralatih
 
 ### A. Pembagian Pralatih SmokeViz (Tanpa Kebocoran Domain)
-- Dataset SmokeViz dibagi secara **temporal** berdasarkan hari/tanggal scan UTC:
-  - $80\%$ data awal secara kronologis dialokasikan untuk partisi latih (*train*).
-  - $20\%$ data akhir secara kronologis dialokasikan untuk partisi validasi (*val*).
+- **Ukuran Dataset Pralatih Setelah Penyaringan:** Dari $7.839$ sampel awal dikurangi $160$ tile terkecualikan, tersisa **$7.679$ tile** sah.
+- Dataset SmokeViz dibagi secara **temporal** berdasarkan hari/tanggal scan UTC (dihitung **setelah** penyaringan 160 tile nol):
+  - $80\%$ data awal secara kronologis dialokasikan untuk partisi latih (*train*): **$6.143$ tile**.
+  - $20\%$ data akhir secara kronologis dialokasikan untuk partisi validasi (*val*): **$1.536$ tile**.
 - **Ketegasan Tanpa Bocor:** Pemilihan model terbaik (*checkpoint*) selama pralatih SmokeViz **hanya dievaluasi pada partisi validasi SmokeViz**, tanpa pernah menyentuh satu pun patch maupun adegan Himawari.
 - **Konsistensi Seed:** Pralatih SmokeViz dijalankan pada 3 seed (`0`, `1`, `2`). Bobot model hasil pralatih pada seed $s$ menjadi inisialisasi awal bagi Skenario B pada seed $s$, serta langsung diuji pada Skenario C pada seed $s$.
 

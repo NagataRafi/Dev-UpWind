@@ -144,10 +144,42 @@ class HimawariPilotDataset(Dataset):
         }
 
 
+def hitung_fraksi_nol_penuh(img_uint8: np.ndarray) -> float:
+    """
+    Menghitung fraksi piksel bernilai nol penuh (R=0, G=0, B=0) pada citra (H, W, 3) atau (3, H, W).
+    """
+    if img_uint8.ndim == 3 and img_uint8.shape[-1] == 3:
+        is_zero = (img_uint8[:, :, 0] == 0) & (img_uint8[:, :, 1] == 0) & (img_uint8[:, :, 2] == 0)
+    elif img_uint8.ndim == 3 and img_uint8.shape[0] == 3:
+        is_zero = (img_uint8[0, :, :] == 0) & (img_uint8[1, :, :] == 0) & (img_uint8[2, :, :] == 0)
+    else:
+        raise ValueError(f"Bentuk larik tidak didukung: {img_uint8.shape}")
+    return float(np.mean(is_zero))
+
+
+def get_smokeviz_temporal_split(
+    samples: List[Tuple[np.ndarray, np.ndarray, Dict]],
+    train_ratio: float = 0.80
+) -> Tuple[List[Tuple[np.ndarray, np.ndarray, Dict]], List[Tuple[np.ndarray, np.ndarray, Dict]]]:
+    """
+    Membagi sampel SmokeViz secara temporal setelah penyaringan tile bernilai nol.
+    Diurutkan kronologis berdasarkan start_time_utc lalu nama berkas.
+    train_ratio awal (default 0.80) dialokasikan untuk partisi latih, sisanya validasi.
+    """
+    sorted_samples = sorted(
+        samples,
+        key=lambda s: (s[2].get("start_time_utc", ""), s[2].get("filename", ""))
+    )
+    n_train = int(train_ratio * len(sorted_samples))
+    return sorted_samples[:n_train], sorted_samples[n_train:]
+
+
 class SmokeVizDataset(Dataset):
     """
     Dataset PyTorch untuk memuat shard SmokeViz GOES ABI (uint8 RGB).
     Target asap biner: y > 0 (menggabungkan semua tingkat kepadatan asap).
+    Sesuai keputusan pemilik (9 Nov 2026), tile dengan fraksi nol penuh (R=G=B=0) > 50%
+    dikecualikan dari dataset pelatihan dan validasi.
     """
 
     def __init__(
@@ -156,28 +188,54 @@ class SmokeVizDataset(Dataset):
         max_samples: Optional[int] = None,
         synthetic_x: Optional[np.ndarray] = None,
         synthetic_y: Optional[np.ndarray] = None,
+        synthetic_meta: Optional[List[Dict]] = None,
+        filter_zero_gt50: bool = True,
+        split: Optional[str] = None,
+        train_ratio: float = 0.80,
     ):
-        self.samples = []
+        self.raw_samples: List[Tuple[np.ndarray, np.ndarray, Dict]] = []
+        self.filter_zero_gt50 = filter_zero_gt50
+
         if synthetic_x is not None and synthetic_y is not None:
-            for i in range(len(synthetic_x)):
-                self.samples.append((synthetic_x[i], synthetic_y[i]))
+            n_synth = len(synthetic_x)
+            for i in range(n_synth):
+                meta = synthetic_meta[i] if synthetic_meta and i < len(synthetic_meta) else {
+                    "filename": f"syn_{i}.tif",
+                    "start_time_utc": f"2023-01-01T{i:02d}:00:00.000000+00:00"
+                }
+                zf = hitung_fraksi_nol_penuh(synthetic_x[i])
+                # Operator > 0.50 (lebih besar dari 50% persis dikecualikan, 50% persis tetap masuk)
+                if self.filter_zero_gt50 and (zf > 0.50):
+                    continue
+                self.raw_samples.append((synthetic_x[i], synthetic_y[i], meta))
         else:
             for sp in shard_paths:
                 data = np.load(sp)
                 x = data["x"]  # (N, 256, 256, 3) uint8
                 y = data["y"]  # (N, 256, 256) uint8
+                meta_list = json.loads(str(data["meta"]))
                 for i in range(x.shape[0]):
-                    self.samples.append((x[i], y[i]))
-                    if max_samples and len(self.samples) >= max_samples:
+                    zf = hitung_fraksi_nol_penuh(x[i])
+                    if self.filter_zero_gt50 and (zf > 0.50):
+                        continue
+                    self.raw_samples.append((x[i], y[i], meta_list[i]))
+                    if max_samples and len(self.raw_samples) >= max_samples:
                         break
-                if max_samples and len(self.samples) >= max_samples:
+                if max_samples and len(self.raw_samples) >= max_samples:
                     break
+
+        # Pembagian temporal bila parameter split ditentukan
+        if split in ("train", "val"):
+            train_s, val_s = get_smokeviz_temporal_split(self.raw_samples, train_ratio=train_ratio)
+            self.samples = train_s if split == "train" else val_s
+        else:
+            self.samples = self.raw_samples
 
     def __len__(self) -> int:
         return len(self.samples)
 
     def __getitem__(self, idx: int) -> Dict[str, torch.Tensor]:
-        x, y = self.samples[idx]
+        x, y, meta = self.samples[idx]
         # x: (256, 256, 3) uint8 -> (3, 256, 256) float32 [0.0, 1.0]
         img = (x.transpose(2, 0, 1).astype(np.float32)) / 255.0
         # y: kumulatif mask -> biner 0/1
@@ -186,4 +244,5 @@ class SmokeVizDataset(Dataset):
         return {
             "image": torch.from_numpy(img).float(),
             "target": torch.from_numpy(target).long(),
+            "meta": meta,
         }
