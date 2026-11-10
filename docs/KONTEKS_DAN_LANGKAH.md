@@ -13,7 +13,7 @@ Cara memakai dokumen ini (wajib dibaca agen):
 ## 1. Ringkasan proyek
 
 - Nama: **Upwind: pemantau asap karhutla dan titik panas hulu asap**.
-- Konteks: proyek besar mata kuliah Pengolahan Citra Digital dan AI, tema karhutla (kebakaran hutan dan lahan). Pemilik: Nagata (D3 Telekomunikasi, Polinema). Tim 2 sampai 4 orang. Seorang teman relawan tersedia untuk wawancara kebutuhan.
+- Konteks: proyek besar mata kuliah Pengolahan Citra Digital dan AI, tema karhutla (kebakaran hutan dan lahan). Pemilik: Nagata (D4 Jaringan Telekomunikasi Digital, Polinema). Tim 2 sampai 4 orang. Seorang teman relawan tersedia untuk wawancara kebutuhan.
 - Arahan dosen (22 Okt): segmentasi asap near-real-time (data diperbarui kurang dari 24 jam) dari citra Himawari, untuk Riau dan Kalimantan Tengah, dengan keluaran berupa dasbor yang membantu relawan dan satgas memadamkan api.
 - Dua kontribusi inti yang disepakati pemilik:
   1. Segmentasi asap dari urutan bingkai Himawari.
