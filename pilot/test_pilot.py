@@ -314,6 +314,50 @@ class TestPilotColab(unittest.TestCase):
         min_val_time = min(s[2]["start_time_utc"] for s in val_s)
         self.assertLess(max_train_time, min_val_time)
 
+    def test_notebook_memanggil_keempat_fungsi_skenario(self):
+        """
+        Pengujian integritas sel notebook:
+        Memastikan pilot/pilot_colab.ipynb secara eksplisit memanggil fungsi eksekusi:
+        1. Uji asap (jalankan_uji_asap)
+        2. Skenario B Pralatih (jalankan_pralatih_smokeviz)
+        3. Skenario A Baseline Scratch (jalankan_skenario_a)
+        4. Skenario B Fine-tune (jalankan_finetune_b)
+        5. Skenario C Zero-shot (jalankan_evaluasi_c_zeroshot)
+        6. Agregasi mosaik (agregasi_dan_simpan_evaluasi_mosaik)
+        7. Pemeriksaan kelengkapan (periksa_kelengkapan_hasil)
+        """
+        import json
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parent.parent
+        nb_path = repo_root / "pilot" / "pilot_colab.ipynb"
+        self.assertTrue(nb_path.exists(), f"Notebook {nb_path} tidak ditemukan")
+
+        with open(nb_path, "r", encoding="utf-8") as f:
+            nb_data = json.load(f)
+
+        code_text = ""
+        for cell in nb_data["cells"]:
+            if cell["cell_type"] == "code":
+                code_text += "".join(cell["source"]) + "\n"
+
+        fungsi_wajib = [
+            "jalankan_uji_asap",
+            "jalankan_pralatih_smokeviz",
+            "jalankan_skenario_a",
+            "jalankan_finetune_b",
+            "jalankan_evaluasi_c_zeroshot",
+            "agregasi_dan_simpan_evaluasi_mosaik",
+            "periksa_kelengkapan_hasil",
+        ]
+
+        for fn in fungsi_wajib:
+            self.assertIn(
+                fn,
+                code_text,
+                f"Notebook Colab TIDAK memanggil fungsi wajib '{fn}'!"
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
