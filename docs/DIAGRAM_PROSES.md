@@ -23,7 +23,7 @@ flowchart TD
   HK --> L5
   N1["Tambah adegan, 22 kandidat"]:::belum --> L6
   L5 --> L6["Label pilot terkunci"]:::selesai
-  L6 --> M1["Pilot Colab: dari nol, pralatih, zero-shot"]:::belum
+  L6 --> M1["Pilot Colab: dari nol, pralatih, zero-shot"]:::selesai
   S2 --> M1
   D3 --> M1
   M1 --> M2["Model: ambang, RF, U-Net"]:::belum
@@ -49,7 +49,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-07 21:40 WIB | commit eb46153
+Terakhir diperbarui: 2026-11-12 08:20 WIB | commit 0654ea0
 
 ---
 
@@ -101,3 +101,7 @@ Reviu independen atas kesepakatan anotasi pilot, registrasi spasial affine P ke 
 
 ### L6: Label pilot terkunci (`selesai`)
 Label pilot untuk 3 adegan Kalteng (`asap_2019-09-05`, `asap_2019-09-14`, `terkini_2026-10-23`) resmi dikunci oleh keputusan pemilik proyek pada 7 Nov 2026. Label acuan tersimpan kanonik dalam `dataset_p3a_label_v1` (18 patch `.npz`) dengan evaluasi model wajib menerapkan dua skenario (ragu = bukan asap dan ragu diabaikan).
+
+
+### M1: Pilot Colab: dari nol, pralatih, zero-shot (`selesai`)
+Eksperimen pilot pelatihan segmentasi U-Net ResNet18 pada Google Colab GPU (Tesla T4) untuk tiga skenario: dari nol (Skenario A), transfer learning pralatih SmokeViz GOES ABI (Skenario B), dan evaluasi zero-shot (Skenario C) pada 3 adegan pilot Kalteng. Total 24 run pelatihan dan evaluasi LOEO selesai dengan durasi GPU terukur 5.932,5 detik (1,65 jam). Hasil menunjukkan keunggulan signifikan pralatih SmokeViz pada kebakaran masif 14 Sep 2019 (IoU 0,5885 vs Otsu 0,3924), pelaporan jujur kegagalan pada asap gambut tipis 5 Sep (IoU 0,0510 vs Otsu 0,0864) dan citra Himawari-9 23 Okt 2026 (IoU 0,2406 vs Otsu 0,4229), serta dokumentasi degenerasi seed (laporan [`docs/laporan/2026-11-10_pilot-hasil.md`](file:///c:/Users/ADMIN/fase2_analisis/docs/laporan/2026-11-10_pilot-hasil.md), commit `0654ea0`).
