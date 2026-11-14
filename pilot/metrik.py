@@ -125,8 +125,8 @@ def evaluasi_mosaik_dua_skenario(
     """
     Mengevaluasi hasil prediksi pada mozaik 460x640 dengan ambang tetap (0.5)
     untuk dua skenario evaluasi wajib Upwind:
-      - Skenario (i)  : ragu = bukan asap (kelas 1 = 1, kelas 2/3 = 0)
-      - Skenario (ii) : ragu diabaikan (kelas 2/3 dikeluarkan dari metrik)
+      - Skenario (i)  : ragu = bukan asap (kelas 1 = 1, kelas 255/0 = 0)
+      - Skenario (ii) : ragu diabaikan (kelas 255 dikeluarkan dari penyebut dan pembilang)
     Piksel luar_bingkai (1) selalu diabaikan di kedua skenario.
     """
     pred_biner = (pred_prob_mosaic >= threshold).astype(np.uint8)
@@ -136,9 +136,9 @@ def evaluasi_mosaik_dua_skenario(
     valid_i = (luar_bingkai_mosaic == 0)
     metrik_i = hitung_metrik_biner(pred_biner, target_i, valid_i)
 
-    # 2. Skenario (ii): ragu diabaikan
+    # 2. Skenario (ii): ragu diabaikan (label 255 dikeluarkan dari penyebut dan pembilang)
     target_ii = (lbl_mosaic == 1).astype(np.uint8)
-    ragu_mask = (lbl_mosaic == 2) | (lbl_mosaic == 3)
+    ragu_mask = (lbl_mosaic == 255)
     valid_ii = (luar_bingkai_mosaic == 0) & (~ragu_mask)
     metrik_ii = hitung_metrik_biner(pred_biner, target_ii, valid_ii)
 

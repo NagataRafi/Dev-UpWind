@@ -106,9 +106,8 @@ class TestPilotColab(unittest.TestCase):
         pred_prob[0:80, 0] = 0.9  # TP
         pred_prob[80:100, 0] = 0.1  # FN
 
-        # 2. Ragu (kelas 2 & 3) di baris 0..99, kolom 1
-        lbl_mosaic[0:50, 1] = 2
-        lbl_mosaic[50:100, 1] = 3
+        # 2. Ragu sejati (kelas 255) di baris 0..99, kolom 1
+        lbl_mosaic[0:100, 1] = 255
         # Prediksi mendeteksi 30 piksel ragu (baris 0..29)
         pred_prob[0:30, 1] = 0.9
 
@@ -153,6 +152,73 @@ class TestPilotColab(unittest.TestCase):
         self.assertAlmostEqual(met_ii["dice"], 0.8, places=4)
         self.assertAlmostEqual(met_ii["presisi"], 0.8, places=4)
         self.assertAlmostEqual(met_ii["recall"], 0.8, places=4)
+
+    def test_evaluasi_ragu_255_skenario_berbeda(self):
+        """
+        Pengujian sintetis perbedaan Skenario (i) dan (ii) saat ada label 255:
+        - Memastikan tes GAGAL bila IoU(i) == IoU(ii) saat terdapat piksel 255 yang diprediksi positif
+        - Memastikan invarian matematis bahwa IoU(ii) >= IoU(i)
+        - Memastikan piksel luar bingkai (1) diabaikan pada kedua skenario
+        """
+        lbl_mosaic = np.zeros((H_GRID, W_GRID), dtype=np.uint8)
+        lb_mosaic = np.zeros((H_GRID, W_GRID), dtype=np.uint8)
+        pred_prob = np.zeros((H_GRID, W_GRID), dtype=np.float32)
+
+        # 50 piksel pasti (kelas 1)
+        lbl_mosaic[0:50, 0] = 1
+        pred_prob[0:40, 0] = 0.8  # 40 TP, 10 FN
+
+        # 50 piksel ragu (kelas 255)
+        lbl_mosaic[0:50, 1] = 255
+        pred_prob[0:25, 1] = 0.8  # 25 diprediksi positif -> di (i) jadi FP, di (ii) diabaikan
+
+        # 100 piksel latar belakang (kelas 0)
+        # 10 FP murni
+        pred_prob[0:10, 2] = 0.8
+
+        # Luar bingkai di kolom 3
+        lb_mosaic[0:100, 3] = 1
+        pred_prob[0:50, 3] = 0.8  # diprediksi positif tetapi diabaikan karena luar bingkai
+
+        hasil = evaluasi_mosaik_dua_skenario(pred_prob, lbl_mosaic, lb_mosaic, threshold=0.5)
+        met_i = hasil["skenario_i_ragu_bukan"]
+        met_ii = hasil["skenario_ii_ragu_diabaikan"]
+
+        # 1. Pastikan skenario (i) dan (ii) TIDAK SAMA bila ada piksel 255 yang terprediksi positif
+        self.assertNotEqual(
+            met_i["iou"],
+            met_ii["iou"],
+            "IoU skenario (i) dan (ii) tidak boleh sama bila terdapat piksel ragu (255) yang terprediksi positif!"
+        )
+
+        # 2. Pastikan invarian IoU(ii) >= IoU(i)
+        self.assertGreater(
+            met_ii["iou"],
+            met_i["iou"],
+            f"IoU(ii) harus lebih besar dari IoU(i) saat FP berkurang: {met_ii['iou']} vs {met_i['iou']}"
+        )
+
+        # 3. Verifikasi jumlah FP dan total piksel valid
+        # Di (i): FP = 10 (latar) + 25 (ragu) = 35. Total valid = total - luar_bingkai.
+        # Di (ii): FP = 10 (latar). Total valid = total - luar_bingkai - ragu.
+        self.assertEqual(met_i["fp"], 35)
+        self.assertEqual(met_ii["fp"], 10)
+        self.assertEqual(met_i["tp"], 40)
+        self.assertEqual(met_ii["tp"], 40)
+        self.assertEqual(met_i["fn"], 10)
+        self.assertEqual(met_ii["fn"], 10)
+
+        # IoU(i) = 40 / (40 + 35 + 10) = 40 / 85 = 0.470588...
+        # IoU(ii) = 40 / (40 + 10 + 10) = 40 / 60 = 0.666667...
+        self.assertAlmostEqual(met_i["iou"], 40.0 / 85.0, places=5)
+        self.assertAlmostEqual(met_ii["iou"], 40.0 / 60.0, places=5)
+
+        # 4. Kasus kontrol: bila tidak ada piksel 255 yang diprediksi positif (prediksi 0 pada ragu),
+        # maka FP tidak berubah antara (i) dan (ii), sehingga IoU(i) == IoU(ii).
+        pred_prob_kontrol = pred_prob.copy()
+        pred_prob_kontrol[:, 1] = 0.0  # semua ragu diprediksi 0
+        hasil_kontrol = evaluasi_mosaik_dua_skenario(pred_prob_kontrol, lbl_mosaic, lb_mosaic, threshold=0.5)
+        self.assertEqual(hasil_kontrol["skenario_i_ragu_bukan"]["iou"], hasil_kontrol["skenario_ii_ragu_diabaikan"]["iou"])
 
     def test_split_per_kejadian_tanpa_bocor(self):
         """Memeriksa pembagian LOEO 3 lipatan bebas kebocoran antar-kejadian."""

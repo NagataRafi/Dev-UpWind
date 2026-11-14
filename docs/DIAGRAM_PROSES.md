@@ -49,7 +49,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-12 08:20 WIB | commit 0654ea0
+Terakhir diperbarui: 2026-11-14 23:25 WIB | commit 47b7455
 
 ---
 
