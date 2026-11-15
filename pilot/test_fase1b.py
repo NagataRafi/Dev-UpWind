@@ -24,6 +24,9 @@ from pilot.fase1b import (
     tukar_buffer_batchnorm,
     evaluasi_val_smokeviz,
     latih_himawari_langkah,
+    verifikasi_integritas_modul,
+    verifikasi_evaluator_ragu_255,
+    hitung_sha256_berkas,
 )
 from pilot.dataset import SCENES_PILOT
 
@@ -235,6 +238,64 @@ class TestFase1b(unittest.TestCase):
 
         for k in ["loss", "iou", "dice", "presisi", "recall", "akurasi", "tp", "fp", "fn", "tn"]:
             self.assertIn(k, hasil)
+
+    def test_verifikasi_integritas_modul_sukses(self):
+        """Memastikan verifikasi integritas modul lolos pada berkas nyata kanonik di repo."""
+        repo_root = Path(__file__).resolve().parent.parent
+        pilot_dir = repo_root / "pilot"
+        expected_hashes = {
+            "__init__.py": hitung_sha256_berkas(pilot_dir / "__init__.py"),
+            "dataset.py": hitung_sha256_berkas(pilot_dir / "dataset.py"),
+            "model.py": hitung_sha256_berkas(pilot_dir / "model.py"),
+            "metrik.py": hitung_sha256_berkas(pilot_dir / "metrik.py"),
+            "latih.py": hitung_sha256_berkas(pilot_dir / "latih.py"),
+            "fase1b.py": hitung_sha256_berkas(pilot_dir / "fase1b.py"),
+            "tile_terkecualikan_nol.json": hitung_sha256_berkas(pilot_dir / "tile_terkecualikan_nol.json"),
+        }
+        res = verifikasi_integritas_modul(pilot_dir, expected_hashes)
+        self.assertEqual(len(res), len(expected_hashes))
+
+    def test_verifikasi_integritas_modul_gagal_bila_hash_beda(self):
+        """Memastikan verifikasi integritas gagal bila salah satu hash modul tidak cocok."""
+        repo_root = Path(__file__).resolve().parent.parent
+        pilot_dir = repo_root / "pilot"
+        expected_hashes = {
+            "metrik.py": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+        with self.assertRaises(RuntimeError) as ctx:
+            verifikasi_integritas_modul(pilot_dir, expected_hashes)
+        self.assertIn("MODUL TIDAK COCOK DENGAN REPO", str(ctx.exception))
+
+    def test_verifikasi_integritas_modul_gagal_bila_berkas_hilang(self):
+        """Memastikan verifikasi integritas gagal bila ada berkas modul yang hilang."""
+        repo_root = Path(__file__).resolve().parent.parent
+        pilot_dir = repo_root / "pilot"
+        expected_hashes = {
+            "berkas_fiktif_hilang.py": "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
+        }
+        with self.assertRaises(FileNotFoundError) as ctx:
+            verifikasi_integritas_modul(pilot_dir, expected_hashes)
+        self.assertIn("Modul pilot hilang di Drive", str(ctx.exception))
+
+    def test_verifikasi_evaluator_ragu_255_lolos_pada_evaluator_baru(self):
+        """Memastikan sel penjaga evaluator lolos pada evaluator resmi PR #26 (ragu 255 diabaikan)."""
+        res = verifikasi_evaluator_ragu_255()
+        self.assertTrue(res)
+
+    def test_verifikasi_evaluator_ragu_255_gagal_pada_evaluator_lama(self):
+        """Memastikan sel penjaga evaluator melempar RuntimeError bila evaluator memakai versi lama."""
+        from pilot.metrik import evaluasi_mosaik_dua_skenario
+
+        def mock_evaluator_lama(pred_prob, lbl, lb, threshold=0.5):
+            # Di versi lama sebelum PR #26, skenario (ii) memperlakukan label 255 sama seperti skenario (i)
+            m = evaluasi_mosaik_dua_skenario(pred_prob, lbl, lb, threshold=threshold)
+            key_ii = "skenario_ii_ragu_diabaikan" if "skenario_ii_ragu_diabaikan" in m else "skenario_ii_ragu_ignore"
+            m[key_ii]["iou"] = m["skenario_i_ragu_bukan"]["iou"]
+            return m
+
+        with self.assertRaises(RuntimeError) as ctx:
+            verifikasi_evaluator_ragu_255(evaluator_func=mock_evaluator_lama)
+        self.assertIn("MODUL METRIK LAMA", str(ctx.exception))
 
 
 if __name__ == "__main__":

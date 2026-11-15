@@ -3,8 +3,10 @@ Skrip pengujian eksekusi notebook pilot/fase1b_colab.ipynb pada CPU
 dengan stubbing Colab magic dan data sintetis (SMOKE_TEST).
 Memverifikasi:
 1. Validitas sintaks dan kelengkapan semua sel kode
-2. Eksekusi alur E0, E1 (langkah gradien), E2a/b (rekalibrasi BN), E3 (buffer swap), dan agregasi
-3. Mekanisme resume/skip pada eksekusi ulang
+2. Sel Penjaga (Guard Cell): verifikasi integritas SHA256 modul pilot dan evaluator ragu 255
+3. Pemeriksaan berkas dan dataset Google Drive
+4. Eksekusi alur E0, E1 (langkah gradien), E2a/b (rekalibrasi BN), E3 (buffer swap), dan agregasi
+5. Mekanisme resume/skip pada eksekusi ulang
 """
 
 import sys
@@ -37,28 +39,34 @@ def main():
     print(f"Direktori uji sementara: {temp_dir}")
 
     try:
-        # Siapkan struktur folder
-        data_dir = temp_dir / "data"
+        project_dir = temp_dir / "upwind_pilot"
+        pilot_dir = project_dir / "pilot"
+        data_dir = project_dir / "data"
         label_dir = data_dir / "dataset_p3a_label_v1"
         fisik_dir = data_dir / "dataset_p3a_fisik_v3"
-        smokeviz_dir = data_dir / "smokeviz_shards"
-        pilot_hasil_dir = temp_dir / "pilot_hasil"
-        pilot_ckpt_dir = pilot_hasil_dir / "checkpoints"
-        output_dir = temp_dir / "fase1b_hasil"
+        smokeviz_dir = data_dir / "smokeviz_pack"
+        pilot_ckpt_dir = project_dir / "output" / "checkpoints"
+        output_dir = project_dir / "fase1b_output"
 
-        for d in [label_dir, fisik_dir, smokeviz_dir, pilot_ckpt_dir, output_dir]:
+        for d in [pilot_dir, label_dir, fisik_dir, smokeviz_dir, pilot_ckpt_dir, output_dir]:
             d.mkdir(parents=True, exist_ok=True)
+
+        # Salin modul pilot kanonik ke direktori uji untuk diuji oleh Sel Penjaga
+        src_pilot_dir = repo_root / "pilot"
+        for item in ["__init__.py", "dataset.py", "model.py", "metrik.py", "latih.py", "fase1b.py", "tile_terkecualikan_nol.json"]:
+            src_file = src_pilot_dir / item
+            dst_file = pilot_dir / item
+            if src_file.exists():
+                shutil.copy2(src_file, dst_file)
 
         # 18 patch sintetis Himawari
         manifest_patches = []
         for scene in SCENES_PILOT:
             for idx in range(6):
                 pid = f"patch_{scene}_kalteng_p0{idx}"
-                # Fitur 15 kanal (B01..B13)
                 features = np.random.uniform(0.05, 0.45, size=(15, 256, 256)).astype(np.float32)
                 np.savez_compressed(fisik_dir / f"{pid}.npz", features=features)
 
-                # Label konsensus
                 lbl = np.random.choice([0, 1, 255], size=(256, 256), p=[0.7, 0.2, 0.1]).astype(np.uint8)
                 lb = np.zeros((256, 256), dtype=np.uint8)
                 np.savez_compressed(label_dir / f"{pid}.npz", label=lbl, luar_bingkai=lb)
@@ -77,7 +85,7 @@ def main():
         ]
         np.savez_compressed(smokeviz_dir / "shard_000.npz", x=syn_x, y=syn_y, meta=json.dumps(syn_meta))
 
-        # Buat dummy checkpoint SmokeViz dan B fine-tune
+        # Checkpoint dummy Fase 1 (SmokeViz dan Fine-tune B)
         dummy_model = get_unet_model("resnet18", encoder_weights=None)
         state_dict = dummy_model.state_dict()
         for s in [0, 1, 2]:
@@ -118,14 +126,13 @@ def main():
             code = "\n".join(lines)
 
             # Penyesuaian path untuk environment uji lokal
-            if "DRIVE_BASE = Path('/content/drive/MyDrive/upwind_colab')" in code:
+            if "PROJECT_DIR = Path('/content/drive/MyDrive/upwind_pilot')" in code:
                 code = code.replace(
-                    "DRIVE_BASE = Path('/content/drive/MyDrive/upwind_colab')",
-                    f"DRIVE_BASE = Path('{temp_dir.as_posix()}')"
+                    "PROJECT_DIR = Path('/content/drive/MyDrive/upwind_pilot')",
+                    f"PROJECT_DIR = Path('{project_dir.as_posix()}')"
                 )
-                code = code.replace("REPO_DIR = DRIVE_BASE / 'upwind_proj'", f"REPO_DIR = Path('{repo_root.as_posix()}')")
 
-            # Penyesuaian parameter agar uji CPU cepat (1 langkah, 1 fold, 1 seed)
+            # Penyesuaian parameter agar uji CPU cepat (2 langkah, 1 fold, 1 seed)
             if "'seeds': [0, 1, 2]" in code:
                 code = code.replace("'seeds': [0, 1, 2]", "'seeds': [0]")
             if "for fold_idx in [0, 1, 2]:" in code:

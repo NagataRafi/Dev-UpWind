@@ -11,6 +11,7 @@ import os
 import csv
 import json
 import time
+import hashlib
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -77,6 +78,102 @@ def get_hardware_info(device: torch.device) -> Dict[str, Any]:
         info["gpu_count"] = 0
         info["cuda_version"] = None
     return info
+
+
+# ==============================================================================
+# Integritas Modul & Sel Penjaga (Guard Cell)
+# ==============================================================================
+
+def hitung_sha256_berkas(file_path: Union[str, Path]) -> str:
+    """Menghitung nilai hash SHA256 dari berkas tertentu."""
+    p = Path(file_path)
+    if not p.exists():
+        raise FileNotFoundError(f"Berkas tidak ditemukan: {p}")
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verifikasi_integritas_modul(
+    pilot_dir: Union[str, Path],
+    expected_hashes: Dict[str, str],
+) -> Dict[str, str]:
+    """
+    Memeriksa keberadaan dan kecocokan SHA256 seluruh modul pilot/*.py di direktori target.
+    Melempar FileNotFoundError bila berkas tidak ditemukan, atau RuntimeError bila hash tidak cocok.
+    """
+    p_dir = Path(pilot_dir)
+    if not p_dir.exists():
+        raise FileNotFoundError(f"Direktori pilot tidak ditemukan: {p_dir}")
+
+    hasil_verifikasi = {}
+    mismatches = []
+    missing = []
+
+    for fname, exp_hash in expected_hashes.items():
+        fpath = p_dir / fname
+        if not fpath.exists():
+            missing.append(fname)
+            continue
+        actual_hash = hitung_sha256_berkas(fpath)
+        hasil_verifikasi[fname] = actual_hash
+        if actual_hash.lower() != exp_hash.lower():
+            mismatches.append(f"{fname} (diharapkan: {exp_hash[:8]}..., aktual: {actual_hash[:8]}...)")
+
+    if missing:
+        raise FileNotFoundError(f"Modul pilot hilang di Drive: {missing}. Harap unggah berkas terkait.")
+    if mismatches:
+        raise RuntimeError(
+            f"MODUL TIDAK COCOK DENGAN REPO: {len(mismatches)} berkas tidak cocok SHA256:\n"
+            + "\n".join(f"  - {m}" for m in mismatches)
+            + "\nUnggah ulang berkas pilot/*.py kanonik dari repo ke Drive!"
+        )
+
+    return hasil_verifikasi
+
+
+def verifikasi_evaluator_ragu_255(evaluator_func=None) -> bool:
+    """
+    Uji sintetis mandiri pada evaluator dua skenario (evaluasi_mosaik_dua_skenario).
+    Memastikan bahwa skenario (ii) mengecualikan piksel 255 dari penyebut dan pembilang.
+    Bila skenario (i) dan (ii) menghasilkan nilai sama padahal ada piksel 255 yang diprediksi asap,
+    fungsi melempar RuntimeError('MODUL METRIK LAMA').
+    """
+    if evaluator_func is None:
+        evaluator_func = evaluasi_mosaik_dua_skenario
+
+    pred_prob = np.zeros((460, 640), dtype=np.float32)
+    lbl = np.zeros((460, 640), dtype=np.uint8)
+    lb = np.zeros((460, 640), dtype=np.uint8)
+
+    # 100 piksel label 1 diprediksi probabilitas 0.9 (TP)
+    pred_prob[10:20, 10:20] = 0.9
+    lbl[10:20, 10:20] = 1
+
+    # 50 piksel label 255 diprediksi probabilitas 0.9 (FP pada skenario i, dikeluarkan pada skenario ii)
+    pred_prob[20:25, 10:20] = 0.9
+    lbl[20:25, 10:20] = 255
+
+    metrik = evaluator_func(pred_prob, lbl, lb, threshold=0.5)
+    iou_i = metrik["skenario_i_ragu_bukan"]["iou"]
+    # Handle key nama lama jika ada atau nama resmi
+    key_ii = "skenario_ii_ragu_diabaikan" if "skenario_ii_ragu_diabaikan" in metrik else "skenario_ii_ragu_ignore"
+    iou_ii = metrik[key_ii]["iou"]
+
+    if np.isclose(iou_i, iou_ii, atol=1e-5):
+        raise RuntimeError(
+            f"MODUL METRIK LAMA: IoU(i) ({iou_i:.4f}) identik dengan IoU(ii) ({iou_ii:.4f}) "
+            "padahal ada piksel ragu (255)! pilot/metrik.py di Drive belum memakai perbaikan PR #26."
+        )
+
+    if iou_ii < iou_i:
+        raise RuntimeError(
+            f"INVARIAN EVALUATOR GAGAL: IoU(ii) ({iou_ii:.4f}) lebih kecil dari IoU(i) ({iou_i:.4f})!"
+        )
+
+    return True
 
 
 # ==============================================================================
