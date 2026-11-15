@@ -65,7 +65,7 @@ Titik panas dan angin:
 - Validasi BRIN: akurasi titik panas Himawari-8 sekitar 51% di Kalteng (radius 2 km). [Literatur, sumber perlu dicek ulang sebelum dikutip.]
 - Angin: ERA5-Land untuk hindcast. Open-Meteo (CC BY 4.0, tanpa kunci, prakiraan model) calon sumber operasional dan dilabeli "prakiraan model". [Asumsi: syarat penggunaan belum dibaca.]
 
-Desain model (semua [Usulan desain], belum ada yang dilatih):
+Desain model (semua [Usulan desain], model multi-bingkai belum dilatih; pilot Colab melatih model RGB satu-bingkai):
 - B1: aturan ambang. B2: Random Forest per piksel. U-Net satu bingkai (6 kanal t0). U-Net multi-bingkai (15 kanal: t0 enam kanal; t-10, t-30, t-40 masing-masing B03, B04, B13). SegFormer sebagai pembanding opsional. Tiga seed. Metrik: IoU, F1, presisi, recall, galat luas, laju awan-dianggap-asap.
 - SmokeViz (GOES ABI, Amerika Utara, label analis asap NOAA yang kasar) mungkin untuk pra-latih, tetapi hanya RGB satu bingkai dan dinormalisasi per potongan (lihat bagian 4), jadi tidak mencakup rancangan multi-bingkai 15 kanal. Lisensi belum diverifikasi.
 - Smoke-to-source: gerak asap + angin memberi sektor hulu, kandidat titik panas dalam sektor diberi skor heuristik yang bisa dijelaskan. Pembanding: titik panas terdekat dan acak. Validasi retrospektif (misalnya area terbakar Sentinel-2) memvalidasi sumber api, bukan kepulan tertentu.
