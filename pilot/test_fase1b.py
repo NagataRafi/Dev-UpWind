@@ -1,0 +1,241 @@
+"""
+Pengujian unit untuk modul Fase 1b (pilot/fase1b.py):
+1. Verifikasi rekalibrasi BatchNorm: buffer berubah sesuai data, bobot/bias 100% identik
+2. Verifikasi mode model dikembalikan ke eval() setelah rekalibrasi
+3. Verifikasi pertukaran buffer BatchNorm: hanya buffer yang disalin, bobot target utuh
+4. Verifikasi pelatihan Himawari berbasis langkah: berhenti tepat pada N langkah
+5. Verifikasi mekanisme resume dan skip run yang sudah selesai
+6. Verifikasi evaluasi validasi SmokeViz pada data sintetis
+"""
+
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn as nn
+from torch.utils.data import DataLoader, TensorDataset
+
+from pilot.fase1b import (
+    rekalibrasi_batchnorm,
+    tukar_buffer_batchnorm,
+    evaluasi_val_smokeviz,
+    latih_himawari_langkah,
+)
+from pilot.dataset import SCENES_PILOT
+
+
+class DummyToyModel(nn.Module):
+    """Model tiruan sederhana dengan Conv2d dan BatchNorm2d untuk pengujian unit."""
+
+    def __init__(self):
+        super().__init__()
+        self.conv1 = nn.Conv2d(3, 8, kernel_size=3, padding=1)
+        self.bn1 = nn.BatchNorm2d(8)
+        self.conv2 = nn.Conv2d(8, 1, kernel_size=1)
+        self.bn2 = nn.BatchNorm2d(1)
+
+    def forward(self, x):
+        x = torch.relu(self.bn1(self.conv1(x)))
+        x = self.bn2(self.conv2(x))
+        return x
+
+
+class TestFase1b(unittest.TestCase):
+
+    def setUp(self):
+        self.temp_dir = tempfile.mkdtemp()
+        self.device = torch.device("cpu")
+
+    def tearDown(self):
+        shutil.rmtree(self.temp_dir, ignore_errors=True)
+
+    def _generate_synthetic_himawari_patches(self):
+        """Membuat patch sintetis sesuai kontrak HimawariPilotDataset."""
+        synth = {}
+        for sc in SCENES_PILOT:
+            for idx in range(6):
+                p_id = f"patch_{sc}_kalteng_p0{idx}"
+                rgb = np.random.rand(3, 256, 256).astype(np.float32)
+                lbl = np.random.choice([0, 1, 255], size=(256, 256), p=[0.7, 0.2, 0.1]).astype(np.uint8)
+                lb = np.zeros((256, 256), dtype=np.uint8)
+                synth[p_id] = (rgb, lbl, lb)
+        return synth
+
+    def test_rekalibrasi_bn_ubah_buffer_tanpa_ubah_bobot(self):
+        """Memastikan rekalibrasi BN mengubah running_mean/var tanpa mengubah weight/bias."""
+        torch.manual_seed(42)
+        model = DummyToyModel().to(self.device)
+
+        # Salin bobot dan bias awal
+        conv1_w_awal = model.conv1.weight.clone()
+        conv1_b_awal = model.conv1.bias.clone()
+        bn1_w_awal = model.bn1.weight.clone()
+        bn1_b_awal = model.bn1.bias.clone()
+        bn1_mean_awal = model.bn1.running_mean.clone()
+        bn1_var_awal = model.bn1.running_var.clone()
+
+        # Data sintetis dengan rata-rata 10.0 dan simpangan baku 3.0
+        x_synth = torch.randn(20, 3, 16, 16) * 3.0 + 10.0
+        ds = TensorDataset(x_synth)
+        loader = DataLoader(ds, batch_size=4, shuffle=False)
+
+        # Jalankan rekalibrasi
+        rekalibrasi_batchnorm(model, loader, device=self.device)
+
+        # 1. Pastikan buffer BatchNorm BERUBAH dari inisialisasi awal
+        self.assertFalse(torch.allclose(model.bn1.running_mean, bn1_mean_awal))
+        self.assertFalse(torch.allclose(model.bn1.running_var, bn1_var_awal))
+
+        # 2. Pastikan bobot dan bias 100% IDENTIK (sama persis tanpa selisih)
+        self.assertTrue(torch.equal(model.conv1.weight, conv1_w_awal))
+        self.assertTrue(torch.equal(model.conv1.bias, conv1_b_awal))
+        self.assertTrue(torch.equal(model.bn1.weight, bn1_w_awal))
+        self.assertTrue(torch.equal(model.bn1.bias, bn1_b_awal))
+
+    def test_rekalibrasi_bn_kembalikan_mode_eval(self):
+        """Memastikan model berada dalam mode eval() setelah rekalibrasi."""
+        model = DummyToyModel().to(self.device)
+        model.train()  # Sengaja diatur ke train sebelum masuk
+
+        x_synth = torch.randn(8, 3, 16, 16)
+        loader = DataLoader(TensorDataset(x_synth), batch_size=4)
+
+        rekalibrasi_batchnorm(model, loader, device=self.device)
+
+        # Harus kembali ke eval (training == False)
+        self.assertFalse(model.training, "Model harus berada dalam mode eval() setelah rekalibrasi.")
+
+    def test_tukar_buffer_bn_hanya_tukar_buffer(self):
+        """Memastikan pertukaran buffer BN hanya menyalin running stats dan tidak menyentuh bobot."""
+        torch.manual_seed(101)
+        model_target = DummyToyModel().to(self.device)
+        model_source = DummyToyModel().to(self.device)
+
+        # Ubah buffer source menjadi nilai tertentu
+        with torch.no_grad():
+            model_source.bn1.running_mean.fill_(7.5)
+            model_source.bn1.running_var.fill_(2.5)
+            model_source.bn1.num_batches_tracked.fill_(42)
+
+        # Catat bobot target sebelum pertukaran
+        target_conv_w_sebelum = model_target.conv1.weight.clone()
+        target_bn_w_sebelum = model_target.bn1.weight.clone()
+        target_bn_b_sebelum = model_target.bn1.bias.clone()
+
+        # Eksekusi pertukaran buffer
+        tukar_buffer_batchnorm(model_target, model_source)
+
+        # 1. Pastikan buffer target sekarang sama persis dengan source
+        self.assertTrue(torch.equal(model_target.bn1.running_mean, model_source.bn1.running_mean))
+        self.assertTrue(torch.equal(model_target.bn1.running_var, model_source.bn1.running_var))
+        self.assertTrue(torch.equal(model_target.bn1.num_batches_tracked, model_source.bn1.num_batches_tracked))
+
+        # 2. Pastikan bobot target tidak berubah sama sekali
+        self.assertTrue(torch.equal(model_target.conv1.weight, target_conv_w_sebelum))
+        self.assertTrue(torch.equal(model_target.bn1.weight, target_bn_w_sebelum))
+        self.assertTrue(torch.equal(model_target.bn1.bias, target_bn_b_sebelum))
+
+    def test_pelatihan_berbasis_langkah_tepat_n(self):
+        """Memastikan pelatihan Himawari berhenti tepat pada jumlah langkah target."""
+        output_dir = Path(self.temp_dir) / "run_test_step"
+        config = {
+            "output_dir": str(output_dir),
+            "batch_size": 2,
+            "encoder_name": "resnet18",
+            "lr_scratch": 1e-3,
+        }
+
+        synthetic_data = self._generate_synthetic_himawari_patches()
+
+        target_steps = 5
+        res = latih_himawari_langkah(
+            scenario="A",
+            fold_idx=0,
+            seed=0,
+            target_steps=target_steps,
+            config=config,
+            device=self.device,
+            synthetic_data=synthetic_data,
+        )
+
+        self.assertEqual(res["status"], "SELESAI")
+        manifest_path = Path(res["manifest"])
+        self.assertTrue(manifest_path.exists())
+
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            m = json.load(f)
+
+        self.assertEqual(m["target_steps"], target_steps)
+        self.assertEqual(m["total_steps_executed"], target_steps)
+
+        # Periksa keberadaan log loss CSV
+        log_csv = output_dir / "logs" / f"log_loss_epoch_{m['run_id']}.csv"
+        self.assertTrue(log_csv.exists())
+
+    def test_resume_dan_skip(self):
+        """Memastikan run yang manifest & checkpoint finalnya sudah ada akan di-skip."""
+        output_dir = Path(self.temp_dir) / "run_test_skip"
+        config = {
+            "output_dir": str(output_dir),
+            "batch_size": 2,
+            "encoder_name": "resnet18",
+        }
+        synthetic_data = self._generate_synthetic_himawari_patches()
+
+        # Jalankan pertama kali (3 langkah)
+        res1 = latih_himawari_langkah(
+            scenario="A",
+            fold_idx=1,
+            seed=1,
+            target_steps=3,
+            config=config,
+            device=self.device,
+            synthetic_data=synthetic_data,
+        )
+        self.assertEqual(res1["status"], "SELESAI")
+
+        # Jalankan kedua kali: harus SKIPPED
+        res2 = latih_himawari_langkah(
+            scenario="A",
+            fold_idx=1,
+            seed=1,
+            target_steps=3,
+            config=config,
+            device=self.device,
+            synthetic_data=synthetic_data,
+        )
+        self.assertEqual(res2["status"], "SKIPPED")
+
+    def test_evaluasi_val_smokeviz_sintetis(self):
+        """Memastikan evaluasi SmokeViz menghasilkan metrik yang valid."""
+        model = DummyToyModel().to(self.device)
+
+        # Dataset sintetis
+        x_synth = torch.rand(10, 3, 32, 32)
+        y_synth = torch.randint(0, 2, (10, 32, 32))
+        synth_samples = [{"image": x_synth[i], "target": y_synth[i]} for i in range(10)]
+
+        class SynthDS(torch.utils.data.Dataset):
+            def __len__(self):
+                return len(synth_samples)
+            def __getitem__(self, idx):
+                return synth_samples[idx]
+
+        hasil = evaluasi_val_smokeviz(
+            model_or_ckpt=model,
+            dataset=SynthDS(),
+            batch_size=4,
+            device=self.device,
+            ambang=0.5,
+        )
+
+        for k in ["loss", "iou", "dice", "presisi", "recall", "akurasi", "tp", "fp", "fn", "tn"]:
+            self.assertIn(k, hasil)
+
+
+if __name__ == "__main__":
+    unittest.main()
