@@ -26,7 +26,7 @@ flowchart TD
   L6 --> M1["Pilot Colab: dari nol, pralatih, zero-shot"]:::selesai
   S2 --> M1
   D3 --> M1
-  M1 --> M2["Model: ambang, RF, U-Net"]:::belum
+  M1 --> M1b["Fase 1b: eksplorasi anggaran dan BN"]:::belum --> M2["Model: ambang, RF, U-Net"]:::belum
   M2 --> M3["Evaluasi leave-one-event-out"]:::belum
   H1["Hotspot FIRMS"]:::belum --> H3
   H2["Angin ERA5 atau Open-Meteo"]:::belum --> H3
@@ -49,7 +49,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-14 23:35 WIB | commit 0654ea0
+Terakhir diperbarui: 2026-11-15 14:05 WIB | commit 49d06e9
 
 ---
 
@@ -104,3 +104,7 @@ Label pilot untuk 3 adegan Kalteng (`asap_2019-09-05`, `asap_2019-09-14`, `terki
 
 ### M1: Pilot Colab: dari nol, pralatih, zero-shot (`selesai`)
 Eksperimen pilot pelatihan segmentasi U-Net ResNet18 pada Google Colab GPU (Tesla T4) untuk tiga skenario: dari nol (Skenario A), transfer learning pralatih SmokeViz GOES ABI (Skenario B), dan evaluasi zero-shot (Skenario C) pada 3 adegan pilot Kalteng. Total 24 run pelatihan dan evaluasi LOEO selesai dengan durasi GPU terukur 5.932,5 detik (1,65 jam). Evaluasi ulang offline dengan evaluator mozaik yang diperbaiki (ragu = 255) mengonfirmasi invarian IoU(ii) >= IoU(i) dan verifikasi identik skenario (i). Hasil menunjukkan Skenario B lebih tinggi dibanding baseline univariat Otsu B01 pada kebakaran masif 14 Sep 2019 (IoU(i) 0,5885 / IoU(ii) 0,8054 vs Otsu B01 0,4802 / 0,6438), pelaporan jujur performa di bawah pembanding pada asap gambut tipis 5 Sep (IoU(i) 0,0510 vs Otsu B01 0,0770) dan citra Himawari-9 23 Okt 2026 (IoU(i) 0,2406 vs Otsu B01 0,4082; Otsu B03 0,4718), serta dokumentasi degenerasi seed (laporan [`docs/laporan/2026-11-10_pilot-hasil.md`](file:///c:/Users/ADMIN/fase2_analisis/docs/laporan/2026-11-10_pilot-hasil.md)).
+
+
+### M1b: Fase 1b: eksplorasi anggaran dan BN (`belum`)
+Fase eksploratori penyelidikan dampak pembesaran anggaran langkah gradien (100 dan 300 langkah) serta investigasi pengaruh statistik lapisan BatchNorm (rekalibrasi tanpa pembaruan bobot dan pertukaran buffer). Protokol praregistrasi dibekukan di [`docs/PROTOKOL_FASE_1B.md`](file:///c:/Users/ADMIN/fase1b_persiapan/docs/PROTOKOL_FASE_1B.md), modul fungsional di [`pilot/fase1b.py`](file:///c:/Users/ADMIN/fase1b_persiapan/pilot/fase1b.py), pengujian unit di [`pilot/test_fase1b.py`](file:///c:/Users/ADMIN/fase1b_persiapan/pilot/test_fase1b.py), generator notebook di [`pilot/make_fase1b_notebook.py`](file:///c:/Users/ADMIN/fase1b_persiapan/pilot/make_fase1b_notebook.py), notebook mandiri Colab di [`pilot/fase1b_colab.ipynb`](file:///c:/Users/ADMIN/fase1b_persiapan/pilot/fase1b_colab.ipynb), dan verifikasi eksekusi di [`pilot/uji_eksekusi_fase1b_notebook.py`](file:///c:/Users/ADMIN/fase1b_persiapan/pilot/uji_eksekusi_fase1b_notebook.py). Status node berstatus `belum` karena baru tahap persiapan; eksekusi komputasi nyata menunggu dijalankan di lingkungan Colab oleh pemilik proyek.
