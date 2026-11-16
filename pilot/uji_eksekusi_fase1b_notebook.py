@@ -86,15 +86,19 @@ def main():
         np.savez_compressed(smokeviz_dir / "shard_000.npz", x=syn_x, y=syn_y, meta=json.dumps(syn_meta))
 
         # Checkpoint dummy Fase 1 (SmokeViz dan Fine-tune B)
-        dummy_model = get_unet_model("resnet18", encoder_weights=None)
+        dummy_model = get_unet_model(force_simple=True)
         state_dict = dummy_model.state_dict()
         for s in [0, 1, 2]:
-            torch.save({"model_state_dict": state_dict, "seed": s}, pilot_ckpt_dir / f"smokeviz_pretrain_seed{s}_final.pt")
+            p_smk = pilot_ckpt_dir / f"smokeviz_pretrain_seed{s}_final.pt"
+            with open(p_smk, "wb") as f_pt:
+                torch.save({"model_state_dict": state_dict, "seed": s}, f_pt)
             for f_idx in [0, 1, 2]:
-                torch.save(
-                    {"model_state_dict": state_dict, "seed": s, "fold_idx": f_idx},
-                    pilot_ckpt_dir / f"skenario_b_finetune_fold{f_idx}_seed{s}_final.pt"
-                )
+                p_b = pilot_ckpt_dir / f"skenario_b_finetune_fold{f_idx}_seed{s}_final.pt"
+                with open(p_b, "wb") as f_pt:
+                    torch.save(
+                        {"model_state_dict": state_dict, "seed": s, "fold_idx": f_idx},
+                        f_pt
+                    )
 
         # Ekstrak sel kode
         code_cells = []
@@ -141,6 +145,10 @@ def main():
                 code = code.replace("target_steps=100", "target_steps=2")
             if "target_steps=300" in code:
                 code = code.replace("target_steps=300", "target_steps=3")
+            if "'encoder_name': 'resnet18'," in code:
+                code = code.replace("'encoder_name': 'resnet18',", "'encoder_name': 'resnet18', 'force_simple': True,")
+            if "get_unet_model('resnet18', encoder_weights=None)" in code:
+                code = code.replace("get_unet_model('resnet18', encoder_weights=None)", "get_unet_model(force_simple=True)")
 
             # Pada Sel 4 dalam uji tiruan: stub pengecekan hash label riil agar tidak gagal pada manifest dummy
             if "if act_lbl_hash.lower() != CANONICAL_LABEL_HASH.lower():" in code:
