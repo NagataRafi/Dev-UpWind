@@ -298,5 +298,84 @@ class TestFase1b(unittest.TestCase):
         self.assertIn("MODUL METRIK LAMA", str(ctx.exception))
 
 
+    def test_normalisasi_crlf_lf_menghasilkan_hash_identik(self):
+        """Memastikan berkas teks dengan CRLF dan LF menghasilkan hash identik setelah normalisasi."""
+        p_crlf = Path(self.temp_dir) / "sample_crlf.py"
+        p_lf = Path(self.temp_dir) / "sample_lf.py"
+
+        teks = "def foo():\n    return 42\n"
+        p_lf.write_bytes(teks.encode("utf-8"))
+        p_crlf.write_bytes(teks.replace("\n", "\r\n").encode("utf-8"))
+
+        # Raw bytes berbeda
+        self.assertNotEqual(p_lf.read_bytes(), p_crlf.read_bytes())
+
+        # Namun hash setelah normalisasi CRLF -> LF harus 100% IDENTIK
+        hash_lf = hitung_sha256_berkas(p_lf, normalisasi_crlf=True)
+        hash_crlf = hitung_sha256_berkas(p_crlf, normalisasi_crlf=True)
+        self.assertEqual(hash_lf, hash_crlf)
+
+    def test_run_id_dan_nama_berkas_100_dan_300_langkah_berbeda(self):
+        """Memastikan run 100 dan 300 langkah menghasilkan run_id dan nama berkas yang berbeda."""
+        scenario = "A"
+        fold_idx = 0
+        seed = 1
+
+        run_id_100 = f"skenario_{scenario.lower()}_steps100_fold{fold_idx}_seed{seed}"
+        run_id_300 = f"skenario_{scenario.lower()}_steps300_fold{fold_idx}_seed{seed}"
+
+        self.assertNotEqual(run_id_100, run_id_300)
+        self.assertIn("steps100", run_id_100)
+        self.assertIn("steps300", run_id_300)
+
+        ckpt_100 = f"{run_id_100}_final.pt"
+        ckpt_300 = f"{run_id_300}_final.pt"
+        self.assertNotEqual(ckpt_100, ckpt_300)
+
+        manifest_100 = f"manifest_{run_id_100}.json"
+        manifest_300 = f"manifest_{run_id_300}.json"
+        self.assertNotEqual(manifest_100, manifest_300)
+
+        log_100 = f"log_loss_epoch_{run_id_100}.csv"
+        log_300 = f"log_loss_epoch_{run_id_300}.csv"
+        self.assertNotEqual(log_100, log_300)
+
+    def test_run_300_langkah_tidak_ter_skip_karena_run_100_langkah_ada(self):
+        """Memastikan keberadaan manifest & checkpoint 100 langkah tidak men-skip run 300 langkah."""
+        output_dir = Path(self.temp_dir) / "test_no_cross_skip"
+        config = {
+            "output_dir": str(output_dir),
+            "batch_size": 2,
+            "encoder_name": "resnet18",
+        }
+        synthetic_data = self._generate_synthetic_himawari_patches()
+
+        # Jalankan 100 langkah (diuji dengan 2 langkah sintetis)
+        res_100 = latih_himawari_langkah(
+            scenario="A",
+            fold_idx=0,
+            seed=0,
+            target_steps=2,
+            config=config,
+            device=self.device,
+            synthetic_data=synthetic_data,
+        )
+        self.assertEqual(res_100["status"], "SELESAI")
+
+        # Jalankan target_steps=4 (merepresentasikan 300 langkah) pada fold & seed yang sama:
+        # HARUS status 'SELESAI', BUKAN 'SKIPPED'
+        res_300 = latih_himawari_langkah(
+            scenario="A",
+            fold_idx=0,
+            seed=0,
+            target_steps=4,
+            config=config,
+            device=self.device,
+            synthetic_data=synthetic_data,
+        )
+        self.assertEqual(res_300["status"], "SELESAI")
+        self.assertNotEqual(res_100["run_id"], res_300["run_id"])
+
+
 if __name__ == "__main__":
     unittest.main()

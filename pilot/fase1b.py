@@ -84,16 +84,27 @@ def get_hardware_info(device: torch.device) -> Dict[str, Any]:
 # Integritas Modul & Sel Penjaga (Guard Cell)
 # ==============================================================================
 
-def hitung_sha256_berkas(file_path: Union[str, Path]) -> str:
-    """Menghitung nilai hash SHA256 dari berkas tertentu."""
+def hitung_sha256_berkas(file_path: Union[str, Path], normalisasi_crlf: bool = True) -> str:
+    """
+    Menghitung nilai hash SHA256 dari berkas tertentu.
+    Untuk berkas teks (.py, .json, .md, .txt, .csv), bila normalisasi_crlf=True,
+    akhiran baris dinormalisasi CRLF -> LF (b'\\r\\n' -> b'\\n') agar nilai hash identik
+    antara lingkungan Windows dan Colab/Linux.
+    """
     p = Path(file_path)
     if not p.exists():
         raise FileNotFoundError(f"Berkas tidak ditemukan: {p}")
-    h = hashlib.sha256()
+    
+    ext = p.suffix.lower()
+    is_text = ext in [".py", ".json", ".md", ".txt", ".csv"]
+    
     with open(p, "rb") as f:
-        while chunk := f.read(65536):
-            h.update(chunk)
-    return h.hexdigest()
+        data = f.read()
+        
+    if normalisasi_crlf and is_text:
+        data = data.replace(b"\r\n", b"\n")
+        
+    return hashlib.sha256(data).hexdigest()
 
 
 def verifikasi_integritas_modul(
@@ -501,6 +512,9 @@ def latih_himawari_langkah(
     step_count = start_step
     epoch = start_epoch - 1
 
+    # Waktu loop pelatihan murni (tanpa inisialisasi modul, tanpa evaluasi mosaik)
+    t_loop_mulai = time.time()
+
     # Loop pelatihan berbasis langkah
     while step_count < target_steps:
         epoch += 1
@@ -539,33 +553,44 @@ def latih_himawari_langkah(
             },
         )
 
-        # Simpan latest checkpoint
+        # Simpan latest checkpoint secara atomik via Python file stream
+        tmp_latest = latest_ckpt.with_suffix(".tmp")
+        with open(tmp_latest, "wb") as f_latest:
+            torch.save(
+                {
+                    "epoch": epoch,
+                    "step_count": step_count,
+                    "target_steps": target_steps,
+                    "model_state_dict": model.state_dict(),
+                    "optimizer_state_dict": optimizer.state_dict(),
+                    "seed": seed,
+                    "fold_idx": fold_idx,
+                },
+                f_latest,
+            )
+        os.replace(tmp_latest, latest_ckpt)
+
+    t_loop_selesai = time.time()
+    durasi_loop = t_loop_selesai - t_loop_mulai
+    langkah_dijalankan = step_count - start_step
+    detik_per_langkah = durasi_loop / langkah_dijalankan if langkah_dijalankan > 0 else 0.0
+
+    # Simpan final checkpoint secara atomik via Python file stream
+    tmp_final = final_ckpt.with_suffix(".tmp")
+    with open(tmp_final, "wb") as f_final:
         torch.save(
             {
-                "epoch": epoch,
-                "step_count": step_count,
-                "target_steps": target_steps,
                 "model_state_dict": model.state_dict(),
-                "optimizer_state_dict": optimizer.state_dict(),
+                "target_steps": target_steps,
+                "total_steps_executed": step_count,
+                "total_epochs": epoch,
                 "seed": seed,
                 "fold_idx": fold_idx,
+                "scenario": scenario,
             },
-            latest_ckpt,
+            f_final,
         )
-
-    # Simpan final checkpoint
-    torch.save(
-        {
-            "model_state_dict": model.state_dict(),
-            "target_steps": target_steps,
-            "total_steps_executed": step_count,
-            "total_epochs": epoch,
-            "seed": seed,
-            "fold_idx": fold_idx,
-            "scenario": scenario,
-        },
-        final_ckpt,
-    )
+    os.replace(tmp_final, final_ckpt)
 
     t_selesai = time.time()
     durasi_total = t_selesai - t_mulai
@@ -605,8 +630,11 @@ def latih_himawari_langkah(
         "waktu_mulai": waktu_mulai_iso,
         "waktu_selesai": waktu_selesai_iso,
         "durasi_detik": round(durasi_total, 3),
+        "durasi_loop_pelatihan_detik": round(durasi_loop, 3),
+        "detik_per_langkah_pelatihan": round(detik_per_langkah, 4),
+        "catatan_waktu": "durasi_detik mencakup overhead I/O simpan checkpoint dan logging; durasi_loop_pelatihan_detik mengukur loop latih murni; angka lama pada estimasi mencakup overhead I/O dan evaluasi",
         "git_commit": get_git_commit_hash(),
-        "manifest_label_hash": config.get("manifest_label_hash", "d5fa1260d3ea..."),
+        "manifest_label_hash": config.get("manifest_label_hash", "d5fa1260d3ea6d335485802592591718b23d143d33d5f5253f478d8b797cdc37"),
         "hardware_info": get_hardware_info(device),
         "evaluasi": eval_hasil,
     }
@@ -621,4 +649,6 @@ def latih_himawari_langkah(
         "final_ckpt": str(final_ckpt),
         "evaluasi": eval_hasil,
         "durasi_detik": durasi_total,
+        "durasi_loop_pelatihan_detik": durasi_loop,
+        "detik_per_langkah_pelatihan": detik_per_langkah,
     }
