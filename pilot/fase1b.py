@@ -71,7 +71,7 @@ def get_hardware_info(device: torch.device) -> Dict[str, Any]:
     }
     if device.type == "cuda" and torch.cuda.is_available():
         info["gpu_name"] = torch.cuda.get_device_name(device)
-        info["gpu_count"] = torch.cuda.get_device_count()
+        info["gpu_count"] = torch.cuda.device_count()
         info["cuda_version"] = torch.version.cuda
     else:
         info["gpu_name"] = "CPU"
@@ -207,9 +207,12 @@ def evaluasi_val_smokeviz(
         ckpt_path = Path(model_or_ckpt)
         if not ckpt_path.exists():
             raise FileNotFoundError(f"Checkpoint tidak ditemukan: {ckpt_path}")
-        model = get_unet_model(encoder_name="resnet18", encoder_weights=None)
         ckpt_data = torch.load(ckpt_path, map_location=device)
         state_dict = ckpt_data["model_state_dict"] if "model_state_dict" in ckpt_data else ckpt_data
+        if "inc.conv.0.weight" in state_dict:
+            model = get_unet_model(force_simple=True)
+        else:
+            model = get_unet_model(encoder_name="resnet18", encoder_weights=None)
         model.load_state_dict(state_dict)
     else:
         model = model_or_ckpt
@@ -470,17 +473,29 @@ def latih_himawari_langkah(
     loader_train = DataLoader(ds_train, batch_size=batch_size, shuffle=True)
 
     # Inisialisasi model
+    force_simple = config.get("force_simple", False)
     if scenario.upper() == "A":
-        model = get_unet_model(encoder_name=config.get("encoder_name", "resnet18"), encoder_weights=None)
+        model = get_unet_model(
+            encoder_name=config.get("encoder_name", "resnet18"),
+            encoder_weights=None,
+            force_simple=force_simple,
+        )
         lr = config.get("lr_scratch", 1e-3)
     elif scenario.upper() == "B":
-        model = get_unet_model(encoder_name=config.get("encoder_name", "resnet18"), encoder_weights=None)
         if pretrain_ckpt_path is None:
             pretrain_ckpt_path = ckpt_dir / f"smokeviz_pretrain_seed{seed}_final.pt"
         if not Path(pretrain_ckpt_path).exists():
             raise FileNotFoundError(f"Checkpoint pralatih tidak ditemukan: {pretrain_ckpt_path}")
         ckpt_pt = torch.load(pretrain_ckpt_path, map_location=device)
         st = ckpt_pt["model_state_dict"] if "model_state_dict" in ckpt_pt else ckpt_pt
+        if "inc.conv.0.weight" in st:
+            model = get_unet_model(force_simple=True)
+        else:
+            model = get_unet_model(
+                encoder_name=config.get("encoder_name", "resnet18"),
+                encoder_weights=None,
+                force_simple=force_simple,
+            )
         model.load_state_dict(st)
         lr = config.get("lr_finetune", 1e-4)
     else:
@@ -651,4 +666,5 @@ def latih_himawari_langkah(
         "durasi_detik": durasi_total,
         "durasi_loop_pelatihan_detik": durasi_loop,
         "detik_per_langkah_pelatihan": detik_per_langkah,
+        "langkah_dijalankan": langkah_dijalankan,
     }

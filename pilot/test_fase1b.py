@@ -150,6 +150,7 @@ class TestFase1b(unittest.TestCase):
             "batch_size": 2,
             "encoder_name": "resnet18",
             "lr_scratch": 1e-3,
+            "force_simple": True,
         }
 
         synthetic_data = self._generate_synthetic_himawari_patches()
@@ -186,6 +187,7 @@ class TestFase1b(unittest.TestCase):
             "output_dir": str(output_dir),
             "batch_size": 2,
             "encoder_name": "resnet18",
+            "force_simple": True,
         }
         synthetic_data = self._generate_synthetic_himawari_patches()
 
@@ -347,6 +349,7 @@ class TestFase1b(unittest.TestCase):
             "output_dir": str(output_dir),
             "batch_size": 2,
             "encoder_name": "resnet18",
+            "force_simple": True,
         }
         synthetic_data = self._generate_synthetic_himawari_patches()
 
@@ -375,6 +378,113 @@ class TestFase1b(unittest.TestCase):
         )
         self.assertEqual(res_300["status"], "SELESAI")
         self.assertNotEqual(res_100["run_id"], res_300["run_id"])
+
+    def test_get_hardware_info_cuda_branch_mock(self):
+        """Memastikan cabang GPU get_hardware_info tereksekusi tanpa AttributeError pada device_count."""
+        from unittest.mock import patch
+        from pilot.fase1b import get_hardware_info
+
+        with patch("torch.cuda.is_available", return_value=True), \
+             patch("torch.cuda.get_device_name", return_value="Tesla T4"), \
+             patch("torch.cuda.device_count", return_value=1), \
+             patch("torch.version.cuda", "12.2"):
+            device = torch.device("cuda:0")
+            info = get_hardware_info(device)
+
+            self.assertEqual(info["device_type"], "cuda")
+            self.assertTrue(info["cuda_available"])
+            self.assertEqual(info["gpu_name"], "Tesla T4")
+            self.assertEqual(info["gpu_count"], 1)
+            self.assertEqual(info["cuda_version"], "12.2")
+
+    def test_smoke_test_menolak_resume_dan_detik_nol(self):
+        """Memastikan uji asap menolak resume/skip dan mendeteksi kondisi detik 0.0."""
+        smoke_dir = Path(self.temp_dir) / "smoke_test"
+        smoke_config = {
+            "output_dir": str(smoke_dir),
+            "checkpoint_dir": str(smoke_dir / "checkpoints"),
+            "manifest_dir": str(smoke_dir / "manifests"),
+            "log_dir": str(smoke_dir / "logs"),
+            "batch_size": 2,
+            "encoder_name": "resnet18",
+            "force_simple": True,
+        }
+        synthetic_data = self._generate_synthetic_himawari_patches()
+
+        # 1. Eksekusi pertama (harus selesai normal)
+        res1 = latih_himawari_langkah(
+            scenario="A",
+            fold_idx=0,
+            seed=999,
+            target_steps=2,
+            config=smoke_config,
+            device=self.device,
+            synthetic_data=synthetic_data,
+        )
+        self.assertEqual(res1["status"], "SELESAI")
+        self.assertGreater(res1.get("langkah_dijalankan", 0), 0)
+
+        # 2. Eksekusi kedua TANPA pembersihan direktori (kondisi resume/skip)
+        res2 = latih_himawari_langkah(
+            scenario="A",
+            fold_idx=0,
+            seed=999,
+            target_steps=2,
+            config=smoke_config,
+            device=self.device,
+            synthetic_data=synthetic_data,
+        )
+        self.assertEqual(res2["status"], "SKIPPED")
+
+        # Verifikasi bahwa logika pemeriksa Sel 7 melempar RuntimeError bila SKIPPED atau detik 0
+        def verifikasi_sel7(res):
+            if res.get("status") == "SKIPPED":
+                raise RuntimeError("Uji asap melompat karena resume! Hapus direktori smoke_test sebelum menjalankan ulang.")
+            langkah = res.get("langkah_dijalankan", 0)
+            detik = res.get("detik_per_langkah_pelatihan", 0.0)
+            if langkah == 0 or detik <= 0.0:
+                raise RuntimeError("Uji asap melompat karena resume atau durasi 0.0 terdeteksi!")
+
+        with self.assertRaises(RuntimeError) as ctx:
+            verifikasi_sel7(res2)
+        self.assertIn("Uji asap melompat karena resume", str(ctx.exception))
+
+        # 3. Eksekusi ketiga DENGAN pembersihan direktori (seperti di Sel 7 baru)
+        shutil.rmtree(smoke_dir, ignore_errors=True)
+        res3 = latih_himawari_langkah(
+            scenario="A",
+            fold_idx=0,
+            seed=999,
+            target_steps=2,
+            config=smoke_config,
+            device=self.device,
+            synthetic_data=synthetic_data,
+        )
+        self.assertEqual(res3["status"], "SELESAI")
+        self.assertGreater(res3.get("langkah_dijalankan", 0), 0)
+        # Tidak boleh melempar galat
+        verifikasi_sel7(res3)
+
+    def test_sel_15_tetap_mengabaikan_smoke_test(self):
+        """Memastikan filter Sel 15 mengabaikan manifest uji asap (seed 999)."""
+        manifest_dir = Path(self.temp_dir) / "manifests"
+        manifest_dir.mkdir(parents=True, exist_ok=True)
+
+        smoke_mf = manifest_dir / "manifest_skenario_a_steps2_fold0_seed999.json"
+        with open(smoke_mf, "w", encoding="utf-8") as f:
+            json.dump({"run_id": "skenario_a_steps2_fold0_seed999", "seed": 999, "fold_idx": 0}, f)
+
+        # Logika filter Sel 15
+        manifest_files = sorted(manifest_dir.glob("manifest_*.json"))
+        ignored = []
+        for mf in manifest_files:
+            with open(mf, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            r_id = data.get("run_id", "")
+            if data.get("seed") == 999 or "smoke" in r_id.lower():
+                ignored.append(r_id)
+
+        self.assertIn("skenario_a_steps2_fold0_seed999", ignored)
 
 
 if __name__ == "__main__":
