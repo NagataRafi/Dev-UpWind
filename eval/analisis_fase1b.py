@@ -255,7 +255,7 @@ def buat_tabel_pembanding_pilot_fase1b(e1_runs: Dict[str, Any]) -> str:
 
     lines = [
         "> [!NOTE]",
-        "> **Catatan Lingkungan Komparasi**: Angka pilot Fase 1 bersumber dari `docs/laporan/2026-11-10_pilot-hasil.md` (20 langkah gradien, GPU Tesla T4 Colab / PyTorch 2.14.1+cu130). Angka Fase 1b berasal dari eksekusi Colab T4 100 dan 300 langkah gradien (`evaluasi_fase1b.json`). Baseline Otsu B01/B03 dan Prediktor Konstan dihitung secara deterministik pada mozaik uji yang sama.",
+        "> **Catatan Lingkungan Komparasi**: Angka pilot Fase 1 bersumber dari `docs/laporan/2026-11-10_pilot-hasil.md` (20 langkah gradien, GPU Tesla T4 15 GB dikutip dari baris 14 laporan pilot). Angka Fase 1b berasal dari eksekusi Colab T4 100 dan 300 langkah gradien (`evaluasi_fase1b.json`, GPU Tesla T4, CUDA 13.0 dari field `hardware_info`). Baseline Otsu B01/B03 dan Prediktor Konstan dihitung secara deterministik pada mozaik uji yang sama.",
         "",
         "| Kejadian Uji (Lipatan) | Model / Metode | Sumber Data | IoU Skenario (i) (mean ± std) | IoU Skenario (ii) (mean ± std) |",
         "|---|---|---|---|---|",
@@ -365,11 +365,14 @@ def buat_tabel_e3(e3_dict: Dict[str, Any]) -> str:
             
             frac_e3 = ((e3_i["tp"] + e3_i["fp"]) / e3_i["total_valid"]) * 100.0
             
-            dampak = "Penurunan Moderat"
             if delta_i < -0.30:
                 dampak = "**Runtuh Masif (Kolaps ke Semua 1)**"
-            elif abs(delta_i) < 0.005:
+            elif delta_i < -0.01:
+                dampak = "Penurunan Moderat"
+            elif abs(delta_i) <= 0.015:
                 dampak = "Tidak Berubah (Sudah Jenuh)"
+            else:
+                dampak = "Fluktuasi Kecil"
                 
             lines.append(
                 f"| Lipatan {f} | Seed {s} | {base_b['iou_i']:.4f} | {iou_i:.4f} | {delta_i:+.4f} | "

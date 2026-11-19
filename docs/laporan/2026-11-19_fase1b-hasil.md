@@ -13,9 +13,10 @@
 > [!IMPORTANT]
 > **Pernyataan Integritas dan Penegasan Batasan Eksploratori**:
 > 1. **Hasil Tidak Menggantikan Pilot**: Hasil Fase 1b bersifat eksploratori/diagnostik murni. Hasil ini **TIDAK menggantikan** hasil pilot resmi (PR #21–#26) dan **tidak boleh disajikan sebagai klaim keandalan atau performa akhir** sistem Upwind di lapangan.
-> 2. **Ukuran Sampel Kecil**: Eksperimen hanya mengevaluasi 3 adegan uji LOEO (satu adegan per lipatan) dengan 3 seed acak. Oleh karena itu, laporan ini **tidak mengklaim signifikansi statistik** dan **tidak menggunakan kata "terbukti"**.
-> 3. **Status Hipotesis BatchNorm**: Penjelasan berbasis pergeseran statistik BatchNorm merupakan **`[Asumsi]`** yang diuji secara diagnostik oleh paket E2 dan E3, bukan pembuktian mutlak.
+> 2. **Ukuran Sampel Kecil**: Eksperimen hanya mengevaluasi 3 adegan uji LOEO (satu adegan per lipatan) dengan 3 seed acak. Oleh karena itu, laporan ini **tidak mengklaim signifikansi statistik** dan **tidak menggunakan kata "terbukti" atau "membuktikan"**.
+> 3. **Status Hipotesis BatchNorm**: Penjelasan berbasis pergeseran statistik BatchNorm merupakan **`[Asumsi]`** yang diamati secara diagnostik melalui paket E2 dan E3, bukan pembuktian mutlak.
 > 4. **Pelaporan Hasil Negatif**: Seluruh temuan yang tidak mendukung hipotesis awal atau menunjukkan penurunan performa dilaporkan secara setara dan transparan tanpa penghalusan.
+> 5. **Ketiadaan Kriteria Interpretasi Numerik Praregistrasi**: Protokol [`docs/PROTOKOL_FASE_1B.md`](file:///C:/Users/ADMIN/fase1b_analisis/docs/PROTOKOL_FASE_1B.md) Bagian 2 secara eksplisit menyatakan bahwa eksperimen dijalankan *"tanpa menetapkan ambang numerik keberhasilan apriori dan tanpa klaim signifikansi statistik"*. Protokol tidak memuat kriteria numerik kelulusan atau ambang interpretasi selain 3 pertanyaan riset deskriptif (Q1, Q2, Q3) dan batasan klaim Bagian 6. Seluruh label kategoris (seperti "Runtuh Masif", "Penurunan Moderat", "Kolaps Mendekati Nol", dsb.) adalah label deskriptif **`[Usulan desain / pelaporan]`** yang ditetapkan penulis laporan setelah mengamati sebaran data.
 
 ---
 
@@ -27,31 +28,38 @@ Sesuai arahan pada [`docs/PROTOKOL_FASE_1B.md`](file:///C:/Users/ADMIN/fase1b_an
 > *"Apakah meningkatkan anggaran langkah gradien Himawari dari 20 langkah menjadi 100 langkah dan 300 langkah gradien (ekuivalen 100 dan 300 epoch pada batch size 16) mengubah perilaku konvergensi, fraksi prediksi, stabilitas antar-seed, serta nilai IoU/Dice pada Skenario A (dari nol) dan Skenario B (fine-tune)?"*
 
 - **Skenario A (Dari Nol)**:
-  - Penambahan langkah gradien ke 100 dan 300 langkah berhasil menghindarkan model dari kolaps total ke prediktor konstan ekstrem (pada pilot 20 langkah, 2 dari 3 seed kolaps ke semua 1 pada Fold 0 dan kolaps ke nol pada Fold 1).
-  - Namun, penambahan langkah tidak mampu menghasilkan model yang kompetitif terhadap baseline univariat Otsu. Pada Lipatan 0 (`2019-09-05`, asap tipis), IoU(i) rata-rata tetap sangat rendah ($0{,}0451 \pm 0{,}0324$ pada 100 langkah; $0{,}0395 \pm 0{,}0085$ pada 300 langkah), jauh di bawah Otsu B01 ($0{,}0770$). Pada Lipatan 2 (`2026-10-23`), model saturasi dengan fraksi prediksi asap $64{,}5\% - 70{,}5\%$ (IoU(i) $\approx 0{,}27$).
+  - Pada pilot 20 langkah ([`docs/laporan/2026-11-10_pilot-hasil.md`](file:///C:/Users/ADMIN/fase1b_analisis/docs/laporan/2026-11-10_pilot-hasil.md) Bagian 2.3 Tabel Rincian, baris 81–86), tercatat per seed:
+    - Lipatan 0 (`2019-09-05`): Seed 0 memprediksi 45,58% positif; Seed 1 memprediksi **99,99%** positif; Seed 2 memprediksi **99,63%** positif.
+    - Lipatan 1 (`2019-09-14`): Seed 0 memprediksi **1,08%** positif; Seed 1 memprediksi **0,31%** positif (TP = 0); Seed 2 memprediksi 48,78% positif.
+    Dengan definisi operasional deskriptif `[Usulan pelaporan]` bahwa "kolaps ke semua 1" adalah fraksi prediksi $>99{,}0\%$ dan "kolaps mendekati nol" adalah fraksi $<0{,}5\%$, pada pilot 20 langkah terdapat 2 dari 3 seed di Fold 0 yang mendekati semua 1, serta 1 seed di Fold 1 yang mendekati nol total (dan 1 seed mendekati nol di $1{,}08\%$).
+  - Pada Fase 1b (100 dan 300 langkah):
+    - Pada 100 langkah, fraksi prediksi Skenario A berada pada rentang $0{,}58\% - 78{,}21\%$ (tidak ada run yang $>99{,}0\%$ atau $<0{,}5\%$).
+    - Namun pada 300 langkah Lipatan 0 Seed 2, fraksi prediksi positif turun drastis menjadi **0,04%** (hanya 118 piksel diprediksi positif), yang memenuhi kriteria kolaps mendekati nol.
+    - Dari sisi performa segmentasi, IoU Skenario A tetap rendah dan tidak mampu menandingi baseline univariat Otsu B01. Pada Lipatan 0 (`2019-09-05`), IoU(i) rata-rata adalah $0{,}0451 \pm 0{,}0324$ (100 langkah) dan $0{,}0395 \pm 0{,}0085$ (300 langkah), di bawah Otsu B01 ($0{,}0770$). Pada Lipatan 2 (`2026-10-23`), model memprediksi positif $64{,}5\% - 70{,}5\%$ dengan IoU(i) $\approx 0{,}27$, di bawah Otsu B01 ($0{,}4082$) dan B03 ($0{,}4718$).
 - **Skenario B (Fine-tune Pralatih SmokeViz)**:
-  - **Temuan Negatif Utama**: Penambahan langkah gradien pada Skenario B justru memicu **penurunan tajam (*overfitting* parah)** pada adegan uji masif 14 September 2019 (Lipatan 1). Jika pada pilot 20 langkah Skenario B meraih IoU(i) $0{,}5885 \pm 0{,}0116$ (IoU(ii) $0{,}8054$), maka pada 100 langkah nilainya anjlok menjadi $0{,}0956 \pm 0{,}0773$, dan pada 300 langkah menjadi $0{,}0961 \pm 0{,}0287$.
-  - Pada Lipatan 0 dan 2, Skenario B 100 dan 300 langkah juga tidak menunjukkan keunggulan dibanding Otsu univariat (bahkan pada Lipatan 0 300 langkah, IoU(i) anjlok ke $0{,}0184 \pm 0{,}0152$).
-  - **Kesimpulan Q1**: Menambah anggaran langkah optimasi gradien pada himpunan data pelatihan yang sangat kecil (12 patch) tanpa regularisasi spasial/data tambahan **tidak memperbaiki generalisasi**, melainkan memperparah pergeseran representasi internal atau menghafal artefak lokal patch latih.
+  - **Fakta Empiris Penurunan Nilai Uji**: Pada Lipatan 1 (`2019-09-14`), IoU(i) Skenario B turun tajam dari **$0{,}5885 \pm 0{,}0116$** (pada pilot 20 langkah) menjadi **$0{,}0956 \pm 0{,}0773$** (100 langkah) dan **$0{,}0961 \pm 0{,}0287$** (300 langkah).
+  - Fraksi prediksi asap Skenario B pada Lipatan 1 berada di tingkat yang sangat rendah: rata-rata **4,95%** pada 100 langkah dan **5,35%** pada 300 langkah, berbanding terbalik dengan proporsi piksel asap kebenaran (*ground truth*) pada mozaik tersebut yaitu **21,31%** (sumber: label kebenaran mozaik 14 September 2019 skenario (i), di mana $P = 61.101$ piksel positif dari total valid $286.720$ piksel, tercatat di `docs/laporan/2026-11-10_pilot-hasil.md` Bagian 3.2 Tabel 2).
+  - **Hipotesis Penyebab `[Asumsi]`**: Data pelatihan hanya terdiri atas 12 patch (dengan batch size 16, 1 langkah gradien setara dengan 1 epoch pemrosesan seluruh data latih). Dugaan bahwa penurunan ini disebabkan oleh *overfitting* ekstrem terhadap lanskap patch latih atau penekanan prediksi akibat label ragu dilatih sebagai 0 berstatus sebagai **`[Asumsi]`** yang belum diuji secara eksperimental, karena Fase 1b tidak merekam metrik evaluasi pada patch latih secara berkala. Selain itu, perbedaan jalur kode pelatihan (`latih_himawari_langkah` pada Fase 1b vs `jalankan_finetune_b` pada pilot) belum diuji melalui replikasi 20 langkah terkontrol.
+- **Kesimpulan Q1**: Data menunjukkan bahwa meningkatkan anggaran langkah optimasi ke 100 dan 300 langkah tidak menghasilkan peningkatan generalisasi pada ketiga adegan uji LOEO, dan pada Lipatan 1 disertai penurunan nilai metrik uji yang sangat tajam pada Skenario B.
 
 ---
 
 ### Q2 (Peran Statistik BatchNorm pada Kesenjangan B vs C)
 > *"Apakah memperbarui statistik berjalan BatchNorm (`running_mean` dan `running_var`) menggunakan citra Himawari tanpa label—tanpa mengubah satupun bobot atau bias konvolusi—mampu mengurangi saturasi logit dan menjelaskan perbedaan performa antara Skenario B (fine-tune) dan Skenario C (zero-shot)?"*
 
-- **Bukti Diagnostik E2a (Rekalibrasi Domain Latih Tanpa Label)**:
-  - Pada model zero-shot Skenario C pilot, seed 0 dan seed 2 mengalami kolaps saturasi ke "semua 1" pada seluruh adegan (prediksi positif $100\%$, IoU(i) hanya setara prediktor konstan $0{,}2131$ pada Fold 1).
-  - Melalui **E2a**, hanya dengan mengalirkan 12 patch tanpa label dari adegan latih untuk memperbarui buffer `running_mean` dan `running_var` (100% bobot konvolusi dibekukan), saturasi pada Lipatan 1 (14 September 2019) **tersembuhkan seketika**:
-    - Seed 0: IoU(i) melonjak dari $0{,}2131 \rightarrow \mathbf{0{,}5040}$ (IoU(ii) dari $0{,}2800 \rightarrow \mathbf{0{,}7720}$), fraksi prediksi asap turun dari $100\% \rightarrow 41{,}02\%$.
-    - Seed 1: IoU(i) meningkat dari $0{,}4937 \rightarrow \mathbf{0{,}5513}$ (IoU(ii) dari $0{,}6758 \rightarrow \mathbf{0{,}7932}$).
-    - Seed 2: IoU(i) melonjak dari $0{,}2131 \rightarrow \mathbf{0{,}5291}$ (IoU(ii) dari $0{,}2800 \rightarrow \mathbf{0{,}7945}$), fraksi prediksi asap turun dari $100\% \rightarrow 37{,}20\%$.
-  - Performa E2a pada Lipatan 1 mendekati performa model Skenario B fine-tune pilot ($0{,}5885$).
-- **Bukti Diagnostik E3 (Pertukaran Buffer BatchNorm dari GOES ke Model Fine-tune)**:
-  - Sebaliknya, ketika model Skenario B fine-tune pilot yang berkinerja tinggi pada Lipatan 1 dipaksa menggunakan buffer BatchNorm dari SmokeViz (sensor GOES), performanya **runtuh secara masif**:
-    - Seed 0: IoU(i) anjlok dari $0{,}5752 \rightarrow \mathbf{0{,}2160}$ (fraksi prediksi asap $98{,}68\%$).
-    - Seed 2: IoU(i) anjlok dari $0{,}5964 \rightarrow \mathbf{0{,}2132}$ (fraksi prediksi asap $99{,}95\%$).
-    - Seed 1: IoU(i) turun dari $0{,}5939 \rightarrow 0{,}5331$ (masih bertahan parsial karena seed 1 SmokeViz memiliki distribusi aktivasi lebih moderat).
-- **Kesimpulan Q2 `[Asumsi]`**: Data empiris E2 dan E3 **sangat konsisten dengan hipotesis** bahwa keunggulan semu Skenario B atas Skenario C pada pilot sebagian besar didorong oleh adaptasi parameter non-latih BatchNorm terhadap karakteristik intensitas kanal RGB sensor Himawari, bukan oleh pembaruan representasi fitur konvolusional.
+- **Pengamatan Diagnostik E2a (Rekalibrasi Domain Latih Tanpa Label)**:
+  - Melalui E2a, buffer `running_mean` dan `running_var` diperbarui menggunakan 12 patch tanpa label dari adegan latih LOEO dengan 100% bobot konvolusi dibekukan.
+  - Hasil yang diamati pada adegan uji:
+    - Pada **Lipatan 1 (`2019-09-14`)**: Terjadi kenaikan IoU(i) yang substansial pada model zero-shot Skenario C pilot. Seed 0 dan seed 2 yang semula berada pada tingkat saturasi semua 1 (IoU(i) $0{,}2131$) naik menjadi **$0{,}5040$** dan **$0{,}5291$** (IoU(ii) mencapai $0{,}7720$ dan $0{,}7945$), sedangkan seed 1 naik dari $0{,}4937 \rightarrow \mathbf{0{,}5513}$. Fraksi prediksi asap turun dari $100\%$ menjadi $34{,}4\% - 41{,}0\%$.
+    - Namun, tingkat performa E2a pada Lipatan 1 ini ($0{,}50 - 0{,}55$) berada pada kisaran yang **setara dengan baseline univariat sederhana Otsu B01 ($0{,}4802$)**, dan belum melampaui performa model B pilot 20 langkah ($0{,}5885$).
+    - Pada **Lipatan 0 (`2019-09-05`)**: E2a hampir tidak mengubah performa (IoU(i) tetap sangat rendah di rentang $0{,}0419 - 0{,}0525$).
+    - Pada **Lipatan 2 (`2026-10-23`)**: E2a **tidak menaikkan performa**, melainkan mengalami penurunan IoU(i) pada ketiga seed dibanding zero-shot aslinya (Seed 0: $0{,}2441 \rightarrow 0{,}2357$; Seed 1: $0{,}3003 \rightarrow 0{,}2486$; Seed 2: $0{,}2441 \rightarrow 0{,}1683$).
+- **Pengamatan Diagnostik E3 (Pertukaran Buffer BatchNorm dari GOES ke Model Fine-tune)**:
+  - Ketika buffer BatchNorm model Skenario B pilot ditukar dengan buffer dari model pralatih SmokeViz:
+    - Pada **Lipatan 1 (`2019-09-14`)**: Seed 0 dan seed 2 mengalami penurunan drastis ke IoU(i) $0{,}2160$ dan $0{,}2132$ dengan fraksi prediksi asap melonjak menjadi **98,68%** dan **99,95%** (saturasi hampir semua 1). Seed 1 turun lebih moderat dari $0{,}5939 \rightarrow 0{,}5331$ (prediksi 34,58%).
+    - Pada **Lipatan 0 dan Lipatan 2**: Model sebelum pertukaran memang sudah memiliki saturasi tinggi atau performa rendah, sehingga perubahannya kecil.
+  - **Keterbatasan Kontrol E3 `[Asumsi]`**: Eksperimen E3 tidak memiliki perlakuan kontrol terisolasi (misalnya pertukaran buffer acak atau buffer permutasi). Oleh karena itu, penurunan performa pada E3 tidak dapat dipisahkan secara definitif antara efek distribusi sensor BatchNorm vs sekadar ketidakcocokan artifisial antara bobot konvolusi yang telah di-fine-tune dengan statistik lapisan yang tidak berpasangan.
+- **Kesimpulan Q2 `[Asumsi]`**: Data E2a dan E3 konsisten dengan hipotesis bahwa pergeseran parameter statistik BatchNorm berkontribusi pada saturasi inferensi zero-shot pada Lipatan 1. Namun, gagasan bahwa perbedaan performa Skenario B dan C pada pilot sebagian besar didorong oleh BatchNorm tetap berstatus sebagai **`[Asumsi]` yang belum teruji tuntas secara kausal**.
 
 ---
 
@@ -62,10 +70,10 @@ Sesuai arahan pada [`docs/PROTOKOL_FASE_1B.md`](file:///C:/Users/ADMIN/fase1b_an
   - **Loss Validasi**: Rata-rata $0{,}6400 \pm 0{,}0370$ (Seed 0: $0{,}6574$; Seed 1: $0{,}6652$; Seed 2: $0{,}5975$).
   - **IoU Validasi**: Rata-rata $\mathbf{0{,}2733 \pm 0{,}1065}$ (Seed 0: $0{,}3402$; Seed 1: $0{,}1505$; Seed 2: $0{,}3291$).
   - **Dice/F1 Validasi**: Rata-rata $\mathbf{0{,}4216 \pm 0{,}1386}$ (Seed 0: $0{,}5077$; Seed 1: $0{,}2617$; Seed 2: $0{,}4953$).
-- **Temuan Kritis**:
-  - Pada validasi SmokeViz, fraksi piksel asap ground truth adalah **23,41%**. Prediktor konstan "semua 1" menghasilkan IoU **0,2341** dan Dice **0,3794**.
-  - **Seed 1 meraih IoU hanya 0,1505**, yang berarti performanya **jauh lebih buruk daripada prediktor konstan "semua asap"**.
-  - **Kesimpulan Q3 `[Literatur/Fakta]`**: Model pralatih SmokeViz memiliki representasi dasar yang lemah dan tidak stabil antar-seed sejak dari domain asalnya. Keterbatasan representasi hulu ini menjadi faktor pembatas utama dalam transfer domain ke sensor Himawari.
+- **Konteks Komparasi**:
+  - Pada himpunan validasi SmokeViz, fraksi piksel asap kebenaran (*ground truth*) adalah **23,41%**. Prediktor konstan "semua 1" menghasilkan IoU **0,2341** dan Dice **0,3794**.
+  - **Seed 1 meraih IoU hanya 0,1505**, berada di bawah prediktor konstan "semua asap" (fraksi prediksi asap hanya 7,03%, recall 17,01%).
+- **Kesimpulan Q3 `[Data Fase 1b]`**: Pengukuran kuantitatif E0 mendokumentasikan bahwa representasi model pralatih SmokeViz pada himpunan validasi resminya sendiri memiliki IoU rata-rata $0{,}2733$, dengan satu dari tiga seed berada di bawah prediktor konstan trivial.
 
 ---
 
@@ -105,11 +113,64 @@ Semua angka di bawah ini diekstraksi secara terprogram dari `D:\upwind_data\fase
 
 ---
 
-### 2.3 Perbandingan Sistematis: Pilot Fase 1 (20 Langkah) vs Fase 1b (100 & 300 Langkah)
+### 2.3 Rincian 36 Run E1 Lengkap dengan Fraksi Prediksi Asap
 
 > [!NOTE]
-> **Catatan Metodologi & Lingkungan**:
-> Angka pilot bersumber dari laporan resmi [`docs/laporan/2026-11-10_pilot-hasil.md`](file:///C:/Users/ADMIN/fase1b_analisis/docs/laporan/2026-11-10_pilot-hasil.md). Angka Fase 1b berasal dari `evaluasi_fase1b.json`. Lingkungan komputasi keduanya dijalankan pada arsitektur GPU Google Colab Tesla T4 (PyTorch 2.14.1+cu130 untuk pilot; PyTorch 2.9.0+cu130 untuk Fase 1b). Seluruh mozaik uji dan metrik IoU dievaluasi pada resolusi penuh $460 \times 640$ dengan ambang biner tetap $0{,}5$.
+> **Keterangan Label Status Degenerasi `[Usulan Pelaporan]`**:
+> Ambang berikut ditetapkan secara deskriptif oleh penulis laporan:
+> - *Mendekati Semua 1*: Fraksi prediksi $>99{,}0\%$.
+> - *Kolaps Mendekati Nol*: Fraksi prediksi $<0{,}5\%$.
+> - *Prediksi Positif Berlebih*: Fraksi prediksi $>60{,}0\%$.
+> - *Normal*: Fraksi prediksi antara $0{,}5\%$ s.d. $60{,}0\%$.
+
+| Run ID | Skenario | Langkah | Lipatan | Seed | IoU (i) | Dice (i) | IoU (ii) | Dice (ii) | Pred Asap (Piksel) | Fraksi Pred (%) | Status Degenerasi [Usulan] |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `skenario_a_steps100_fold0_seed0` | A | 100 | 0 | 0 | 0.0716 | 0.1337 | 0.0745 | 0.1386 | 21,683 | 7.56% | Normal |
+| `skenario_a_steps100_fold0_seed1` | A | 100 | 0 | 1 | 0.0550 | 0.1042 | 0.0575 | 0.1087 | 27,871 | 9.72% | Normal |
+| `skenario_a_steps100_fold0_seed2` | A | 100 | 0 | 2 | 0.0087 | 0.0172 | 0.0089 | 0.0177 | 1,811 | 0.63% | Normal |
+| `skenario_a_steps100_fold1_seed0` | A | 100 | 1 | 0 | 0.0163 | 0.0321 | 0.0177 | 0.0347 | 1,673 | 0.58% | Normal |
+| `skenario_a_steps100_fold1_seed1` | A | 100 | 1 | 1 | 0.0841 | 0.1551 | 0.0784 | 0.1454 | 11,940 | 4.16% | Normal |
+| `skenario_a_steps100_fold1_seed2` | A | 100 | 1 | 2 | 0.1772 | 0.3015 | 0.2114 | 0.3519 | 30,845 | 10.76% | Normal |
+| `skenario_a_steps100_fold2_seed0` | A | 100 | 2 | 0 | 0.1432 | 0.2505 | 0.1685 | 0.2902 | 179,350 | 62.55% | Prediksi Positif Berlebih |
+| `skenario_a_steps100_fold2_seed1` | A | 100 | 2 | 1 | 0.3562 | 0.5253 | 0.4309 | 0.6053 | 224,258 | 78.21% | Prediksi Positif Berlebih |
+| `skenario_a_steps100_fold2_seed2` | A | 100 | 2 | 2 | 0.3119 | 0.4755 | 0.3724 | 0.5482 | 202,367 | 70.62% | Prediksi Positif Berlebih |
+| `skenario_a_steps300_fold0_seed0` | A | 300 | 0 | 0 | 0.0487 | 0.0928 | 0.0489 | 0.0932 | 8,918 | 3.11% | Normal |
+| `skenario_a_steps300_fold0_seed1` | A | 300 | 0 | 1 | 0.0381 | 0.0734 | 0.0383 | 0.0738 | 2,752 | 0.96% | Normal |
+| `skenario_a_steps300_fold0_seed2` | A | 300 | 0 | 2 | 0.0318 | 0.0617 | 0.0319 | 0.0619 | 118 | 0.04% | Kolaps Mendekati Nol |
+| `skenario_a_steps300_fold1_seed0` | A | 300 | 1 | 0 | 0.1190 | 0.2127 | 0.1417 | 0.2483 | 25,607 | 8.93% | Normal |
+| `skenario_a_steps300_fold1_seed1` | A | 300 | 1 | 1 | 0.1202 | 0.2146 | 0.1309 | 0.2323 | 24,534 | 8.56% | Normal |
+| `skenario_a_steps300_fold1_seed2` | A | 300 | 1 | 2 | 0.1082 | 0.1953 | 0.1207 | 0.2146 | 18,901 | 6.59% | Normal |
+| `skenario_a_steps300_fold2_seed0` | A | 300 | 2 | 0 | 0.2110 | 0.3485 | 0.2520 | 0.4048 | 196,527 | 68.54% | Prediksi Positif Berlebih |
+| `skenario_a_steps300_fold2_seed1` | A | 300 | 2 | 1 | 0.3371 | 0.5042 | 0.4080 | 0.5842 | 198,397 | 69.19% | Prediksi Positif Berlebih |
+| `skenario_a_steps300_fold2_seed2` | A | 300 | 2 | 2 | 0.2756 | 0.4321 | 0.3406 | 0.5146 | 160,250 | 55.89% | Normal |
+| `skenario_b_steps100_fold0_seed0` | B | 100 | 0 | 0 | 0.0634 | 0.1192 | 0.0691 | 0.1293 | 64,845 | 22.61% | Normal |
+| `skenario_b_steps100_fold0_seed1` | B | 100 | 0 | 1 | 0.0469 | 0.0897 | 0.0504 | 0.0959 | 52,654 | 18.36% | Normal |
+| `skenario_b_steps100_fold0_seed2` | B | 100 | 0 | 2 | 0.0308 | 0.0597 | 0.0326 | 0.0632 | 26,275 | 9.16% | Normal |
+| `skenario_b_steps100_fold1_seed0` | B | 100 | 1 | 0 | 0.1610 | 0.2774 | 0.1736 | 0.2974 | 24,082 | 8.40% | Normal |
+| `skenario_b_steps100_fold1_seed1` | B | 100 | 1 | 1 | 0.1147 | 0.2057 | 0.1287 | 0.2289 | 13,000 | 4.53% | Normal |
+| `skenario_b_steps100_fold1_seed2` | B | 100 | 1 | 2 | 0.0112 | 0.0221 | 0.0128 | 0.0253 | 5,502 | 1.92% | Normal |
+| `skenario_b_steps100_fold2_seed0` | B | 100 | 2 | 0 | 0.2737 | 0.4298 | 0.3235 | 0.4907 | 204,260 | 71.24% | Prediksi Positif Berlebih |
+| `skenario_b_steps100_fold2_seed1` | B | 100 | 2 | 1 | 0.3263 | 0.4921 | 0.3879 | 0.5630 | 184,814 | 64.46% | Prediksi Positif Berlebih |
+| `skenario_b_steps100_fold2_seed2` | B | 100 | 2 | 2 | 0.2810 | 0.4387 | 0.3326 | 0.5032 | 235,667 | 82.20% | Prediksi Positif Berlebih |
+| `skenario_b_steps300_fold0_seed0` | B | 300 | 0 | 0 | 0.0357 | 0.0689 | 0.0358 | 0.0691 | 15,221 | 5.31% | Normal |
+| `skenario_b_steps300_fold0_seed1` | B | 300 | 0 | 1 | 0.0125 | 0.0248 | 0.0126 | 0.0249 | 9,997 | 3.49% | Normal |
+| `skenario_b_steps300_fold0_seed2` | B | 300 | 0 | 2 | 0.0069 | 0.0138 | 0.0070 | 0.0139 | 33,831 | 11.80% | Normal |
+| `skenario_b_steps300_fold1_seed0` | B | 300 | 1 | 0 | 0.1287 | 0.2281 | 0.1437 | 0.2529 | 23,284 | 8.12% | Normal |
+| `skenario_b_steps300_fold1_seed1` | B | 300 | 1 | 1 | 0.0754 | 0.1402 | 0.0780 | 0.1454 | 12,965 | 4.52% | Normal |
+| `skenario_b_steps300_fold1_seed2` | B | 300 | 1 | 2 | 0.0841 | 0.1552 | 0.0930 | 0.1702 | 9,800 | 3.42% | Normal |
+| `skenario_b_steps300_fold2_seed0` | B | 300 | 2 | 0 | 0.0945 | 0.1727 | 0.1147 | 0.2079 | 49,662 | 17.32% | Normal |
+| `skenario_b_steps300_fold2_seed1` | B | 300 | 2 | 1 | 0.1499 | 0.2608 | 0.1878 | 0.3175 | 95,845 | 33.43% | Normal |
+| `skenario_b_steps300_fold2_seed2` | B | 300 | 2 | 2 | 0.1319 | 0.2331 | 0.1585 | 0.2748 | 61,540 | 21.46% | Normal |
+
+---
+
+### 2.4 Perbandingan Sistematis: Pilot Fase 1 (20 Langkah) vs Fase 1b (100 & 300 Langkah)
+
+> [!NOTE]
+> **Catatan Metodologi & Lingkungan Komparasi**:
+> - **Data Pilot Fase 1**: Bersumber dari [`docs/laporan/2026-11-10_pilot-hasil.md`](file:///C:/Users/ADMIN/fase1b_analisis/docs/laporan/2026-11-10_pilot-hasil.md) (20 langkah gradien). Informasi perangkat keras pada baris 14 laporan pilot mencatat: *"Google Colab GPU (Tesla T4 15 GB, Driver NVIDIA, PyTorch 2.14.1+cu130, CUDA)"*.
+> - **Data Fase 1b Eksploratori**: Bersumber dari `evaluasi_fase1b.json` (100 dan 300 langkah gradien). Informasi perangkat keras pada field `hardware_info` mencatat: `device_type: "cuda"`, `gpu_name: "Tesla T4"`, `gpu_count: 1`, `cuda_version: "13.0"`. Versi PyTorch sesi Colab tidak terekam dalam JSON tersebut.
+> - **Baseline Pembanding**: Ambang univariat Otsu B01/B03 dan Prediktor Konstan dihitung secara deterministik pada mozaik resolusi penuh $460 \times 640$ yang sama.
 
 | Kejadian Uji (Lipatan) | Model / Metode | Sumber Data | IoU Skenario (i) (mean ± std) | IoU Skenario (ii) (mean ± std) |
 |---|---|---|---|---|
@@ -152,7 +213,7 @@ Semua angka di bawah ini diekstraksi secara terprogram dari `D:\upwind_data\fase
 
 ---
 
-### 2.4 Eksperimen E2: Rekalibrasi Statistik BatchNorm pada Citra Himawari Tanpa Label
+### 2.5 Eksperimen E2: Rekalibrasi Statistik BatchNorm pada Citra Himawari Tanpa Label
 
 Eksperimen E2 merekalibrasi buffer BatchNorm (`running_mean` dan `running_var`) model pralatih SmokeViz tanpa memperbarui satupun bobot atau bias konvolusi.
 - **E2a (Domain-Adapted)**: Menggunakan 12 patch tanpa label dari **adegan latih** pada lipatan LOEO (evaluasi *out-of-distribution* temporal adegan uji).
@@ -175,11 +236,16 @@ Eksperimen E2 merekalibrasi buffer BatchNorm (`running_mean` dan `running_var`) 
 
 ---
 
-### 2.5 Eksperimen E3: Pertukaran Buffer BatchNorm dari SmokeViz ke Model Fine-tune Pilot
+### 2.6 Eksperimen E3: Pertukaran Buffer BatchNorm dari SmokeViz ke Model Fine-tune Pilot B
 
-Eksperimen E3 menguji kebalikannya: menyalin seluruh buffer BatchNorm (`running_mean`, `running_var`) dari checkpoint pralatih SmokeViz ke model Skenario B fine-tune pilot, sementara bobot dan bias konvolusional model fine-tune tetap dipertahankan 100% utuh.
+> [!NOTE]
+> **Keterangan Status Dampak Swap `[Usulan Pelaporan]`**:
+> Ambang berikut adalah kategori deskriptif `[Usulan pelaporan]` yang ditetapkan penulis laporan:
+> - *Runtuh Masif (Kolaps ke Semua 1)*: $\Delta \text{IoU(i)} < -0{,}30$ disertai fraksi prediksi $>98\%$.
+> - *Penurunan Moderat*: $-0{,}30 \le \Delta \text{IoU(i)} < -0{,}01$.
+> - *Tidak Berubah (Sudah Jenuh)*: $|\Delta \text{IoU(i)}| \le 0{,}015$.
 
-| Lipatan | Seed | Model B Pilot Asli IoU (i) | E3 Buffer Swap IoU (i) | Selisih E3 vs B Pilot | Model B Pilot IoU (ii) | E3 Buffer Swap IoU (ii) | Pred Frac Asli (%) | Pred Frac E3 (%) | Status Dampak Swap |
+| Lipatan | Seed | Model B Pilot Asli IoU (i) | E3 Buffer Swap IoU (i) | Selisih E3 vs B Pilot | Model B Pilot IoU (ii) | E3 Buffer Swap IoU (ii) | Pred Frac Asli (%) | Pred Frac E3 (%) | Status Dampak Swap [Usulan] |
 |---|---|---|---|---|---|---|---|---|---|
 | Lipatan 0 | Seed 0 | 0.0504 | 0.0286 | -0.0218 | 0.0568 | 0.0303 | 39.02% | 100.00% | Penurunan Moderat |
 | Lipatan 0 | Seed 1 | 0.0428 | 0.0141 | -0.0287 | 0.0477 | 0.0157 | 46.28% | 11.05% | Penurunan Moderat |
@@ -193,7 +259,7 @@ Eksperimen E3 menguji kebalikannya: menyalin seluruh buffer BatchNorm (`running_
 
 ---
 
-### 2.6 Durasi Waktu Komputasi Nyata GPU (Google Colab Tesla T4)
+### 2.7 Durasi Waktu Komputasi Nyata GPU (Google Colab Tesla T4)
 
 Angka durasi bersumber langsung dari field `durasi_detik`, `durasi_loop_pelatihan_detik`, dan `detik_per_langkah_pelatihan` pada manifest JSON hasil eksekusi Colab T4.
 
@@ -219,30 +285,38 @@ Angka durasi bersumber langsung dari field `durasi_detik`, `durasi_loop_pelatiha
 
 ## 3. Pembahasan Temuan Negatif dan Evaluasi Hipotesis
 
-### 3.1 Mengapa Skenario B Mengalami Penurunan pada 100 dan 300 Langkah?
-Pada laporan pilot, keunggulan Skenario B di 20 langkah pada 14 September 2019 (IoU $0{,}5885$) sempat diasumsikan sebagai indikasi keberhasilan fine-tuning. Namun, hasil E1 Fase 1b menunjukkan bahwa ketika langkah gradien dinaikkan menjadi 100 dan 300 langkah, IoU Skenario B pada adegan tersebut **anjlok ke $0{,}0956$ dan $0{,}0961$**.
-- **Analisis Kritis**: Pada data latih LOEO Lipatan 1, model hanya dilatih pada 12 patch dari adegan 5 September 2019 (asap tipis) dan 23 Oktober 2026 (Himawari-9). Melatih model selama 100 hingga 300 langkah dengan learning rate $10^{-4}$ pada 12 patch menyebabkan bobot konvolusi mengalami *overfitting* ekstrem terhadap lanskap spesifik patch tersebut, sehingga menghancurkan fitur spasial umum yang semula dipelajari saat pralatih SmokeViz.
-- **Keterbatasan Pelatihan dengan Label Ragu = 0**: Pelatihan menggunakan skenario `ragu_bukan`, di mana piksel dengan ketidaksepakatan anotator dilatih sebagai bukan asap (0). Pelatihan yang berkepanjangan (300 langkah) memaksa model menekan prediksi pada daerah tepi asap yang kabur, menyebabkan model menjadi terlalu konservatif pada adegan kebakaran masif (fraksi prediksi positif hanya $5{,}35\%$, padahal GT positif adalah $21{,}31\%$).
+### 3.1 Penurunan Metrik Uji Skenario B pada 100 dan 300 Langkah
+Pada laporan pilot, keunggulan Skenario B di 20 langkah pada 14 September 2019 (IoU(i) $0{,}5885$) sempat diasumsikan sebagai indikasi awal keberhasilan adaptasi bobot. Namun, hasil E1 Fase 1b menunjukkan bahwa ketika langkah gradien dinaikkan menjadi 100 dan 300 langkah, IoU Skenario B pada adegan tersebut turun ke kisaran **$0{,}0956$ dan $0{,}0961$**.
+- **Fakta Data Pelatihan**:
+  - Pelatihan LOEO Lipatan 1 hanya memproses 12 patch latih (dari adegan 5 September 2019 dan 23 Oktober 2026).
+  - Dengan ukuran batch 16, 1 langkah gradien setara dengan 1 epoch pemrosesan penuh seluruh patch latih.
+  - Model pada 100 langkah hanya memprediksi **4,95%** positif, dan pada 300 langkah hanya **5,35%** positif, sedangkan ground truth memuat **21,31%** piksel asap (sumber: label kebenaran mozaik 14 Sep 2019 skenario i).
+- **Penjelasan Dugaan `[Asumsi]` (Belum Diuji)**:
+  - Dugaan bahwa penurunan ini dipicu oleh *overfitting* ekstrem terhadap tampilan patch latih atau penekanan prediksi akibat perlakuan label ragu sebagai bukan asap (0) adalah **`[Asumsi]` yang belum diverifikasi**. Evaluasi berkala selama pelatihan tidak dilakukan sehingga kurva generalisasi latih vs validasi tidak tersedia untuk memverifikasi mekanisme tersebut secara mandiri.
+  - Selain itu, kemungkinan adanya perbedaan konfigurasi atau perilaku antara jalur kode pelatihan Fase 1b (`latih_himawari_langkah`) dan jalur kode pilot (`jalankan_finetune_b`) belum dapat disingkirkan.
 
-### 3.2 Interpretasi E2 dan E3 terhadap Dinamika BatchNorm
-Hasil E2a membuktikan bahwa memulihkan performa zero-shot dari kolaps ke $0{,}50 - 0{,}55$ IoU pada 14 September 2019 **tidak membutuhkan pelatihan bobot konvolusi sama sekali**. Cukup dengan mengadaptasi statistik berjalan `running_mean` dan `running_var` melalui forward pass tanpa label, model zero-shot dapat menggeser skala logit keluar dari wilayah saturasi fungsi Sigmoid.
-Sebaliknya, hasil E3 membuktikan bahwa model Skenario B fine-tune pilot akan **kehilangan seluruh kemampuannya** jika buffer BatchNorm-nya dipaksa kembali ke statistik sensor GOES SmokeViz.
-- **Kesimpulan [Asumsi]**: Fenomena ini mendukung hipotesis bahwa pergeseran domain sensorik (GOES ke Himawari) menciptakan *domain shift* distribusi intensitas piksel yang sangat kuat. Penyesuaian statistik normalisasi lapisan (*batch normalization*) adalah faktor dominan penentu keberhasilan inferensi, melebihi kontribusi adaptasi bobot fitur pada data latih kecil.
-
----
-
-## 4. Keterbatasan Ilmiah
-
-1. **Ukuran Sampel Sangat Terbatas**: Evaluasi dilakukan hanya pada 3 adegan fisik Kalimantan Tengah. Generalisasi lintas pulau, musim, atau sensor satelit lain belum teruji.
-2. **Kelemahan Model Pralatih SmokeViz Asli**: Hasil E0 mengungkap bahwa model pralatih SmokeViz memiliki performa yang rendah (IoU validasi rata-rata hanya $0{,}2733$), dengan variansi antar-seed yang sangat lebar (Seed 1 kolaps ke IoU $0{,}1505$). Memulai transfer learning dari model fondasi yang lemah membatasi performa hilir.
-3. **E2b Bersifat Transduktif**: Rekalibrasi E2b menggunakan citra adegan uji tanpa label. Meskipun berhasil mereduksi saturasi logit pada adegan 23 Oktober 2026 (IoU(i) melonjak ke $0{,}35 - 0{,}37$), metode ini tidak memenuhi asumsi pemisahan data temporal murni (*inductive learning*), sehingga hanya berfungsi sebagai uji diagnostik batas atas teoritis.
-4. **Ketiadaan Jaminan Determinisme Penuh**: PyTorch pada arsitektur CUDA GPU memperkenalkan sedikit nondeterminisme pada operasi konvolusi atomik (`torch.backends.cudnn.deterministic` tidak diaktifkan penuh untuk efisiensi kecepatan komputasi).
+### 3.2 Evaluasi Diamati terhadap Dinamika BatchNorm (E2 dan E3)
+- Pada Lipatan 1 (`2019-09-14`), E2a menunjukkan bahwa pembaruan parameter non-latih `running_mean` dan `running_var` tanpa mengubah satupun bobot konvolusi mampu menaikkan IoU zero-shot Skenario C dari tingkat saturasi $0{,}2131$ ke kisaran $0{,}5040 - 0{,}5513$. Namun, nilai ini berada pada level yang setara dengan baseline univariat sederhana Otsu B01 ($0{,}4802$), bukan keunggulan model representasi tinggi.
+- Pada Lipatan 0 dan 2, E2a tidak memberikan perbaikan (pada Lipatan 2, IoU justru turun pada ketiga seed).
+- Pada E3, pertukaran buffer BatchNorm model Skenario B fine-tune pilot dengan buffer SmokeViz (GOES) menurunkan performa Lipatan 1 secara drastis ke $0{,}2160$ dan $0{,}2132$ dengan fraksi prediksi asap $>98\%$. Namun, karena ketiadaan kontrol terisolasi, hasil E3 tidak dapat memisahkan secara definitif apakah degradasi ini spesifik akibat domain sensor atau sekadar ketidakcocokan umum antara bobot konvolusi yang telah diubah dengan statistik lapisan yang tidak berpasangan.
+- **Status Hipotesis `[Asumsi]`**: Data empiris E2 dan E3 konsisten dengan hipotesis bahwa normalisasi lapisan memainkan peran penting dalam pergeseran skala logit inferensi antar-sensor, tetapi penjelasan kausal bahwa keunggulan Skenario B sepenuhnya didorong oleh BatchNorm tetap berstatus **`[Asumsi]` yang belum teruji tuntas**.
 
 ---
 
-## 5. Ringkasan Status Dokumen Proyek
+## 4. Keterbatasan Ilmiah dan Metodologis
+
+1. **Ukuran Sampel Sangat Terbatas**: Evaluasi dilakukan hanya pada 3 adegan fisik Kalimantan Tengah. Generalisasi lintas pulau, musim, atau sensor satelit lain tidak diuji.
+2. **Kinerja Pralatih SmokeViz Asli Rendah**: Hasil E0 mendokumentasikan bahwa model pralatih SmokeViz memiliki IoU validasi rata-rata hanya $0{,}2733 \pm 0{,}1065$, dengan seed 1 ($0{,}1505$) berada di bawah prediktor konstan sepele ($0{,}2341$).
+3. **E2b Bersifat Transduktif**: Rekalibrasi E2b menggunakan citra adegan uji tanpa label. Metode ini tidak memenuhi asumsi pemisahan data temporal murni (*inductive learning*), sehingga hanya berfungsi sebagai uji diagnostik batas atas teoritis.
+4. **Determinisme GPU Tidak Dijamin**: Pada lingkungan GPU Colab (CUDA), determinisme penuh tidak dijamin dan tidak diuji.
+5. **Perbedaan Jalur Kode Pelatihan**: Jalur kode pelatihan Fase 1b (`latih_himawari_langkah`) dibangun secara modular terpisah dari fungsi pelatihan pilot (`jalankan_finetune_b` di `pilot/latih.py`). Penurunan performa Skenario B pada Lipatan 1 dari $0{,}5885$ (20 langkah, pilot) ke $\sim 0{,}096$ (100 dan 300 langkah, Fase 1b) belum dapat dipisahkan secara definitif antara faktor durasi langkah optimasi vs potensi perbedaan jalur kode atau lingkungan eksekusi, karena belum ada uji reproduksi 20 langkah pada modul Fase 1b.
+
+---
+
+## 5. Ringkasan Status Dokumen Proyek dan Rekomendasi Bersyarat
 
 - **Status Hipotesis 1 di [`docs/ROADMAP.md`](file:///C:/Users/ADMIN/fase1b_analisis/docs/ROADMAP.md)**: Tetap berstatus **BELUM DIUJI** untuk perbandingan multi-bingkai vs satu-bingkai (Fase 1b hanya menguji satu-bingkai RGB statis pada berbagai anggaran langkah).
-- **Rekomendasi Fase Berikutnya**:
-  1. Menghentikan penambahan langkah gradien pada model satu-bingkai RGB sederhana dengan 12 patch latih (terbukti tidak menyelesaikan masalah domain shift dan memicu overfitting).
-  2. Memprioritaskan perbaikan representasi multi-spektral (menambahkan kanal inframerah termal / perbedaan suhu kecerahan) dan fitur multi-temporal (alur waktu) sebelum melatih model segmentasi yang lebih besar.
+- **Opsi Tindak Lanjut Fase Berikutnya `[Usulan desain]` (Belum Diuji)**:
+  1. `[Usulan desain]` Menjalankan uji reproduksi terkontrol 20 langkah gradien menggunakan modul Fase 1b (`latih_himawari_langkah`) untuk Skenario A dan B (3 lipatan $\times$ 3 seed) guna memverifikasi apakah penurunan performa pada 100/300 langkah murni akibat durasi optimasi atau akibat perbedaan perilaku jalur kode terhadap skrip pilot.
+  2. `[Usulan desain]` Mempertimbangkan opsi untuk tidak mengandalkan penambahan langkah gradien semata pada model satu-bingkai RGB sederhana dengan 12 patch latih, mengingat data eksploratori menunjukkan penurunan nilai pada Lipatan 1 dan ketiadaan keunggulan terhadap Otsu univariat pada Lipatan 0 dan 2.
+  3. `[Usulan desain]` Mengevaluasi kelayakan penambahan fitur masukan di luar 3 kanal RGB statis (seperti kanal inframerah termal / perbedaan suhu kecerahan, atau fitur urutan waktu multi-bingkai) sebagai alternatif yang belum diuji dalam mengatasi pemisahan asap dan pergeseran domain sensorik.
