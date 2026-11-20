@@ -4,6 +4,7 @@ Menguji fungsi kalkulasi statistik, aggregasi, verifikasi konsistensi metrik,
 dan pembuatan tabel menggunakan data sintetis kecil.
 """
 
+import json
 import math
 import sys
 import unittest
@@ -236,6 +237,82 @@ class TestAnalisisFase1b(unittest.TestCase):
         self.assertIn("Skenario A (100 lk)", tbl)
         self.assertIn("Lipatan 0", tbl)
         self.assertIn("2.5300 ± 0.0707", tbl)
+
+    def test_angka_kunci_narasi_fase1b(self):
+        """Memeriksa angka-angka kunci narasi laporan Fase 1b terhadap evaluasi_fase1b.json.
+
+        Angka yang diuji:
+        1. E2a fold 0, 1, 2 IoU(i) per seed (9 nilai).
+        2. E3 fold 1 dan fold 2 IoU(i) per seed (6 nilai).
+        3. Fraksi prediksi positif Skenario B fold 1 mean pada 100 dan 300 langkah (2 nilai).
+        Toleransi: 4 desimal (places=4).
+        """
+        json_path = Path(r"D:\upwind_data\fase1b_hasil\evaluasi_fase1b.json")
+        if not json_path.exists():
+            raise unittest.SkipTest(
+                f"Berkas data {json_path} tidak ditemukan; melewatkan tes angka kunci narasi."
+            )
+
+        with open(json_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        # 1. E2a IoU(i) per seed (9 nilai)
+        expected_e2a = {
+            "fold0_seed0": 0.0419,
+            "fold0_seed1": 0.0525,
+            "fold0_seed2": 0.0427,
+            "fold1_seed0": 0.5040,
+            "fold1_seed1": 0.5513,
+            "fold1_seed2": 0.5291,
+            "fold2_seed0": 0.2357,
+            "fold2_seed1": 0.2486,
+            "fold2_seed2": 0.1683,
+        }
+        for k, exp in expected_e2a.items():
+            actual = data["e2a_domain_adapted"][k]["skenario_i_ragu_bukan"]["iou"]
+            self.assertAlmostEqual(
+                actual,
+                exp,
+                places=4,
+                msg=f"E2a IoU(i) untuk {k} ({actual:.4f}) tidak cocok dengan narasi ({exp:.4f})",
+            )
+
+        # 2. E3 IoU(i) per seed untuk fold 1 dan fold 2 (6 nilai)
+        expected_e3 = {
+            "fold1_seed0": 0.2160,
+            "fold1_seed1": 0.5331,
+            "fold1_seed2": 0.2132,
+            "fold2_seed0": 0.2441,
+            "fold2_seed1": 0.2443,
+            "fold2_seed2": 0.2441,
+        }
+        for k, exp in expected_e3.items():
+            actual = data["e3_buffer_swap"][k]["skenario_i_ragu_bukan"]["iou"]
+            self.assertAlmostEqual(
+                actual,
+                exp,
+                places=4,
+                msg=f"E3 IoU(i) untuk {k} ({actual:.4f}) tidak cocok dengan narasi ({exp:.4f})",
+            )
+
+        # 3. Fraksi prediksi positif B fold 1 mean pada 100 dan 300 langkah
+        expected_b_frac_mean = {
+            100: 0.0495,
+            300: 0.0535,
+        }
+        for steps, exp_mean in expected_b_frac_mean.items():
+            fracs = []
+            for seed in [0, 1, 2]:
+                r = data["e1_runs"][f"skenario_b_steps{steps}_fold1_seed{seed}"]
+                m = r["evaluasi"]["metrik"]["skenario_i_ragu_bukan"]
+                fracs.append((m["tp"] + m["fp"]) / m["total_valid"])
+            actual_mean = sum(fracs) / len(fracs)
+            self.assertAlmostEqual(
+                actual_mean,
+                exp_mean,
+                places=4,
+                msg=f"Fraksi prediksi B steps{steps} fold 1 mean ({actual_mean:.4f}) tidak cocok dengan narasi ({exp_mean:.4f})",
+            )
 
 
 if __name__ == "__main__":

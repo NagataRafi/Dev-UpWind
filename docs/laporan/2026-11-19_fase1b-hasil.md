@@ -28,7 +28,7 @@ Sesuai arahan pada [`docs/PROTOKOL_FASE_1B.md`](file:///C:/Users/ADMIN/fase1b_an
 > *"Apakah meningkatkan anggaran langkah gradien Himawari dari 20 langkah menjadi 100 langkah dan 300 langkah gradien (ekuivalen 100 dan 300 epoch pada batch size 16) mengubah perilaku konvergensi, fraksi prediksi, stabilitas antar-seed, serta nilai IoU/Dice pada Skenario A (dari nol) dan Skenario B (fine-tune)?"*
 
 - **Skenario A (Dari Nol)**:
-  - Pada pilot 20 langkah ([`docs/laporan/2026-11-10_pilot-hasil.md`](file:///C:/Users/ADMIN/fase1b_analisis/docs/laporan/2026-11-10_pilot-hasil.md) Bagian 2.3 Tabel Rincian, baris 81–86), tercatat per seed:
+  - Pada pilot 20 langkah ([`docs/laporan/2026-11-10_pilot-hasil.md`](file:///C:/Users/ADMIN/fase1b_analisis/docs/laporan/2026-11-10_pilot-hasil.md) Bagian 2.3 Tabel Pemeriksaan Fraksi Piksel yang Diprediksi Positif Asap pada Mosaik Uji, baris 102–107), tercatat per seed:
     - Lipatan 0 (`2019-09-05`): Seed 0 memprediksi 45,58% positif; Seed 1 memprediksi **99,99%** positif; Seed 2 memprediksi **99,63%** positif.
     - Lipatan 1 (`2019-09-14`): Seed 0 memprediksi **1,08%** positif; Seed 1 memprediksi **0,31%** positif (TP = 0); Seed 2 memprediksi 48,78% positif.
     Dengan definisi operasional deskriptif `[Usulan pelaporan]` bahwa "kolaps ke semua 1" adalah fraksi prediksi $>99{,}0\%$ dan "kolaps mendekati nol" adalah fraksi $<0{,}5\%$, pada pilot 20 langkah terdapat 2 dari 3 seed di Fold 0 yang mendekati semua 1, serta 1 seed di Fold 1 yang mendekati nol total (dan 1 seed mendekati nol di $1{,}08\%$).
@@ -57,7 +57,7 @@ Sesuai arahan pada [`docs/PROTOKOL_FASE_1B.md`](file:///C:/Users/ADMIN/fase1b_an
 - **Pengamatan Diagnostik E3 (Pertukaran Buffer BatchNorm dari GOES ke Model Fine-tune)**:
   - Ketika buffer BatchNorm model Skenario B pilot ditukar dengan buffer dari model pralatih SmokeViz:
     - Pada **Lipatan 1 (`2019-09-14`)**: Seed 0 dan seed 2 mengalami penurunan drastis ke IoU(i) $0{,}2160$ dan $0{,}2132$ dengan fraksi prediksi asap melonjak menjadi **98,68%** dan **99,95%** (saturasi hampir semua 1). Seed 1 turun lebih moderat dari $0{,}5939 \rightarrow 0{,}5331$ (prediksi 34,58%).
-    - Pada **Lipatan 0 dan Lipatan 2**: Model sebelum pertukaran memang sudah memiliki saturasi tinggi atau performa rendah, sehingga perubahannya kecil.
+    - Pada **Lipatan 0 (`2019-09-05`)**, fraksi prediksi asap B pilot asli adalah 39,02%, 46,28%, dan 16,25% (IoU(i) 0,0504; 0,0428; 0,0598), dan setelah pertukaran buffer SmokeViz melonjak ke 100,00%, 11,05%, dan 97,84% dengan penurunan IoU(i) masing-masing sebesar -0,0218, -0,0287, dan -0,0306. Hanya pada **Lipatan 2 (`2026-10-23`)** performa nyaris tidak berubah (selisih IoU(i) -0,0002; -0,0010; +0,0120) karena model sebelum pertukaran memang sudah mengalami saturasi prediksi tinggi (91,88% - 99,53%) dan setelah pertukaran mencapai 99,94% - 100,00%.
   - **Keterbatasan Kontrol E3 `[Asumsi]`**: Eksperimen E3 tidak memiliki perlakuan kontrol terisolasi (misalnya pertukaran buffer acak atau buffer permutasi). Oleh karena itu, penurunan performa pada E3 tidak dapat dipisahkan secara definitif antara efek distribusi sensor BatchNorm vs sekadar ketidakcocokan artifisial antara bobot konvolusi yang telah di-fine-tune dengan statistik lapisan yang tidak berpasangan.
 - **Kesimpulan Q2 `[Asumsi]`**: Data E2a dan E3 konsisten dengan hipotesis bahwa pergeseran parameter statistik BatchNorm berkontribusi pada saturasi inferensi zero-shot pada Lipatan 1. Namun, gagasan bahwa perbedaan performa Skenario B dan C pada pilot sebagian besar didorong oleh BatchNorm tetap berstatus sebagai **`[Asumsi]` yang belum teruji tuntas secara kausal**.
 
@@ -168,7 +168,7 @@ Semua angka di bawah ini diekstraksi secara terprogram dari `D:\upwind_data\fase
 
 > [!NOTE]
 > **Catatan Metodologi & Lingkungan Komparasi**:
-> - **Data Pilot Fase 1**: Bersumber dari [`docs/laporan/2026-11-10_pilot-hasil.md`](file:///C:/Users/ADMIN/fase1b_analisis/docs/laporan/2026-11-10_pilot-hasil.md) (20 langkah gradien). Informasi perangkat keras pada baris 14 laporan pilot mencatat: *"Google Colab GPU (Tesla T4 15 GB, Driver NVIDIA, PyTorch 2.14.1+cu130, CUDA)"*.
+> - **Data Pilot Fase 1**: Bersumber dari [`docs/laporan/2026-11-10_pilot-hasil.md`](file:///C:/Users/ADMIN/fase1b_analisis/docs/laporan/2026-11-10_pilot-hasil.md) (20 langkah gradien). Informasi perangkat keras pada baris 12 laporan pilot mencatat: *"Google Colab GPU (Tesla T4 15 GB, Driver NVIDIA, PyTorch 2.14.1+cu130, CUDA)"*.
 > - **Data Fase 1b Eksploratori**: Bersumber dari `evaluasi_fase1b.json` (100 dan 300 langkah gradien). Informasi perangkat keras pada field `hardware_info` mencatat: `device_type: "cuda"`, `gpu_name: "Tesla T4"`, `gpu_count: 1`, `cuda_version: "13.0"`. Versi PyTorch sesi Colab tidak terekam dalam JSON tersebut.
 > - **Baseline Pembanding**: Ambang univariat Otsu B01/B03 dan Prediktor Konstan dihitung secara deterministik pada mozaik resolusi penuh $460 \times 640$ yang sama.
 
@@ -292,13 +292,13 @@ Pada laporan pilot, keunggulan Skenario B di 20 langkah pada 14 September 2019 (
   - Dengan ukuran batch 16, 1 langkah gradien setara dengan 1 epoch pemrosesan penuh seluruh patch latih.
   - Model pada 100 langkah hanya memprediksi **4,95%** positif, dan pada 300 langkah hanya **5,35%** positif, sedangkan ground truth memuat **21,31%** piksel asap (sumber: label kebenaran mozaik 14 Sep 2019 skenario i).
 - **Penjelasan Dugaan `[Asumsi]` (Belum Diuji)**:
-  - Dugaan bahwa penurunan ini dipicu oleh *overfitting* ekstrem terhadap tampilan patch latih atau penekanan prediksi akibat perlakuan label ragu sebagai bukan asap (0) adalah **`[Asumsi]` yang belum diverifikasi**. Evaluasi berkala selama pelatihan tidak dilakukan sehingga kurva generalisasi latih vs validasi tidak tersedia untuk memverifikasi mekanisme tersebut secara mandiri.
+  - Dugaan bahwa penurunan ini dipicu oleh *overfitting* ekstrem terhadap tampilan patch latih atau penekanan prediksi akibat perlakuan label ragu sebagai bukan asap (0) adalah **`[Asumsi]` yang belum diverifikasi**. Evaluasi berkala pada data uji atau validasi tidak dilakukan selama pelatihan; kurva loss latih tersedia (lampiran).
   - Selain itu, kemungkinan adanya perbedaan konfigurasi atau perilaku antara jalur kode pelatihan Fase 1b (`latih_himawari_langkah`) dan jalur kode pilot (`jalankan_finetune_b`) belum dapat disingkirkan.
 
 ### 3.2 Evaluasi Diamati terhadap Dinamika BatchNorm (E2 dan E3)
 - Pada Lipatan 1 (`2019-09-14`), E2a menunjukkan bahwa pembaruan parameter non-latih `running_mean` dan `running_var` tanpa mengubah satupun bobot konvolusi mampu menaikkan IoU zero-shot Skenario C dari tingkat saturasi $0{,}2131$ ke kisaran $0{,}5040 - 0{,}5513$. Namun, nilai ini berada pada level yang setara dengan baseline univariat sederhana Otsu B01 ($0{,}4802$), bukan keunggulan model representasi tinggi.
 - Pada Lipatan 0 dan 2, E2a tidak memberikan perbaikan (pada Lipatan 2, IoU justru turun pada ketiga seed).
-- Pada E3, pertukaran buffer BatchNorm model Skenario B fine-tune pilot dengan buffer SmokeViz (GOES) menurunkan performa Lipatan 1 secara drastis ke $0{,}2160$ dan $0{,}2132$ dengan fraksi prediksi asap $>98\%$. Namun, karena ketiadaan kontrol terisolasi, hasil E3 tidak dapat memisahkan secara definitif apakah degradasi ini spesifik akibat domain sensor atau sekadar ketidakcocokan umum antara bobot konvolusi yang telah diubah dengan statistik lapisan yang tidak berpasangan.
+- Pada E3, pertukaran buffer BatchNorm model Skenario B fine-tune pilot dengan buffer SmokeViz (GOES) menurunkan performa Lipatan 1 secara drastis ke $0{,}2160$ dan $0{,}2132$ dengan fraksi prediksi asap $>98\%$. Pada Lipatan 0, fraksi prediksi melonjak ke $100{,}00\%$, $11{,}05\%$, dan $97{,}84\%$ (IoU(i) turun masing-masing sebesar $-0{,}0218$, $-0{,}0287$, $-0{,}0306$), sedangkan hanya pada Lipatan 2 perubahan IoU(i) nyaris tidak bergeser (selisih $-0{,}0002$, $-0{,}0010$, $+0{,}0120$) karena memang sudah jenuh sejak model B asli ($91{,}88\% - 99{,}53\%$). Namun, karena ketiadaan kontrol terisolasi, hasil E3 tidak dapat memisahkan secara definitif apakah degradasi ini spesifik akibat domain sensor atau sekadar ketidakcocokan umum antara bobot konvolusi yang telah diubah dengan statistik lapisan yang tidak berpasangan.
 - **Status Hipotesis `[Asumsi]`**: Data empiris E2 dan E3 konsisten dengan hipotesis bahwa normalisasi lapisan memainkan peran penting dalam pergeseran skala logit inferensi antar-sensor, tetapi penjelasan kausal bahwa keunggulan Skenario B sepenuhnya didorong oleh BatchNorm tetap berstatus **`[Asumsi]` yang belum teruji tuntas**.
 
 ---
@@ -310,6 +310,10 @@ Pada laporan pilot, keunggulan Skenario B di 20 langkah pada 14 September 2019 (
 3. **E2b Bersifat Transduktif**: Rekalibrasi E2b menggunakan citra adegan uji tanpa label. Metode ini tidak memenuhi asumsi pemisahan data temporal murni (*inductive learning*), sehingga hanya berfungsi sebagai uji diagnostik batas atas teoritis.
 4. **Determinisme GPU Tidak Dijamin**: Pada lingkungan GPU Colab (CUDA), determinisme penuh tidak dijamin dan tidak diuji.
 5. **Perbedaan Jalur Kode Pelatihan**: Jalur kode pelatihan Fase 1b (`latih_himawari_langkah`) dibangun secara modular terpisah dari fungsi pelatihan pilot (`jalankan_finetune_b` di `pilot/latih.py`). Penurunan performa Skenario B pada Lipatan 1 dari $0{,}5885$ (20 langkah, pilot) ke $\sim 0{,}096$ (100 dan 300 langkah, Fase 1b) belum dapat dipisahkan secara definitif antara faktor durasi langkah optimasi vs potensi perbedaan jalur kode atau lingkungan eksekusi, karena belum ada uji reproduksi 20 langkah pada modul Fase 1b.
+6. **Ketidakpastian Versi PyTorch Antar-Sesi**: Laporan pilot mencatat lingkungan eksekusi PyTorch 2.14.1+cu130 (baris 12), sedangkan manifest Fase 1b hanya mencatat CUDA 13.0 tanpa merekam string versi PyTorch terpasang. Kemungkinan perbedaan versi minor runtime Colab antar-sesi (November 2026) merupakan faktor pembaur potensial yang tidak dapat dieliminasi secara retrospektif.
+7. **Perbedaan Learning Rate Antar-Skenario**: Skenario A dilatih dengan *learning rate* $1\times 10^{-3}$ sedangkan Skenario B menggunakan $1\times 10^{-4}$ (tercatat pada field `learning_rate` di `e1_runs` dalam `evaluasi_fase1b.json`). Akibatnya, perbandingan performa Skenario A vs B tidak semata-mata mengisolasi efek bobot pralatih, melainkan terbaur dengan laju konvergensi yang berbeda.
+8. **Anomali Loss Latih Awal**: Loss latih awal pada langkah pertama untuk Skenario B berada di rentang $0{,}6963 - 0{,}9308$, tidak lebih rendah dibandingkan Skenario A ($0{,}6894 - 0{,}7877$). Penyebab mengapa bobot pralatih SmokeViz tidak menghasilkan nilai fungsi objektif awal yang lebih rendah pada citra Himawari belum dapat dijelaskan dari data yang tersedia.
+9. **Kesenjangan Nilai Latih vs Uji Skenario A**: Pada 300 langkah, loss latih Skenario A mencapai nilai sangat rendah yaitu $0{,}0402 - 0{,}0597$, sedangkan IoU(i) pada adegan uji tetap berada di kisaran $0{,}0395 - 0{,}2746$. Pola ini konsisten dengan adanya jarak yang besar antara performa latih dan performa uji (*generalization gap*), namun karena ketiadaan evaluasi validasi berkala selama pelatihan, dugaan mengenai mekanisme *overfitting* tetap berstatus **`[Asumsi]`**.
 
 ---
 
@@ -320,3 +324,55 @@ Pada laporan pilot, keunggulan Skenario B di 20 langkah pada 14 September 2019 (
   1. `[Usulan desain]` Menjalankan uji reproduksi terkontrol 20 langkah gradien menggunakan modul Fase 1b (`latih_himawari_langkah`) untuk Skenario A dan B (3 lipatan $\times$ 3 seed) guna memverifikasi apakah penurunan performa pada 100/300 langkah murni akibat durasi optimasi atau akibat perbedaan perilaku jalur kode terhadap skrip pilot.
   2. `[Usulan desain]` Mempertimbangkan opsi untuk tidak mengandalkan penambahan langkah gradien semata pada model satu-bingkai RGB sederhana dengan 12 patch latih, mengingat data eksploratori menunjukkan penurunan nilai pada Lipatan 1 dan ketiadaan keunggulan terhadap Otsu univariat pada Lipatan 0 dan 2.
   3. `[Usulan desain]` Mengevaluasi kelayakan penambahan fitur masukan di luar 3 kanal RGB statis (seperti kanal inframerah termal / perbedaan suhu kecerahan, atau fitur urutan waktu multi-bingkai) sebagai alternatif yang belum diuji dalam mengatasi pemisahan asap dan pergeseran domain sensorik.
+
+---
+
+## 6. Lampiran: Log Loss Pelatihan Skenario A dan B (36 Run)
+
+Data diekstrak secara terprogram dari 36 berkas log CSV di `D:\upwind_data\fase1b_hasil\logs\log_loss_epoch_skenario_*.csv`. Struktur kolom pada setiap berkas log adalah: `['epoch', 'step', 'train_loss', 'lr', 'timestamp']`.
+
+Tabel berikut menyajikan loss awal (langkah 1), loss akhir (langkah 100 atau 300), rata-rata 10 langkah terakhir, serta pengamatan tren visualnya:
+
+| Run ID | Loss Awal | Loss Akhir | Rata-rata 10 Lk Akhir | Tren Terlihat |
+|---|:---:|:---:|:---:|:---:|
+| `skenario_a_steps100_fold0_seed0` | 0.7110 | 0.0874 | 0.0949 | Turun |
+| `skenario_a_steps100_fold0_seed1` | 0.7149 | 0.0934 | 0.0984 | Turun |
+| `skenario_a_steps100_fold0_seed2` | 0.6894 | 0.0948 | 0.1014 | Turun |
+| `skenario_a_steps100_fold1_seed0` | 0.7594 | 0.1015 | 0.1026 | Turun |
+| `skenario_a_steps100_fold1_seed1` | 0.7337 | 0.0827 | 0.0933 | Turun |
+| `skenario_a_steps100_fold1_seed2` | 0.7379 | 0.0930 | 0.0959 | Turun |
+| `skenario_a_steps100_fold2_seed0` | 0.7803 | 0.1153 | 0.1191 | Turun |
+| `skenario_a_steps100_fold2_seed1` | 0.7877 | 0.1032 | 0.1152 | Turun |
+| `skenario_a_steps100_fold2_seed2` | 0.7505 | 0.1070 | 0.1091 | Turun |
+| `skenario_a_steps300_fold0_seed0` | 0.7110 | 0.0402 | 0.0406 | Turun |
+| `skenario_a_steps300_fold0_seed1` | 0.7149 | 0.0426 | 0.0412 | Turun |
+| `skenario_a_steps300_fold0_seed2` | 0.6894 | 0.0485 | 0.0487 | Turun |
+| `skenario_a_steps300_fold1_seed0` | 0.7594 | 0.0433 | 0.0463 | Turun |
+| `skenario_a_steps300_fold1_seed1` | 0.7337 | 0.0428 | 0.0423 | Turun |
+| `skenario_a_steps300_fold1_seed2` | 0.7379 | 0.0419 | 0.0426 | Turun |
+| `skenario_a_steps300_fold2_seed0` | 0.7803 | 0.0523 | 0.0542 | Turun |
+| `skenario_a_steps300_fold2_seed1` | 0.7877 | 0.0506 | 0.0517 | Turun |
+| `skenario_a_steps300_fold2_seed2` | 0.7505 | 0.0597 | 0.0588 | Turun |
+| `skenario_b_steps100_fold0_seed0` | 0.7111 | 0.3818 | 0.3964 | Turun |
+| `skenario_b_steps100_fold0_seed1` | 0.7454 | 0.4079 | 0.4167 | Turun |
+| `skenario_b_steps100_fold0_seed2` | 0.6963 | 0.3721 | 0.3784 | Turun |
+| `skenario_b_steps100_fold1_seed0` | 0.8676 | 0.4475 | 0.4585 | Turun |
+| `skenario_b_steps100_fold1_seed1` | 0.8729 | 0.4908 | 0.4957 | Turun |
+| `skenario_b_steps100_fold1_seed2` | 0.8631 | 0.4464 | 0.4520 | Turun |
+| `skenario_b_steps100_fold2_seed0` | 0.8495 | 0.4555 | 0.4836 | Turun |
+| `skenario_b_steps100_fold2_seed1` | 0.9308 | 0.4989 | 0.5013 | Turun |
+| `skenario_b_steps100_fold2_seed2` | 0.8576 | 0.4683 | 0.4887 | Turun |
+| `skenario_b_steps300_fold0_seed0` | 0.7111 | 0.2229 | 0.2296 | Turun |
+| `skenario_b_steps300_fold0_seed1` | 0.7454 | 0.2207 | 0.2268 | Turun |
+| `skenario_b_steps300_fold0_seed2` | 0.6963 | 0.2236 | 0.2255 | Turun |
+| `skenario_b_steps300_fold1_seed0` | 0.8676 | 0.3087 | 0.3106 | Turun |
+| `skenario_b_steps300_fold1_seed1` | 0.8729 | 0.2654 | 0.2717 | Turun |
+| `skenario_b_steps300_fold1_seed2` | 0.8631 | 0.2813 | 0.2821 | Turun |
+| `skenario_b_steps300_fold2_seed0` | 0.8495 | 0.3019 | 0.3020 | Turun |
+| `skenario_b_steps300_fold2_seed1` | 0.9308 | 0.3102 | 0.3130 | Turun |
+| `skenario_b_steps300_fold2_seed2` | 0.8576 | 0.3257 | 0.3247 | Turun |
+
+> [!NOTE]
+> **Catatan Pengamatan Tren Loss Latih `[Asumsi]`**:
+> - Seluruh 36 run menunjukkan tren penurunan (*turun*) yang konsisten dari langkah awal ke langkah akhir. Pada 300 langkah, loss latih Skenario A mencapai rentang $0{,}0402 - 0{,}0597$ dan Skenario B mencapai $0{,}2207 - 0{,}3257$.
+> - Namun, karena perulangan pelatihan Fase 1b tidak mengevaluasi metrik pada himpunan uji atau validasi secara berkala (hanya evaluasi akhir), fenomena penurunan loss latih ini tidak serta merta menunjukkan terjadinya *overfitting*. Dugaan penurunan performa akibat spesialisasi berlebih terhadap 12 patch latih tetap berstatus **`[Asumsi]`** yang belum teruji tuntas.
