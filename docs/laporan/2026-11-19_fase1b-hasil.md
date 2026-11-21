@@ -33,9 +33,9 @@ Sesuai arahan pada [`docs/PROTOKOL_FASE_1B.md`](file:///C:/Users/ADMIN/fase1b_an
     - Lipatan 1 (`2019-09-14`): Seed 0 memprediksi **1,08%** positif; Seed 1 memprediksi **0,31%** positif (TP = 0); Seed 2 memprediksi 48,78% positif.
     Dengan definisi operasional deskriptif `[Usulan pelaporan]` bahwa "kolaps ke semua 1" adalah fraksi prediksi $>99{,}0\%$ dan "kolaps mendekati nol" adalah fraksi $<0{,}5\%$, pada pilot 20 langkah terdapat 2 dari 3 seed di Fold 0 yang mendekati semua 1, serta 1 seed di Fold 1 yang mendekati nol total (dan 1 seed mendekati nol di $1{,}08\%$).
   - Pada Fase 1b (100 dan 300 langkah):
-    - Pada 100 langkah, fraksi prediksi Skenario A berada pada rentang $0{,}58\% - 78{,}21\%$ (tidak ada run yang $>99{,}0\%$ atau $<0{,}5\%$).
-    - Namun pada 300 langkah Lipatan 0 Seed 2, fraksi prediksi positif turun drastis menjadi **0,04%** (hanya 118 piksel diprediksi positif), yang memenuhi kriteria kolaps mendekati nol.
-    - Dari sisi performa segmentasi, IoU Skenario A tetap rendah dan tidak mampu menandingi baseline univariat Otsu B01. Pada Lipatan 0 (`2019-09-05`), IoU(i) rata-rata adalah $0{,}0451 \pm 0{,}0324$ (100 langkah) dan $0{,}0395 \pm 0{,}0085$ (300 langkah), di bawah Otsu B01 ($0{,}0770$). Pada Lipatan 2 (`2026-10-23`), model memprediksi positif $64{,}5\% - 70{,}5\%$ dengan IoU(i) $\approx 0{,}27$, di bawah Otsu B01 ($0{,}4082$) dan B03 ($0{,}4718$).
+    - Pada 100 langkah, fraksi prediksi Skenario A berada pada rentang $0{,}56\% - 79{,}48\%$ (tidak ada run yang $>99{,}0\%$ atau $<0{,}5\%$).
+    - Namun pada 300 langkah Lipatan 0, terdapat dua run yang memenuhi kriteria kolaps mendekati nol ($<0{,}5\%$): **Seed 1** dengan fraksi prediksi **0,14%** (404 piksel dari 286.720) dan **Seed 2** dengan fraksi prediksi **0,31%** (892 piksel dari 286.720).
+    - Dari sisi performa segmentasi, IoU Skenario A tetap rendah dan tidak mampu menandingi baseline univariat Otsu B01. Pada Lipatan 0 (`2019-09-05`), IoU(i) rata-rata adalah $0{,}0451 \pm 0{,}0324$ (100 langkah) dan $0{,}0395 \pm 0{,}0085$ (300 langkah), di bawah Otsu B01 ($0{,}0770$). Pada Lipatan 2 (`2026-10-23`), model memprediksi positif $59{,}14\% - 79{,}48\%$ (rata-rata $70{,}46\%$ pada 100 langkah dan $64{,}54\%$ pada 300 langkah) dengan IoU(i) $\approx 0{,}27$, di bawah Otsu B01 ($0{,}4082$) dan B03 ($0{,}4718$).
 - **Skenario B (Fine-tune Pralatih SmokeViz)**:
   - **Fakta Empiris Penurunan Nilai Uji**: Pada Lipatan 1 (`2019-09-14`), IoU(i) Skenario B turun tajam dari **$0{,}5885 \pm 0{,}0116$** (pada pilot 20 langkah) menjadi **$0{,}0956 \pm 0{,}0773$** (100 langkah) dan **$0{,}0961 \pm 0{,}0287$** (300 langkah).
   - Fraksi prediksi asap Skenario B pada Lipatan 1 berada di tingkat yang sangat rendah: rata-rata **4,95%** pada 100 langkah dan **5,35%** pada 300 langkah, berbanding terbalik dengan proporsi piksel asap kebenaran (*ground truth*) pada mozaik tersebut yaitu **21,31%** (sumber: label kebenaran mozaik 14 September 2019 skenario (i), di mana $P = 61.101$ piksel positif dari total valid $286.720$ piksel, tercatat di `docs/laporan/2026-11-10_pilot-hasil.md` Bagian 3.2 Tabel 2).
@@ -126,41 +126,41 @@ Semua angka di bawah ini diekstraksi secara terprogram dari `D:\upwind_data\fase
 | Run ID | Skenario | Langkah | Lipatan | Seed | IoU (i) | Dice (i) | IoU (ii) | Dice (ii) | Pred Asap (Piksel) | Fraksi Pred (%) | Status Degenerasi [Usulan] |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `skenario_a_steps100_fold0_seed0` | A | 100 | 0 | 0 | 0.0716 | 0.1337 | 0.0745 | 0.1386 | 21,683 | 7.56% | Normal |
-| `skenario_a_steps100_fold0_seed1` | A | 100 | 0 | 1 | 0.0550 | 0.1042 | 0.0575 | 0.1087 | 27,871 | 9.72% | Normal |
-| `skenario_a_steps100_fold0_seed2` | A | 100 | 0 | 2 | 0.0087 | 0.0172 | 0.0089 | 0.0177 | 1,811 | 0.63% | Normal |
-| `skenario_a_steps100_fold1_seed0` | A | 100 | 1 | 0 | 0.0163 | 0.0321 | 0.0177 | 0.0347 | 1,673 | 0.58% | Normal |
-| `skenario_a_steps100_fold1_seed1` | A | 100 | 1 | 1 | 0.0841 | 0.1551 | 0.0784 | 0.1454 | 11,940 | 4.16% | Normal |
-| `skenario_a_steps100_fold1_seed2` | A | 100 | 1 | 2 | 0.1772 | 0.3015 | 0.2114 | 0.3519 | 30,845 | 10.76% | Normal |
-| `skenario_a_steps100_fold2_seed0` | A | 100 | 2 | 0 | 0.1432 | 0.2505 | 0.1685 | 0.2902 | 179,350 | 62.55% | Prediksi Positif Berlebih |
-| `skenario_a_steps100_fold2_seed1` | A | 100 | 2 | 1 | 0.3562 | 0.5253 | 0.4309 | 0.6053 | 224,258 | 78.21% | Prediksi Positif Berlebih |
-| `skenario_a_steps100_fold2_seed2` | A | 100 | 2 | 2 | 0.3119 | 0.4755 | 0.3724 | 0.5482 | 202,367 | 70.62% | Prediksi Positif Berlebih |
-| `skenario_a_steps300_fold0_seed0` | A | 300 | 0 | 0 | 0.0487 | 0.0928 | 0.0489 | 0.0932 | 8,918 | 3.11% | Normal |
-| `skenario_a_steps300_fold0_seed1` | A | 300 | 0 | 1 | 0.0381 | 0.0734 | 0.0383 | 0.0738 | 2,752 | 0.96% | Normal |
-| `skenario_a_steps300_fold0_seed2` | A | 300 | 0 | 2 | 0.0318 | 0.0617 | 0.0319 | 0.0619 | 118 | 0.04% | Kolaps Mendekati Nol |
-| `skenario_a_steps300_fold1_seed0` | A | 300 | 1 | 0 | 0.1190 | 0.2127 | 0.1417 | 0.2483 | 25,607 | 8.93% | Normal |
-| `skenario_a_steps300_fold1_seed1` | A | 300 | 1 | 1 | 0.1202 | 0.2146 | 0.1309 | 0.2323 | 24,534 | 8.56% | Normal |
-| `skenario_a_steps300_fold1_seed2` | A | 300 | 1 | 2 | 0.1082 | 0.1953 | 0.1207 | 0.2146 | 18,901 | 6.59% | Normal |
-| `skenario_a_steps300_fold2_seed0` | A | 300 | 2 | 0 | 0.2110 | 0.3485 | 0.2520 | 0.4048 | 196,527 | 68.54% | Prediksi Positif Berlebih |
-| `skenario_a_steps300_fold2_seed1` | A | 300 | 2 | 1 | 0.3371 | 0.5042 | 0.4080 | 0.5842 | 198,397 | 69.19% | Prediksi Positif Berlebih |
-| `skenario_a_steps300_fold2_seed2` | A | 300 | 2 | 2 | 0.2756 | 0.4321 | 0.3406 | 0.5146 | 160,250 | 55.89% | Normal |
-| `skenario_b_steps100_fold0_seed0` | B | 100 | 0 | 0 | 0.0634 | 0.1192 | 0.0691 | 0.1293 | 64,845 | 22.61% | Normal |
-| `skenario_b_steps100_fold0_seed1` | B | 100 | 0 | 1 | 0.0469 | 0.0897 | 0.0504 | 0.0959 | 52,654 | 18.36% | Normal |
-| `skenario_b_steps100_fold0_seed2` | B | 100 | 0 | 2 | 0.0308 | 0.0597 | 0.0326 | 0.0632 | 26,275 | 9.16% | Normal |
-| `skenario_b_steps100_fold1_seed0` | B | 100 | 1 | 0 | 0.1610 | 0.2774 | 0.1736 | 0.2974 | 24,082 | 8.40% | Normal |
-| `skenario_b_steps100_fold1_seed1` | B | 100 | 1 | 1 | 0.1147 | 0.2057 | 0.1287 | 0.2289 | 13,000 | 4.53% | Normal |
-| `skenario_b_steps100_fold1_seed2` | B | 100 | 1 | 2 | 0.0112 | 0.0221 | 0.0128 | 0.0253 | 5,502 | 1.92% | Normal |
-| `skenario_b_steps100_fold2_seed0` | B | 100 | 2 | 0 | 0.2737 | 0.4298 | 0.3235 | 0.4907 | 204,260 | 71.24% | Prediksi Positif Berlebih |
-| `skenario_b_steps100_fold2_seed1` | B | 100 | 2 | 1 | 0.3263 | 0.4921 | 0.3879 | 0.5630 | 184,814 | 64.46% | Prediksi Positif Berlebih |
-| `skenario_b_steps100_fold2_seed2` | B | 100 | 2 | 2 | 0.2810 | 0.4387 | 0.3326 | 0.5032 | 235,667 | 82.20% | Prediksi Positif Berlebih |
-| `skenario_b_steps300_fold0_seed0` | B | 300 | 0 | 0 | 0.0357 | 0.0689 | 0.0358 | 0.0691 | 15,221 | 5.31% | Normal |
-| `skenario_b_steps300_fold0_seed1` | B | 300 | 0 | 1 | 0.0125 | 0.0248 | 0.0126 | 0.0249 | 9,997 | 3.49% | Normal |
-| `skenario_b_steps300_fold0_seed2` | B | 300 | 0 | 2 | 0.0069 | 0.0138 | 0.0070 | 0.0139 | 33,831 | 11.80% | Normal |
-| `skenario_b_steps300_fold1_seed0` | B | 300 | 1 | 0 | 0.1287 | 0.2281 | 0.1437 | 0.2529 | 23,284 | 8.12% | Normal |
-| `skenario_b_steps300_fold1_seed1` | B | 300 | 1 | 1 | 0.0754 | 0.1402 | 0.0780 | 0.1454 | 12,965 | 4.52% | Normal |
-| `skenario_b_steps300_fold1_seed2` | B | 300 | 1 | 2 | 0.0841 | 0.1552 | 0.0930 | 0.1702 | 9,800 | 3.42% | Normal |
-| `skenario_b_steps300_fold2_seed0` | B | 300 | 2 | 0 | 0.0945 | 0.1727 | 0.1147 | 0.2079 | 49,662 | 17.32% | Normal |
-| `skenario_b_steps300_fold2_seed1` | B | 300 | 2 | 1 | 0.1499 | 0.2608 | 0.1878 | 0.3175 | 95,845 | 33.43% | Normal |
-| `skenario_b_steps300_fold2_seed2` | B | 300 | 2 | 2 | 0.1319 | 0.2331 | 0.1585 | 0.2748 | 61,540 | 21.46% | Normal |
+| `skenario_a_steps100_fold0_seed1` | A | 100 | 0 | 1 | 0.0090 | 0.0178 | 0.0090 | 0.0178 | 1,609 | 0.56% | Normal |
+| `skenario_a_steps100_fold0_seed2` | A | 100 | 0 | 2 | 0.0546 | 0.1035 | 0.0575 | 0.1088 | 28,085 | 9.80% | Normal |
+| `skenario_a_steps100_fold1_seed0` | A | 100 | 1 | 0 | 0.0724 | 0.1350 | 0.0763 | 0.1418 | 8,727 | 3.04% | Normal |
+| `skenario_a_steps100_fold1_seed1` | A | 100 | 1 | 1 | 0.0237 | 0.0463 | 0.0241 | 0.0471 | 2,979 | 1.04% | Normal |
+| `skenario_a_steps100_fold1_seed2` | A | 100 | 1 | 2 | 0.1815 | 0.3073 | 0.2069 | 0.3429 | 32,779 | 11.43% | Normal |
+| `skenario_a_steps100_fold2_seed0` | A | 100 | 2 | 0 | 0.3597 | 0.5291 | 0.4357 | 0.6069 | 189,733 | 66.17% | Prediksi Positif Berlebih |
+| `skenario_a_steps100_fold2_seed1` | A | 100 | 2 | 1 | 0.3070 | 0.4697 | 0.3648 | 0.5346 | 227,887 | 79.48% | Prediksi Positif Berlebih |
+| `skenario_a_steps100_fold2_seed2` | A | 100 | 2 | 2 | 0.1445 | 0.2526 | 0.1711 | 0.2922 | 188,467 | 65.73% | Prediksi Positif Berlebih |
+| `skenario_a_steps300_fold0_seed0` | A | 300 | 0 | 0 | 0.0364 | 0.0702 | 0.0368 | 0.0710 | 10,522 | 3.67% | Normal |
+| `skenario_a_steps300_fold0_seed1` | A | 300 | 0 | 1 | 0.0331 | 0.0640 | 0.0331 | 0.0641 | 404 | 0.14% | Kolaps Mendekati Nol |
+| `skenario_a_steps300_fold0_seed2` | A | 300 | 0 | 2 | 0.0492 | 0.0938 | 0.0492 | 0.0939 | 892 | 0.31% | Kolaps Mendekati Nol |
+| `skenario_a_steps300_fold1_seed0` | A | 300 | 1 | 0 | 0.1203 | 0.2147 | 0.1390 | 0.2441 | 25,990 | 9.06% | Normal |
+| `skenario_a_steps300_fold1_seed1` | A | 300 | 1 | 1 | 0.1083 | 0.1954 | 0.1191 | 0.2129 | 18,674 | 6.51% | Normal |
+| `skenario_a_steps300_fold1_seed2` | A | 300 | 1 | 2 | 0.1190 | 0.2127 | 0.1351 | 0.2380 | 24,417 | 8.52% | Normal |
+| `skenario_a_steps300_fold2_seed0` | A | 300 | 2 | 0 | 0.3365 | 0.5036 | 0.4077 | 0.5793 | 204,292 | 71.25% | Prediksi Positif Berlebih |
+| `skenario_a_steps300_fold2_seed1` | A | 300 | 2 | 1 | 0.2104 | 0.3477 | 0.2518 | 0.4024 | 181,267 | 63.22% | Prediksi Positif Berlebih |
+| `skenario_a_steps300_fold2_seed2` | A | 300 | 2 | 2 | 0.2769 | 0.4337 | 0.3411 | 0.5086 | 169,561 | 59.14% | Normal |
+| `skenario_b_steps100_fold0_seed0` | B | 100 | 0 | 0 | 0.0294 | 0.0571 | 0.0301 | 0.0585 | 43,934 | 15.32% | Normal |
+| `skenario_b_steps100_fold0_seed1` | B | 100 | 0 | 1 | 0.0502 | 0.0955 | 0.0576 | 0.1089 | 68,459 | 23.88% | Normal |
+| `skenario_b_steps100_fold0_seed2` | B | 100 | 0 | 2 | 0.0615 | 0.1159 | 0.0645 | 0.1213 | 31,307 | 10.92% | Normal |
+| `skenario_b_steps100_fold1_seed0` | B | 100 | 1 | 0 | 0.1030 | 0.1867 | 0.1168 | 0.2091 | 16,984 | 5.92% | Normal |
+| `skenario_b_steps100_fold1_seed1` | B | 100 | 1 | 1 | 0.1689 | 0.2890 | 0.1831 | 0.3095 | 21,752 | 7.59% | Normal |
+| `skenario_b_steps100_fold1_seed2` | B | 100 | 1 | 2 | 0.0149 | 0.0293 | 0.0152 | 0.0300 | 3,849 | 1.34% | Normal |
+| `skenario_b_steps100_fold2_seed0` | B | 100 | 2 | 0 | 0.3213 | 0.4863 | 0.3828 | 0.5536 | 196,803 | 68.64% | Prediksi Positif Berlebih |
+| `skenario_b_steps100_fold2_seed1` | B | 100 | 2 | 1 | 0.2954 | 0.4561 | 0.3485 | 0.5169 | 236,629 | 82.53% | Prediksi Positif Berlebih |
+| `skenario_b_steps100_fold2_seed2` | B | 100 | 2 | 2 | 0.2646 | 0.4184 | 0.3127 | 0.4764 | 191,310 | 66.72% | Prediksi Positif Berlebih |
+| `skenario_b_steps300_fold0_seed0` | B | 300 | 0 | 0 | 0.0200 | 0.0392 | 0.0202 | 0.0397 | 35,731 | 12.46% | Normal |
+| `skenario_b_steps300_fold0_seed1` | B | 300 | 0 | 1 | 0.0024 | 0.0049 | 0.0025 | 0.0049 | 9,009 | 3.14% | Normal |
+| `skenario_b_steps300_fold0_seed2` | B | 300 | 0 | 2 | 0.0328 | 0.0636 | 0.0328 | 0.0636 | 14,304 | 4.99% | Normal |
+| `skenario_b_steps300_fold1_seed0` | B | 300 | 1 | 0 | 0.0686 | 0.1284 | 0.0714 | 0.1332 | 7,281 | 2.54% | Normal |
+| `skenario_b_steps300_fold1_seed1` | B | 300 | 1 | 1 | 0.0938 | 0.1715 | 0.1042 | 0.1887 | 20,147 | 7.03% | Normal |
+| `skenario_b_steps300_fold1_seed2` | B | 300 | 1 | 2 | 0.1259 | 0.2236 | 0.1391 | 0.2442 | 18,579 | 6.48% | Normal |
+| `skenario_b_steps300_fold2_seed0` | B | 300 | 2 | 0 | 0.1170 | 0.2095 | 0.1406 | 0.2466 | 54,275 | 18.93% | Normal |
+| `skenario_b_steps300_fold2_seed1` | B | 300 | 2 | 1 | 0.1024 | 0.1858 | 0.1252 | 0.2225 | 56,718 | 19.78% | Normal |
+| `skenario_b_steps300_fold2_seed2` | B | 300 | 2 | 2 | 0.1572 | 0.2717 | 0.1954 | 0.3269 | 96,077 | 33.51% | Normal |
 
 ---
 

@@ -314,6 +314,115 @@ class TestAnalisisFase1b(unittest.TestCase):
                 msg=f"Fraksi prediksi B steps{steps} fold 1 mean ({actual_mean:.4f}) tidak cocok dengan narasi ({exp_mean:.4f})",
             )
 
+    def test_verifikasi_setiap_baris_tabel_laporan_fase1b_vs_sumber(self):
+        """Memverifikasi SETIAP baris tabel 36 run E1 dan tabel log loss di laporan terhadap data sumber asli.
+
+        Sumber data:
+        1. D:/upwind_data/fase1b_hasil/evaluasi_fase1b.json
+        2. D:/upwind_data/fase1b_hasil/logs/log_loss_epoch_*.csv
+        Target markdown:
+        docs/laporan/2026-11-19_fase1b-hasil.md
+        """
+        import csv
+        repo_root = Path(__file__).resolve().parent.parent
+        md_path = repo_root / "docs" / "laporan" / "2026-11-19_fase1b-hasil.md"
+        json_path = Path(r"D:\upwind_data\fase1b_hasil\evaluasi_fase1b.json")
+        logs_dir = Path(r"D:\upwind_data\fase1b_hasil\logs")
+
+        if not json_path.exists():
+            raise unittest.SkipTest(f"Berkas JSON sumber {json_path} tidak ditemukan; uji dilewati.")
+        if not logs_dir.exists():
+            raise unittest.SkipTest(f"Direktori log loss {logs_dir} tidak ditemukan; uji dilewati.")
+        if not md_path.exists():
+            self.fail(f"Berkas laporan {md_path} tidak ditemukan!")
+
+        with open(json_path, "r", encoding="utf-8") as f:
+            runs_json = json.load(f)["e1_runs"]
+
+        with open(md_path, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+
+        # 1. Verifikasi 36 baris tabel rincian E1
+        table_e1_rows = []
+        for line in lines:
+            parts = [c.strip() for c in line.split("|")[1:-1]]
+            if len(parts) == 12 and "skenario_" in parts[0]:
+                table_e1_rows.append(parts)
+
+        self.assertEqual(len(table_e1_rows), 36, f"Ekspektasi 36 baris tabel E1, aktual {len(table_e1_rows)}")
+
+        for cols in table_e1_rows:
+            run_id = cols[0].replace("`", "")
+            md_iou_i = float(cols[5])
+            md_dice_i = float(cols[6])
+            md_iou_ii = float(cols[7])
+            md_dice_ii = float(cols[8])
+            md_piksel = int(cols[9].replace(",", "").replace(".", ""))
+            md_fraksi = float(cols[10].replace("%", ""))
+            md_status = cols[11]
+
+            self.assertIn(run_id, runs_json, f"Run ID {run_id} tidak ada di JSON!")
+            jr = runs_json[run_id]
+            m_i = jr["evaluasi"]["metrik"]["skenario_i_ragu_bukan"]
+            m_ii = jr["evaluasi"]["metrik"]["skenario_ii_ragu_diabaikan"]
+
+            j_iou_i = round(m_i["iou"], 4)
+            j_dice_i = round(m_i["dice"], 4)
+            j_iou_ii = round(m_ii["iou"], 4)
+            j_dice_ii = round(m_ii["dice"], 4)
+            j_piksel = m_i["tp"] + m_i["fp"]
+            j_fraksi = round(j_piksel / m_i["total_valid"] * 100.0, 2)
+
+            self.assertAlmostEqual(md_iou_i, j_iou_i, places=4, msg=f"IoU(i) mismatch pada {run_id}")
+            self.assertAlmostEqual(md_dice_i, j_dice_i, places=4, msg=f"Dice(i) mismatch pada {run_id}")
+            self.assertAlmostEqual(md_iou_ii, j_iou_ii, places=4, msg=f"IoU(ii) mismatch pada {run_id}")
+            self.assertAlmostEqual(md_dice_ii, j_dice_ii, places=4, msg=f"Dice(ii) mismatch pada {run_id}")
+            self.assertEqual(md_piksel, j_piksel, msg=f"Piksel prediksi mismatch pada {run_id}")
+            self.assertAlmostEqual(md_fraksi, j_fraksi, places=2, msg=f"Fraksi prediksi mismatch pada {run_id}")
+
+            # Verifikasi konsistensi status degenerasi
+            if j_fraksi > 99.0:
+                self.assertEqual(md_status, "Mendekati Semua 1", msg=f"Status mismatch pada {run_id}")
+            elif j_fraksi < 0.5:
+                self.assertEqual(md_status, "Kolaps Mendekati Nol", msg=f"Status mismatch pada {run_id}")
+            elif j_fraksi > 60.0:
+                self.assertEqual(md_status, "Prediksi Positif Berlebih", msg=f"Status mismatch pada {run_id}")
+            else:
+                self.assertEqual(md_status, "Normal", msg=f"Status mismatch pada {run_id}")
+
+        # 2. Verifikasi 36 baris tabel lampiran log loss
+        table_loss_rows = []
+        for line in lines:
+            parts = [c.strip() for c in line.split("|")[1:-1]]
+            if len(parts) == 5 and "skenario_" in parts[0]:
+                table_loss_rows.append(parts)
+
+        self.assertEqual(len(table_loss_rows), 36, f"Ekspektasi 36 baris tabel loss, aktual {len(table_loss_rows)}")
+
+        for parts in table_loss_rows:
+            run_id = parts[0].replace("`", "")
+            md_loss_awal = float(parts[1])
+            md_loss_akhir = float(parts[2])
+            md_loss_avg10 = float(parts[3])
+            md_arah = parts[4]
+
+            csv_path = logs_dir / f"log_loss_epoch_{run_id}.csv"
+            self.assertTrue(csv_path.exists(), f"CSV log {csv_path} tidak ditemukan!")
+
+            with open(csv_path, "r", encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                losses = [float(r["train_loss"]) for r in reader]
+
+            csv_loss_awal = round(losses[0], 4)
+            csv_loss_akhir = round(losses[-1], 4)
+            csv_loss_avg10 = round(sum(losses[-10:]) / 10.0, 4)
+            csv_arah = "Turun" if csv_loss_akhir < csv_loss_awal else "Naik"
+
+            self.assertAlmostEqual(md_loss_awal, csv_loss_awal, places=4, msg=f"Loss awal mismatch pada {run_id}")
+            self.assertAlmostEqual(md_loss_akhir, csv_loss_akhir, places=4, msg=f"Loss akhir mismatch pada {run_id}")
+            self.assertAlmostEqual(md_loss_avg10, csv_loss_avg10, places=4, msg=f"Loss avg10 mismatch pada {run_id}")
+            self.assertEqual(md_arah, csv_arah, msg=f"Arah tren mismatch pada {run_id}")
+
 
 if __name__ == "__main__":
     unittest.main()

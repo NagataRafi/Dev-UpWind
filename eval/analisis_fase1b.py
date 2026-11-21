@@ -168,7 +168,7 @@ def buat_tabel_e1_agregat(e1_runs: Dict[str, Any]) -> str:
 def buat_tabel_e1_detail(e1_runs: Dict[str, Any]) -> str:
     """Menghasilkan tabel rincian seluruh 36 run E1."""
     lines = [
-        "| Run ID | Skenario | Langkah | Lipatan | Seed | IoU (i) | Dice (i) | IoU (ii) | Dice (ii) | Pred Asap (Piksel) | Fraksi Pred (%) | Status Degenerasi |",
+        "| Run ID | Skenario | Langkah | Lipatan | Seed | IoU (i) | Dice (i) | IoU (ii) | Dice (ii) | Pred Asap (Piksel) | Fraksi Pred (%) | Status Degenerasi [Usulan] |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     
@@ -188,11 +188,11 @@ def buat_tabel_e1_detail(e1_runs: Dict[str, Any]) -> str:
         
         status = "Normal"
         if frac > 99.0:
-            status = "Saturasi Tinggi / Mendekati Semua 1"
+            status = "Mendekati Semua 1"
         elif frac < 0.5:
             status = "Kolaps Mendekati Nol"
         elif frac > 60.0:
-            status = "Prediksi Positif Berlebih (Over-predicting)"
+            status = "Prediksi Positif Berlebih"
             
         lines.append(
             f"| `{run_id}` | {sc} | {st} | {f} | {s} | "
@@ -455,6 +455,9 @@ def main():
 
     print("\n=== TABEL E1 AGREGAT ===")
     print(buat_tabel_e1_agregat(data["e1_runs"]))
+
+    print("\n=== TABEL E1 DETAIL ===")
+    print(buat_tabel_e1_detail(data["e1_runs"]))
 
     print("\n=== TABEL PEMBANDING PILOT VS FASE 1B ===")
     print(buat_tabel_pembanding_pilot_fase1b(data["e1_runs"]))
