@@ -173,6 +173,18 @@ def muat_data_pilot(
     }
 
 
+def tentukan_status_fraksi(frac_pred: float) -> str:
+    """Mengklasifikasikan status degenerasi prediksi berdasarkan fraksi piksel positif."""
+    if frac_pred > 99.0:
+        return "Jenuh (>99%)"
+    elif frac_pred < 0.5:
+        return "Kolaps (<0,5%)"
+    elif frac_pred > 60.0:
+        return "Prediksi Positif Berlebih (>60%)"
+    else:
+        return "Normal"
+
+
 def analisis_18_run_e4(
     data_fase1b: Dict[str, Any],
     pilot_runs: Dict[str, Dict[str, Any]],
@@ -215,15 +227,16 @@ def analisis_18_run_e4(
                 total_valid = m_e4["total_valid"]
                 pred_px = m_e4["tp"] + m_e4["fp"]
                 frac_pred = (pred_px / total_valid) * 100.0
+                status_fraksi = tentukan_status_fraksi(frac_pred)
 
-                if frac_pred > 99.0:
-                    status_fraksi = "Jenuh (>99%)"
-                elif frac_pred < 0.5:
-                    status_fraksi = "Kolaps (<0,5%)"
-                elif frac_pred > 60.0:
-                    status_fraksi = "Prediksi Positif Berlebih (>60%)"
-                else:
-                    status_fraksi = "Normal"
+                # Ekstraksi metrik fraksi prediksi pilot
+                m_pilot = pilot_runs[pilot_id]["metrics"]["skenario_i_ragu_bukan"]
+                total_valid_pilot = m_pilot["total_valid"]
+                pred_px_pilot = m_pilot["tp"] + m_pilot["fp"]
+                frac_pred_pilot = (pred_px_pilot / total_valid_pilot) * 100.0
+                status_fraksi_pilot = tentukan_status_fraksi(frac_pred_pilot)
+                delta_frac = abs(frac_pred - frac_pred_pilot)
+                kategori_cocok = (status_fraksi == status_fraksi_pilot)
 
                 rows.append({
                     "scenario": sc,
@@ -244,10 +257,20 @@ def analisis_18_run_e4(
                     "pred_px": pred_px,
                     "frac_pred": frac_pred,
                     "status_fraksi": status_fraksi,
+                    "total_valid_pilot": total_valid_pilot,
+                    "pred_px_pilot": pred_px_pilot,
+                    "frac_pred_pilot": frac_pred_pilot,
+                    "status_fraksi_pilot": status_fraksi_pilot,
+                    "delta_frac": delta_frac,
+                    "kategori_cocok": kategori_cocok,
                     "tp": m_e4["tp"],
                     "fp": m_e4["fp"],
                     "fn": m_e4["fn"],
                     "tn": m_e4["tn"],
+                    "tp_pilot": m_pilot["tp"],
+                    "fp_pilot": m_pilot["fp"],
+                    "fn_pilot": m_pilot["fn"],
+                    "tn_pilot": m_pilot["tn"],
                 })
 
     return rows
@@ -304,6 +327,22 @@ def buat_tabel_fraksi_prediksi(rows: List[Dict[str, Any]]) -> str:
         lines.append(
             f"| `{r['e4_run_id']}` | {r['scenario']} | Fold {r['fold']} | Seed {r['seed']} | "
             f"{r['total_valid']:,} | {r['pred_px']:,} | {r['frac_pred']:.2f}% | {r['status_fraksi']} |"
+        )
+    return "\n".join(lines)
+
+
+def buat_tabel_perbandingan_fraksi(rows: List[Dict[str, Any]]) -> str:
+    """Tabel perbandingan fraksi prediksi asap pilot vs E4 untuk seluruh 18 run berpasangan."""
+    lines = [
+        "| No | Skenario | Lipatan | Seed | Run ID E4 | Fraksi Pilot (%) | Fraksi E4 (%) | Selisih Mutlak (%) | Status Pilot [Usulan] | Status E4 [Usulan] | Kesesuaian Kategori |",
+        "| :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :--- | :--- | :---: |",
+    ]
+    for idx, r in enumerate(rows, 1):
+        cocok_str = "**Cocok**" if r["kategori_cocok"] else "<mark>Berbeda</mark>"
+        lines.append(
+            f"| {idx} | {r['scenario']} | Fold {r['fold']} | Seed {r['seed']} | `{r['e4_run_id']}` | "
+            f"{r['frac_pred_pilot']:.2f}% | {r['frac_pred']:.2f}% | {r['delta_frac']:.4f}% | "
+            f"{r['status_fraksi_pilot']} | {r['status_fraksi']} | {cocok_str} |"
         )
     return "\n".join(lines)
 
@@ -469,23 +508,20 @@ def main():
     tabel_a = buat_tabel_18_run(rows_e4)
     tabel_b = buat_tabel_ringkasan_per_fold(rows_e4)
     tabel_c = buat_tabel_fraksi_prediksi(rows_e4)
-    tabel_d = buat_tabel_pembanding_baseline(rows_e4)
-    tabel_e = buat_tabel_e4_vs_e1_b_fold1(data_fase1b, rows_e4)
+    tabel_d = buat_tabel_perbandingan_fraksi(rows_e4)
+    tabel_e = buat_tabel_pembanding_baseline(rows_e4)
+    tabel_f = buat_tabel_e4_vs_e1_b_fold1(data_fase1b, rows_e4)
 
     output_txt = (
         f"=== TABEL A: 18 RUN E4 VS PILOT PER SEED ===\n{tabel_a}\n\n"
         f"=== TABEL B: RINGKASAN AGREGAT PER FOLD ===\n{tabel_b}\n\n"
-        f"=== TABEL C: FRAKSI PREDIKSI & DEGENERASI ===\n{tabel_c}\n\n"
-        f"=== TABEL D: PEMBANDING BASELINE OTSU & KONSTAN ===\n{tabel_d}\n\n"
-        f"=== TABEL E: E4 VS E1 KHUSUS SKENARIO B FOLD 1 ===\n{tabel_e}\n"
+        f"=== TABEL C: FRAKSI PREDIKSI & DEGENERASI E4 ===\n{tabel_c}\n\n"
+        f"=== TABEL D: PERBANDINGAN FRAKSI PREDIKSI PILOT VS E4 ===\n{tabel_d}\n\n"
+        f"=== TABEL E: PEMBANDING BASELINE OTSU & KONSTAN ===\n{tabel_e}\n\n"
+        f"=== TABEL F: E4 VS E1 KHUSUS SKENARIO B FOLD 1 ===\n{tabel_f}\n"
     )
 
     print("\n" + output_txt)
-
-    path_output = root / "eval" / "output_analisis_e4.txt"
-    with open(path_output, "w", encoding="utf-8") as f:
-        f.write(output_txt)
-    print(f"\nKeluaran seluruh tabel berhasil disimpan di: {path_output}")
 
 
 if __name__ == "__main__":

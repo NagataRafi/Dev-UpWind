@@ -10,7 +10,7 @@ Laporan teknis evaluasi hasil eksperimen E4 pada Google Colab: pengujian reprodu
 - **Sumber Data Hasil**: `D:\upwind_data\fase1b_hasil\` (`evaluasi_fase1b.json`, `evaluasi_fase1b_sebelum_e4.json`, `hasil_e4_lingkungan.json`, `manifests/`, `logs/`) dan `D:\upwind_data\pilot_hasil\manifests\`.
 - **Status Data Masukan**: Dibaca secara hanya-baca (*read-only*), tanpa melatih ulang, tanpa mengubah bobot/ambang/protokol.
 - **Lingkungan Pelatihan Nyata E4**: Google Colab GPU (Tesla T4 15 GB, Driver NVIDIA, PyTorch 2.14.1+cu130, CUDA 13.0, SMP 0.6.0).
-- **Tanggal Laporan**: 23 November 2026 (Senin / Hari Kerja) *(disesuaikan dari tanggal eksekusi Sabtu 21 November 2026 sesuai instruksi praregistrasi)*.
+- **Tanggal Laporan**: 21 November 2026 (Sabtu).
 
 ---
 
@@ -21,7 +21,7 @@ Pada eksperimen Fase 1b E1 (`latih_himawari_langkah`), peningkatan anggaran lang
 - Fase 1b E1 (100 langkah): IoU(i) $= 0{,}0956 \pm 0{,}0773$
 - Fase 1b E1 (300 langkah): IoU(i) $= 0{,}0961 \pm 0{,}0287$
 
-Tujuan eksperimen E4 adalah **menguji secara empiris apakah penurunan tajam ini merupakan konsekuensi langsung dari penambahan jumlah langkah gradien (*over-optimization* / peluruhan representasi fitur transfer) ataukah disebabkan oleh disparitas laten pada jalur kode pelatihan dan/atau perbedaan versi lingkungan eksekusi Colab**.
+Tujuan eksperimen E4 adalah **menguji apakah penurunan tajam ini merupakan konsekuensi langsung dari penambahan jumlah langkah gradien (*over-optimization* / peluruhan representasi fitur transfer, keduanya `[Asumsi]`) ataukah disebabkan oleh disparitas laten pada jalur kode pelatihan dan/atau perbedaan versi lingkungan eksekusi Colab**.
 
 > [!IMPORTANT]
 > **Keterbatasan Epistemologis**: Eksperimen E4 hanya menguji apakah 20 langkah pada jalur kode modul Fase 1b mereproduksi hasil pilot; eksperimen ini **tidak mengidentifikasi penyebab mikroskopis** penurunan pada 100/300 langkah. Mekanisme penyebab (seperti dinamika statistik berjalan BatchNorm atau peluruhan bobot pralatih) tetap berstatus **`[Asumsi]`**.
@@ -82,7 +82,7 @@ Dibandingkan dengan lingkungan pilot resmi (laporan pilot baris 12: `Tesla T4 15
 
 ## 4. Hasil Evaluasi Kuantitatif Terprogram
 
-### 4.1 Tabel 18 Run E4 vs Pilot per Seed
+### 4.1 Tabel A: 18 Run E4 vs Pilot per Seed
 Berikut hasil evaluasi seluruh 18 run berpasangan tanpa pemilihan selektif (*no cherry-picking*):
 
 | No | Skenario | Lipatan | Seed | Kejadian Uji | IoU(i) Pilot | IoU(i) E4 | Selisih $\Delta$IoU(i) | Status Toleransi ($\le 0{,}05$) [Usulan] |
@@ -108,7 +108,7 @@ Berikut hasil evaluasi seluruh 18 run berpasangan tanpa pemilihan selektif (*no 
 
 ---
 
-### 4.2 Ringkasan Agregat per Skenario dan Fold
+### 4.2 Tabel B: Ringkasan Agregat per Skenario dan Fold
 
 | Skenario | Lipatan Uji | Kejadian Uji | Rata-rata IoU(i) Pilot | Rata-rata IoU(i) E4 (mean ± std) | Jumlah Lulus Toleransi | Proporsi Lulus |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -121,7 +121,7 @@ Berikut hasil evaluasi seluruh 18 run berpasangan tanpa pemilihan selektif (*no 
 
 ---
 
-### 4.3 Fraksi Prediksi Asap dan Status Degenerasi Prediksi
+### 4.3 Tabel C: Fraksi Prediksi Asap dan Status Degenerasi Prediksi
 
 | Run ID | Skenario | Lipatan | Seed | Piksel Positif Sah | Prediksi Positif (Piksel) | Fraksi Prediksi (%) | Status Degenerasi Prediksi [Usulan] |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -146,7 +146,41 @@ Berikut hasil evaluasi seluruh 18 run berpasangan tanpa pemilihan selektif (*no 
 
 ---
 
-### 4.4 Pembanding Baseline Univariat Otsu & Prediktor Konstan per Fold
+### 4.4 Tabel D: Perbandingan Fraksi Prediksi Pilot vs E4
+
+Tabel berikut dihasilkan langsung oleh `buat_tabel_perbandingan_fraksi` pada [`eval/analisis_e4.py`](file:///C:/Users/ADMIN/upwind_e4_wt/eval/analisis_e4.py) dari `e4_runs` di `evaluasi_fase1b.json` dan manifest pilot; tidak ada sel yang diketik tangan.
+
+| No | Skenario | Lipatan | Seed | Run ID E4 | Fraksi Pilot (%) | Fraksi E4 (%) | Selisih Mutlak (%) | Status Pilot [Usulan] | Status E4 [Usulan] | Kesesuaian Kategori |
+| :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :--- | :--- | :---: |
+| 1 | A | Fold 0 | Seed 0 | `skenario_a_steps20_fold0_seed0` | 45.58% | 43.67% | 1.9148% | Normal | Normal | **Cocok** |
+| 2 | A | Fold 0 | Seed 1 | `skenario_a_steps20_fold0_seed1` | 99.99% | 100.00% | 0.0077% | Jenuh (>99%) | Jenuh (>99%) | **Cocok** |
+| 3 | A | Fold 0 | Seed 2 | `skenario_a_steps20_fold0_seed2` | 99.63% | 99.64% | 0.0052% | Jenuh (>99%) | Jenuh (>99%) | **Cocok** |
+| 4 | A | Fold 1 | Seed 0 | `skenario_a_steps20_fold1_seed0` | 1.08% | 1.80% | 0.7227% | Normal | Normal | **Cocok** |
+| 5 | A | Fold 1 | Seed 1 | `skenario_a_steps20_fold1_seed1` | 0.31% | 0.15% | 0.1604% | Kolaps (<0,5%) | Kolaps (<0,5%) | **Cocok** |
+| 6 | A | Fold 1 | Seed 2 | `skenario_a_steps20_fold1_seed2` | 48.78% | 25.31% | 23.4776% | Normal | Normal | **Cocok** |
+| 7 | A | Fold 2 | Seed 0 | `skenario_a_steps20_fold2_seed0` | 87.80% | 91.81% | 4.0182% | Prediksi Positif Berlebih (>60%) | Prediksi Positif Berlebih (>60%) | **Cocok** |
+| 8 | A | Fold 2 | Seed 1 | `skenario_a_steps20_fold2_seed1` | 74.43% | 29.49% | 44.9355% | Prediksi Positif Berlebih (>60%) | Normal | <mark>Berbeda</mark> |
+| 9 | A | Fold 2 | Seed 2 | `skenario_a_steps20_fold2_seed2` | 97.11% | 99.39% | 2.2834% | Prediksi Positif Berlebih (>60%) | Jenuh (>99%) | <mark>Berbeda</mark> |
+| 10 | B | Fold 0 | Seed 0 | `skenario_b_steps20_fold0_seed0` | 39.02% | 39.03% | 0.0087% | Normal | Normal | **Cocok** |
+| 11 | B | Fold 0 | Seed 1 | `skenario_b_steps20_fold0_seed1` | 46.28% | 46.28% | 0.0035% | Normal | Normal | **Cocok** |
+| 12 | B | Fold 0 | Seed 2 | `skenario_b_steps20_fold0_seed2` | 16.25% | 16.25% | 0.0045% | Normal | Normal | **Cocok** |
+| 13 | B | Fold 1 | Seed 0 | `skenario_b_steps20_fold1_seed0` | 31.79% | 31.79% | 0.0000% | Normal | Normal | **Cocok** |
+| 14 | B | Fold 1 | Seed 1 | `skenario_b_steps20_fold1_seed1` | 29.82% | 29.81% | 0.0014% | Normal | Normal | **Cocok** |
+| 15 | B | Fold 1 | Seed 2 | `skenario_b_steps20_fold1_seed2` | 30.18% | 30.18% | 0.0003% | Normal | Normal | **Cocok** |
+| 16 | B | Fold 2 | Seed 0 | `skenario_b_steps20_fold2_seed0` | 96.30% | 96.30% | 0.0010% | Prediksi Positif Berlebih (>60%) | Prediksi Positif Berlebih (>60%) | **Cocok** |
+| 17 | B | Fold 2 | Seed 1 | `skenario_b_steps20_fold2_seed1` | 99.53% | 99.53% | 0.0000% | Jenuh (>99%) | Jenuh (>99%) | **Cocok** |
+| 18 | B | Fold 2 | Seed 2 | `skenario_b_steps20_fold2_seed2` | 91.88% | 91.88% | 0.0000% | Prediksi Positif Berlebih (>60%) | Prediksi Positif Berlebih (>60%) | **Cocok** |
+
+Pembacaan tabel D apa adanya:
+- Skenario B (9 run): fraksi prediksi pilot dan E4 berselisih paling banyak 0,0087 poin persentase, dan kesembilan kategori status degenerasi sama.
+- Skenario A (9 run): 7 run berkategori sama, 2 run berkategori berbeda, yaitu `skenario_a_steps20_fold2_seed1` (pilot 74,43% "Prediksi Positif Berlebih" vs E4 29,49% "Normal", selisih 44,9355 poin persentase) dan `skenario_a_steps20_fold2_seed2` (pilot 97,11% "Prediksi Positif Berlebih" vs E4 99,39% "Jenuh", selisih 2,2834 poin persentase).
+- `skenario_a_steps20_fold1_seed2` tetap berkategori "Normal" pada kedua sisi, tetapi fraksinya bergeser 23,4776 poin persentase (pilot 48,78%, E4 25,31%).
+
+Karena itu pola degenerasi Skenario A berbeda antara pilot dan E4; hanya Skenario B yang fraksinya hampir sama. Penyebab perbedaan Skenario A tidak diidentifikasi oleh E4 dan berstatus `[Asumsi]`.
+
+---
+
+### 4.5 Tabel E: Pembanding Baseline Univariat Otsu & Prediktor Konstan per Fold
 
 | Lipatan | Kejadian Uji | Model / Pembanding | IoU Skenario (i) | IoU Skenario (ii) | Status terhadap Baseline Otsu Terbaik |
 | :---: | :---: | :--- | :---: | :---: | :--- |
@@ -171,7 +205,7 @@ Berikut hasil evaluasi seluruh 18 run berpasangan tanpa pemilihan selektif (*no 
 
 ---
 
-### 4.5 Perbandingan Khusus E4 vs E1 pada Skenario B Fold 1
+### 4.6 Tabel F: Perbandingan Khusus E4 vs E1 pada Skenario B Fold 1
 
 | Eksperimen | Anggaran Langkah | Seed 0 IoU(i) | Seed 1 IoU(i) | Seed 2 IoU(i) | Rata-rata IoU(i) (mean ± std) | Selisih terhadap Pilot (0,5885) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -186,22 +220,28 @@ Berikut hasil evaluasi seluruh 18 run berpasangan tanpa pemilihan selektif (*no 
 
 ### 5.1 Penetapan Keputusan Praregistrasi
 Berdasarkan data kuantitatif terprogram:
-1. **Skenario B Fold 1 Lolos 100%**: Ketiga seed pada Skenario B Fold 1 menghasilkan selisih $\Delta \text{IoU(i)}$ berturut-turut sebesar $0{,}000000$, $0{,}000026$, dan $0{,}000006$ terhadap rujukan pilot. Ketiganya jauh di bawah ambang batas $0{,}05$.
-2. **Kesesuaian 94,4% Lintas Skenario**: Dari 18 run yang dievaluasi, 17 run (94,4%) berada di dalam ambang toleransi $\le 0{,}05$. Hanya 1 run yang melampaui toleransi (`skenario_a_steps20_fold1_seed2`, $\Delta = 0{,}0786$), yang merupakan run scratch dengan variabilitas stokastik tinggi.
-3. **Kesimpulan Keputusan**: **Skenario Hasil 1 Terpenuhi Secara Penuh**.
+1. **Skenario B Fold 1 Lolos 100%**: Ketiga seed pada Skenario B Fold 1 menghasilkan selisih $\Delta \text{IoU(i)}$ berturut-turut sebesar $0{,}000000$, $0{,}000026$, dan $0{,}000006$ terhadap rujukan pilot. Ketiganya di bawah ambang batas $0{,}05$.
+2. **Kesesuaian 94,4% Lintas Skenario**: Dari 18 run yang dievaluasi, 17 run (94,4%) berada di dalam ambang toleransi $\le 0{,}05$. Satu run melampaui toleransi, yaitu `skenario_a_steps20_fold1_seed2` dengan $\Delta = 0{,}078597$.
+3. **Kesimpulan Keputusan**: Aturan **Skenario Hasil 1** pada Bagian 8 `docs/PROTOKOL_FASE_1B.md` terpenuhi, karena mayoritas run Skenario B Fold 1 (3 dari 3 seed) berada dalam toleransi.
 
 > [!NOTE]
-> **Kesimpulan Resmi**: Penurunan performa tajam pada 100 dan 300 langkah di Fase 1b E1 **terbukti secara empiris bukan disebabkan oleh perbedaan jalur kode implementasi atau disparitas lingkungan eksekusi Colab**. Jalur kode Fase 1b mampu mereproduksi hasil pilot 20 langkah hingga presisi float. Penurunan performa pada E1 murni merupakan konsekuensi dari penambahan jumlah langkah gradien (*over-optimization* / efek anggaran latih pada dataset patch kecil).
+> **Kesimpulan Resmi**: Sesuai Skenario Hasil 1 praregistrasi, penurunan performa pada 100 dan 300 langkah di Fase 1b E1 **disimpulkan secara deskriptif sebagai konsekuensi dari penambahan jumlah langkah gradien** (efek anggaran latih). Mekanisme penyebab (*over-optimization*, peluruhan fitur transfer, ketidakstabilan statistik berjalan BatchNorm, atau mekanisme lain) tetap berstatus **`[Asumsi]`**.
 
-### 5.2 Apa yang Bisa dan Tidak Bisa Disimpulkan
-- **Bisa Disimpulkan**: Modul kode `latih_himawari_langkah` di `pilot/fase1b.py` valid, konsisten, dan ekuivalen secara fungsional terhadap modul `latih.py` pada anggaran 20 langkah.
+### 5.2 Temuan Terukur: Skenario B vs Skenario A
+1. **Skenario B direproduksi hampir persis**: Seluruh 9 run Skenario B berada dalam toleransi, dengan selisih IoU(i) maksimum $0{,}000026$ (Tabel A). Fraksi prediksi pilot dan E4 juga berselisih paling banyak 0,0087 poin persentase, dan kesembilan kategori status degenerasi sama (Tabel D).
+2. **Skenario A tidak direproduksi seketat Skenario B**: Fold 0 masih dalam toleransi (selisih maksimum $0{,}000124$), tetapi Fold 1 dan Fold 2 bergeser. Pada `skenario_a_steps20_fold1_seed2`, IoU(i) pilot $0{,}2732$ dan E4 $0{,}3518$, selisih $0{,}078597$, di luar toleransi $0{,}05$. Pada `skenario_a_steps20_fold1_seed0`, IoU(i) bergeser dari $0{,}0017$ ke $0{,}0059$ (selisih $0{,}004127$). Pada Fold 2, ketiga seed bergeser sekitar $0{,}01$ ($0{,}010171$; $0{,}011865$; $0{,}005776$).
+3. **Skenario A Fold 1 bimodal**: Nilai IoU(i) E4 adalah $0{,}0000$, $0{,}0059$, dan $0{,}3518$ untuk seed 0, 1, dan 2 (pilot: $0{,}0017$, $0{,}0000$, $0{,}2732$). Fraksi prediksi E4 berturut-turut 1,80%, 0,15%, dan 25,31% (pilot: 1,08%, 0,31%, 48,78%).
+4. **Sebab pergeseran tidak diklaim**: E4 tidak mengidentifikasi sebab pergeseran Skenario A. Nondeterminisme GPU atau perbedaan inisialisasi bobot acak berstatus **`[Asumsi]`** dan membutuhkan pengujian terpisah.
+
+### 5.3 Apa yang Bisa dan Tidak Bisa Disimpulkan
+- **Bisa Disimpulkan**: Pada anggaran 20 langkah, jalur kode `latih_himawari_langkah` di `pilot/fase1b.py` mereproduksi hasil pilot Skenario B dalam toleransi praregistrasi. Skenario A tidak direproduksi seketat Skenario B.
 - **Tidak Bisa Disimpulkan**: E4 **tidak mengidentifikasi penyebab mikroskopis** mengapa model mengalami degradasi ketika langkah latih dinaikkan ke 100 atau 300. Hipotesis bahwa penurunan tersebut dipicu oleh pergeseran statistik berjalan (*running mean/variance*) pada layer BatchNorm, atau bahwa bobot pralatih SmokeViz mengalami *catastrophic forgetting* pada patch Himawari yang terbatas, tetap berstatus **`[Asumsi]`** yang membutuhkan investigasi lanjutan khusus (misal: analisis gradien atau pembekuan layer).
+- **Batasan Cakupan Langkah**: E4 hanya menguji 20 langkah pada jalur kode Fase 1b. Run 100 dan 300 langkah pada jalur itu tidak diulang, sehingga perbedaan yang baru muncul pada langkah lebih dari 20 (misalnya penjadwalan, interval checkpoint, atau evaluasi) belum tersingkir.
 
 ---
 
 ## 6. Berkas Terkait
 
-- Skrip Analisis Terprogram: [`eval/analisis_e4.py`](file:///C:/Users/ADMIN/upwind_e4_wt/eval/analisis_e4.py)
-- Keluaran Mentah Tabel Analisis: [`eval/output_analisis_e4.txt`](file:///C:/Users/ADMIN/upwind_e4_wt/eval/output_analisis_e4.txt)
+- Skrip Analisis Terprogram: [`eval/analisis_e4.py`](file:///C:/Users/ADMIN/upwind_e4_wt/eval/analisis_e4.py) (seluruh tabel dicetak ke stdout; tidak ada berkas keluaran tabel yang disimpan)
 - Pengujian Unit Integritas: [`eval/test_analisis_e4.py`](file:///C:/Users/ADMIN/upwind_e4_wt/eval/test_analisis_e4.py)
 - Dokumen Protokol & Addendum E4: [`docs/PROTOKOL_FASE_1B.md`](file:///C:/Users/ADMIN/upwind_e4_wt/docs/PROTOKOL_FASE_1B.md)

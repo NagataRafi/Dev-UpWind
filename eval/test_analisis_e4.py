@@ -32,10 +32,8 @@ class TestAnalisisE4(unittest.TestCase):
         cls.path_baru = cls.folder_fase1b / "evaluasi_fase1b.json"
         cls.path_lama = cls.folder_fase1b / "evaluasi_fase1b_sebelum_e4.json"
         
-        # Dukung kedua tanggal (hari kerja 23 Nov atau eksekusi 21 Nov)
-        p23 = cls.repo_root / "docs" / "laporan" / "2026-11-23_fase1b-e4-hasil.md"
-        p21 = cls.repo_root / "docs" / "laporan" / "2026-11-21_fase1b-e4-hasil.md"
-        cls.md_path = p23 if p23.exists() else p21
+        # Hanya satu laporan: tanggal sebenarnya dari Get-Date (2026-11-21)
+        cls.md_path = cls.repo_root / "docs" / "laporan" / "2026-11-21_fase1b-e4-hasil.md"
 
         if not cls.path_baru.exists():
             raise unittest.SkipTest(f"Berkas {cls.path_baru} tidak ditemukan.")
@@ -93,7 +91,7 @@ class TestAnalisisE4(unittest.TestCase):
         table_rows = []
         in_table_4_1 = False
         for line in lines:
-            if "### 4.1 Tabel 18 Run E4 vs Pilot per Seed" in line:
+            if "### 4.1 Tabel A: 18 Run E4 vs Pilot per Seed" in line:
                 in_table_4_1 = True
                 continue
             if in_table_4_1:
@@ -134,7 +132,7 @@ class TestAnalisisE4(unittest.TestCase):
         table_rows = []
         in_table = False
         for line in lines:
-            if "### 4.2 Ringkasan Agregat per Skenario dan Fold" in line:
+            if "### 4.2 Tabel B: Ringkasan Agregat per Skenario dan Fold" in line:
                 in_table = True
                 continue
             if in_table:
@@ -163,7 +161,7 @@ class TestAnalisisE4(unittest.TestCase):
         table_rows = []
         in_table = False
         for line in lines:
-            if "### 4.3 Fraksi Prediksi Asap dan Status Degenerasi Prediksi" in line:
+            if "### 4.3 Tabel C: Fraksi Prediksi Asap dan Status Degenerasi Prediksi" in line:
                 in_table = True
                 continue
             if in_table:
@@ -185,15 +183,60 @@ class TestAnalisisE4(unittest.TestCase):
             self.assertEqual(md_piksel, expected_row["pred_px"])
             self.assertAlmostEqual(md_fraksi, round(expected_row["frac_pred"], 2), places=2)
 
-    def test_verifikasi_tabel_e_vs_sumber(self):
-        """Memverifikasi tabel 4.5 khusus Skenario B Fold 1 vs E1 dan Pilot."""
+    @staticmethod
+    def _parse_tabel_d(lines):
+        """Mengekstrak 18 baris Tabel D (bagian 4.4) dari baris-baris laporan."""
+        baris = []
+        aktif = False
+        for line in lines:
+            if line.startswith("### 4.4 Tabel D:"):
+                aktif = True
+                continue
+            if aktif and line.startswith("### 4.5"):
+                break
+            if aktif:
+                parts = [p.strip() for p in line.split("|")[1:-1]]
+                if len(parts) == 11 and parts[0].isdigit():
+                    baris.append(parts)
+        return baris
+
+    def _verifikasi_tabel_d(self, baris):
+        """Memeriksa setiap sel Tabel D terhadap JSON E4 dan manifest pilot; gagal bila satu sel salah."""
+        self.assertEqual(len(baris), 18, f"Ekspektasi 18 baris pada Tabel D, aktual {len(baris)}")
+        for idx, cols in enumerate(baris):
+            r = self.rows_e4[idx]
+            self.assertEqual(int(cols[0]), idx + 1)
+            self.assertEqual(cols[1], r["scenario"])
+            self.assertEqual(int(cols[2].replace("Fold ", "")), r["fold"])
+            self.assertEqual(int(cols[3].replace("Seed ", "")), r["seed"])
+            self.assertEqual(cols[4].replace("`", ""), r["e4_run_id"])
+            self.assertAlmostEqual(float(cols[5].replace("%", "")), round(r["frac_pred_pilot"], 2), places=2)
+            self.assertAlmostEqual(float(cols[6].replace("%", "")), round(r["frac_pred"], 2), places=2)
+            self.assertAlmostEqual(float(cols[7].replace("%", "")), round(r["delta_frac"], 4), places=4)
+            self.assertEqual(cols[8], r["status_fraksi_pilot"])
+            self.assertEqual(cols[9], r["status_fraksi"])
+            self.assertEqual("Cocok" in cols[10], r["kategori_cocok"])
+
+            # Rekomputasi fraksi pilot langsung dari manifest pilot (sumber kedua)
+            m_pilot = self.pilot_info["runs"][r["pilot_run_id"]]["metrics"]["skenario_i_ragu_bukan"]
+            frac_manifest = ((m_pilot["tp"] + m_pilot["fp"]) / m_pilot["total_valid"]) * 100.0
+            self.assertAlmostEqual(float(cols[5].replace("%", "")), round(frac_manifest, 2), places=2)
+
+    def test_verifikasi_setiap_baris_tabel_d_vs_sumber(self):
+        """Memverifikasi SETIAP baris Tabel D (fraksi pilot vs E4) terhadap JSON sumber dan manifest pilot."""
+        with open(self.md_path, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+        self._verifikasi_tabel_d(self._parse_tabel_d(lines))
+
+    def test_verifikasi_tabel_f_vs_sumber(self):
+        """Memverifikasi tabel 4.6 khusus Skenario B Fold 1 vs E1 dan Pilot."""
         with open(self.md_path, "r", encoding="utf-8") as f:
             lines = f.readlines()
 
         table_rows = []
         in_table = False
         for line in lines:
-            if "### 4.5 Perbandingan Khusus E4 vs E1 pada Skenario B Fold 1" in line:
+            if "### 4.6 Tabel F: Perbandingan Khusus E4 vs E1 pada Skenario B Fold 1" in line:
                 in_table = True
                 continue
             if in_table:
@@ -214,17 +257,61 @@ class TestAnalisisE4(unittest.TestCase):
         # Baris 3: E1 300 langkah (0.0961)
         self.assertIn("0.0961", table_rows[3][5])
 
-    def test_tabel_laporan_gagal_bila_satu_sel_diubah(self):
-        """Membuktikan bahwa fungsi verifikasi tabel GAGAL bila satu sel tabel laporan diubah sengaja."""
-        # Ambil satu baris valid dan ubah nilai IoU-nya
-        dummy_row = list(self.rows_e4[0].values())
-        # Ubah iou_e4 dari 0.0470 menjadi 0.9999
-        tampered_iou_e4 = 0.9999
-        original_iou_e4 = round(self.rows_e4[0]["iou_e4"], 4)
+    def test_tabel_d_gagal_bila_satu_sel_diubah(self):
+        """Membuktikan verifikasi Tabel D GAGAL bila satu sel tabel diubah sengaja."""
+        with open(self.md_path, "r", encoding="utf-8") as f:
+            baris = self._parse_tabel_d(f.readlines())
 
-        # Uji asersi kegagalan
+        # Mutasi 1: nilai Selisih Mutlak pada baris pertama
+        baris_ubah = [list(b) for b in baris]
+        baris_ubah[0][7] = "9.9999%"
         with self.assertRaises(AssertionError):
-            self.assertAlmostEqual(tampered_iou_e4, original_iou_e4, places=4)
+            self._verifikasi_tabel_d(baris_ubah)
+
+        # Mutasi 2: status degenerasi E4 pada baris pertama
+        baris_ubah = [list(b) for b in baris]
+        baris_ubah[0][9] = "Jenuh (>99%)"
+        with self.assertRaises(AssertionError):
+            self._verifikasi_tabel_d(baris_ubah)
+
+        # Mutasi 3: fraksi pilot pada baris Skenario A Fold 1 Seed 2
+        baris_ubah = [list(b) for b in baris]
+        baris_ubah[5][5] = "48.79%"
+        with self.assertRaises(AssertionError):
+            self._verifikasi_tabel_d(baris_ubah)
+
+    def test_angka_kunci_temuan_skenario_a_vs_b(self):
+        """Memverifikasi angka temuan terukur Skenario B vs A terhadap hasil program."""
+        b_rows = [r for r in self.rows_e4 if r["scenario"] == "B"]
+        a_rows = [r for r in self.rows_e4 if r["scenario"] == "A"]
+
+        # Skenario B: selisih IoU maksimum 0,000026 dan fraksi maksimum 0,0087 poin persentase
+        self.assertAlmostEqual(max(r["delta_iou"] for r in b_rows), 0.000026, places=6)
+        self.assertAlmostEqual(max(r["delta_frac"] for r in b_rows), 0.0087, places=4)
+        self.assertTrue(all(r["kategori_cocok"] for r in b_rows))
+
+        # Skenario A: Fold 1 Seed 2 di luar toleransi 0,05
+        a_f1_s2 = [r for r in a_rows if r["fold"] == 1 and r["seed"] == 2][0]
+        self.assertAlmostEqual(a_f1_s2["iou_pilot"], 0.2732, places=4)
+        self.assertAlmostEqual(a_f1_s2["iou_e4"], 0.3518, places=4)
+        self.assertAlmostEqual(a_f1_s2["delta_iou"], 0.078597, places=6)
+        self.assertFalse(a_f1_s2["lulus"])
+
+        # Skenario A Fold 1 Seed 0 bergeser dari 0,0017 ke 0,0059
+        a_f1_s0 = [r for r in a_rows if r["fold"] == 1 and r["seed"] == 0][0]
+        self.assertAlmostEqual(a_f1_s0["iou_pilot"], 0.0017, places=4)
+        self.assertAlmostEqual(a_f1_s0["iou_e4"], 0.0059, places=4)
+        self.assertAlmostEqual(a_f1_s0["delta_iou"], 0.004127, places=6)
+
+        # Skenario A Fold 2 bergeser sekitar 0,01
+        a_f2 = sorted([r for r in a_rows if r["fold"] == 2], key=lambda r: r["seed"])
+        for r, expected in zip(a_f2, [0.010171, 0.011865, 0.005776]):
+            self.assertAlmostEqual(r["delta_iou"], expected, places=6)
+
+        # Kategori fraksi: 16 cocok, 2 berbeda (A Fold 2 Seed 1 dan Seed 2)
+        self.assertEqual(sum(1 for r in self.rows_e4 if r["kategori_cocok"]), 16)
+        beda = [r["e4_run_id"] for r in self.rows_e4 if not r["kategori_cocok"]]
+        self.assertEqual(beda, ["skenario_a_steps20_fold2_seed1", "skenario_a_steps20_fold2_seed2"])
 
     def test_angka_kunci_narasi_e4(self):
         """Memverifikasi angka-angka kunci narasi laporan E4 terhadap hasil empiris."""
