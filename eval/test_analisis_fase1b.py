@@ -342,7 +342,24 @@ class TestAnalisisFase1b(unittest.TestCase):
         with open(md_path, "r", encoding="utf-8") as f:
             lines = f.readlines()
 
-        # 1. Verifikasi 36 baris tabel rincian E1
+        # 1. Verifikasi 12 baris tabel agregat E1 (2.2)
+        table_agg_rows = []
+        for line in lines:
+            parts = [c.strip() for c in line.split("|")[1:-1]]
+            if len(parts) == 9 and parts[0].startswith("Skenario "):
+                table_agg_rows.append(parts)
+
+        self.assertEqual(len(table_agg_rows), 12, f"Ekspektasi 12 baris tabel agregat E1, aktual {len(table_agg_rows)}")
+        for cols in table_agg_rows:
+            cfg = cols[0]
+            fold_str = cols[1]
+            runtuh_str = cols[8]
+            if "Skenario A (300 langkah)" in cfg and "Lipatan 0" in fold_str:
+                self.assertEqual(runtuh_str, "2 / 3", f"Ekspektasi 2 / 3 runtuh pada {cfg} {fold_str}, aktual {runtuh_str}")
+            else:
+                self.assertEqual(runtuh_str, "0 / 3", f"Ekspektasi 0 / 3 runtuh pada {cfg} {fold_str}, aktual {runtuh_str}")
+
+        # 2. Verifikasi 36 baris tabel rincian E1 (2.3)
         table_e1_rows = []
         for line in lines:
             parts = [c.strip() for c in line.split("|")[1:-1]]

@@ -486,6 +486,36 @@ class TestFase1b(unittest.TestCase):
 
         self.assertIn("skenario_a_steps2_fold0_seed999", ignored)
 
+    def test_fase1b_colab_notebook_syntax_ast_parse(self):
+        """Memverifikasi bahwa seluruh sel kode di pilot/fase1b_colab.ipynb valid Python (ast.parse bebas SyntaxError)."""
+        import ast
+        repo_root = Path(__file__).resolve().parent.parent
+        nb_path = repo_root / "pilot" / "fase1b_colab.ipynb"
+        self.assertTrue(nb_path.exists(), f"Notebook tidak ditemukan: {nb_path}")
+
+        with open(nb_path, "r", encoding="utf-8") as f:
+            nb = json.load(f)
+
+        code_cells_checked = 0
+        for i, cell in enumerate(nb["cells"]):
+            if cell["cell_type"] == "code":
+                source = "".join(cell["source"])
+                clean_lines = []
+                for line in source.splitlines():
+                    stripped = line.strip()
+                    if stripped.startswith("!") or stripped.startswith("%"):
+                        clean_lines.append("# " + line)
+                    else:
+                        clean_lines.append(line)
+                clean_code = "\n".join(clean_lines)
+                try:
+                    ast.parse(clean_code)
+                    code_cells_checked += 1
+                except SyntaxError as e:
+                    self.fail(f"SyntaxError terdeteksi pada Sel {i}: {e}")
+
+        self.assertEqual(code_cells_checked, 16, f"Ekspektasi 16 sel kode terperiksa, aktual {code_cells_checked}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -96,12 +96,12 @@ Semua angka di bawah ini diekstraksi secara terprogram dari `D:\upwind_data\fase
 
 ### 2.2 Eksperimen E1: Pelatihan Himawari Berbasis Langkah Gradien (Agregat)
 
-| Konfigurasi | Lipatan Uji | Kejadian Uji | IoU (i) (mean ± std) | Dice (i) (mean ± std) | IoU (ii) (mean ± std) | Dice (ii) (mean ± std) | Fraksi Pred Asap (i) (%) | Runtuh Konstan |
+| Konfigurasi | Lipatan Uji | Kejadian Uji | IoU (i) (mean ± std) | Dice (i) (mean ± std) | IoU (ii) (mean ± std) | Dice (ii) (mean ± std) | Fraksi Pred Asap (i) (%) | Runtuh Konstan (<0,5% / >99%) [Usulan] |
 |---|---|---|---|---|---|---|---|---|
 | Skenario A (100 langkah) | Lipatan 0 | `2019-09-05` | 0.0451 ± 0.0324 | 0.0850 ± 0.0601 | 0.0470 ± 0.0340 | 0.0884 ± 0.0630 | 5.97% ± 4.82% | 0 / 3 |
 | Skenario A (100 langkah) | Lipatan 1 | `2019-09-14` | 0.0925 ± 0.0808 | 0.1629 ± 0.1327 | 0.1025 ± 0.0941 | 0.1773 ± 0.1510 | 5.17% ± 5.51% | 0 / 3 |
 | Skenario A (100 langkah) | Lipatan 2 | `2026-10-23` | 0.2704 ± 0.1122 | 0.4171 ± 0.1456 | 0.3239 ± 0.1370 | 0.4779 ± 0.1649 | 70.46% ± 7.81% | 0 / 3 |
-| Skenario A (300 langkah) | Lipatan 0 | `2019-09-05` | 0.0395 ± 0.0085 | 0.0760 ± 0.0157 | 0.0397 ± 0.0084 | 0.0763 ± 0.0156 | 1.37% ± 1.99% | 0 / 3 |
+| Skenario A (300 langkah) | Lipatan 0 | `2019-09-05` | 0.0395 ± 0.0085 | 0.0760 ± 0.0157 | 0.0397 ± 0.0084 | 0.0763 ± 0.0156 | 1.37% ± 1.99% | 2 / 3 |
 | Skenario A (300 langkah) | Lipatan 1 | `2019-09-14` | 0.1158 ± 0.0066 | 0.2076 ± 0.0106 | 0.1311 ± 0.0105 | 0.2317 ± 0.0166 | 8.03% ± 1.34% | 0 / 3 |
 | Skenario A (300 langkah) | Lipatan 2 | `2026-10-23` | 0.2746 ± 0.0631 | 0.4283 ± 0.0781 | 0.3335 ± 0.0782 | 0.4968 ± 0.0891 | 64.54% ± 6.16% | 0 / 3 |
 | Skenario B (100 langkah) | Lipatan 0 | `2019-09-05` | 0.0470 ± 0.0163 | 0.0895 ± 0.0299 | 0.0507 ± 0.0182 | 0.0962 ± 0.0333 | 16.71% ± 6.59% | 0 / 3 |

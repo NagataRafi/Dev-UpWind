@@ -121,7 +121,7 @@ def buat_tabel_e1_agregat(e1_runs: Dict[str, Any]) -> str:
         groups[(sc, st, f)].append(r)
         
     lines = [
-        "| Konfigurasi | Lipatan Uji | Kejadian Uji | IoU (i) (mean ± std) | Dice (i) (mean ± std) | IoU (ii) (mean ± std) | Dice (ii) (mean ± std) | Fraksi Pred Asap (i) (%) | Runtuh Konstan |",
+        "| Konfigurasi | Lipatan Uji | Kejadian Uji | IoU (i) (mean ± std) | Dice (i) (mean ± std) | IoU (ii) (mean ± std) | Dice (ii) (mean ± std) | Fraksi Pred Asap (i) (%) | Runtuh Konstan (<0,5% / >99%) [Usulan] |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
     
@@ -146,8 +146,8 @@ def buat_tabel_e1_agregat(e1_runs: Dict[str, Any]) -> str:
             for r in runs
         ]
         
-        # Cek runtuh
-        runtuh_count = sum(1 for fr in fracs_i if fr < 0.1 or fr > 99.9)
+        # Cek runtuh: sesuai definisi deskriptif laporan (<0,5% kolaps mendekati nol atau >99,0% mendekati semua 1)
+        runtuh_count = sum(1 for fr in fracs_i if fr < 0.5 or fr > 99.0)
         
         m_iou_i, s_iou_i = hitung_mean_std(ious_i)
         m_dice_i, s_dice_i = hitung_mean_std(dices_i)
