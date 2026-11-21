@@ -1,0 +1,83 @@
+=== TABEL A: 18 RUN E4 VS PILOT PER SEED ===
+| No | Skenario | Lipatan | Seed | Kejadian Uji | IoU(i) Pilot | IoU(i) E4 | Selisih $\Delta$IoU(i) | Status Toleransi ($\le 0{,}05$) [Usulan] |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 1 | A | Fold 0 | Seed 0 | `asap_2019-09-05` | 0.0471 | 0.0470 | 0.000124 | **Dalam toleransi** |
+| 2 | A | Fold 0 | Seed 1 | `asap_2019-09-05` | 0.0286 | 0.0286 | 0.000002 | **Dalam toleransi** |
+| 3 | A | Fold 0 | Seed 2 | `asap_2019-09-05` | 0.0287 | 0.0287 | 0.000002 | **Dalam toleransi** |
+| 4 | A | Fold 1 | Seed 0 | `asap_2019-09-14` | 0.0017 | 0.0059 | 0.004127 | **Dalam toleransi** |
+| 5 | A | Fold 1 | Seed 1 | `asap_2019-09-14` | 0.0000 | 0.0000 | 0.000000 | **Dalam toleransi** |
+| 6 | A | Fold 1 | Seed 2 | `asap_2019-09-14` | 0.2732 | 0.3518 | 0.078597 | <mark>Di luar toleransi</mark> |
+| 7 | A | Fold 2 | Seed 0 | `terkini_2026-10-23` | 0.2740 | 0.2639 | 0.010171 | **Dalam toleransi** |
+| 8 | A | Fold 2 | Seed 1 | `terkini_2026-10-23` | 0.3280 | 0.3162 | 0.011865 | **Dalam toleransi** |
+| 9 | A | Fold 2 | Seed 2 | `terkini_2026-10-23` | 0.2514 | 0.2456 | 0.005776 | **Dalam toleransi** |
+| 10 | B | Fold 0 | Seed 0 | `asap_2019-09-05` | 0.0504 | 0.0504 | 0.000011 | **Dalam toleransi** |
+| 11 | B | Fold 0 | Seed 1 | `asap_2019-09-05` | 0.0428 | 0.0428 | 0.000003 | **Dalam toleransi** |
+| 12 | B | Fold 0 | Seed 2 | `asap_2019-09-05` | 0.0598 | 0.0598 | 0.000015 | **Dalam toleransi** |
+| 13 | B | Fold 1 | Seed 0 | `asap_2019-09-14` | 0.5752 | 0.5752 | 0.000000 | **Dalam toleransi** |
+| 14 | B | Fold 1 | Seed 1 | `asap_2019-09-14` | 0.5939 | 0.5939 | 0.000026 | **Dalam toleransi** |
+| 15 | B | Fold 1 | Seed 2 | `asap_2019-09-14` | 0.5964 | 0.5964 | 0.000006 | **Dalam toleransi** |
+| 16 | B | Fold 2 | Seed 0 | `terkini_2026-10-23` | 0.2443 | 0.2443 | 0.000003 | **Dalam toleransi** |
+| 17 | B | Fold 2 | Seed 1 | `terkini_2026-10-23` | 0.2453 | 0.2453 | 0.000000 | **Dalam toleransi** |
+| 18 | B | Fold 2 | Seed 2 | `terkini_2026-10-23` | 0.2321 | 0.2321 | 0.000000 | **Dalam toleransi** |
+
+=== TABEL B: RINGKASAN AGREGAT PER FOLD ===
+| Skenario | Lipatan Uji | Kejadian Uji | Rata-rata IoU(i) Pilot | Rata-rata IoU(i) E4 (mean ± std) | Jumlah Lulus Toleransi | Proporsi Lulus |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Skenario A | Lipatan 0 | `asap_2019-09-05` | 0.0348 ± 0.0107 | 0.0347 ± 0.0106 | 3 / 3 | 100.0% |
+| Skenario A | Lipatan 1 | `asap_2019-09-14` | 0.0916 ± 0.1572 | 0.1192 ± 0.2014 | 2 / 3 | 66.7% |
+| Skenario A | Lipatan 2 | `terkini_2026-10-23` | 0.2845 ± 0.0394 | 0.2752 ± 0.0366 | 3 / 3 | 100.0% |
+| Skenario B | Lipatan 0 | `asap_2019-09-05` | 0.0510 ± 0.0085 | 0.0510 ± 0.0085 | 3 / 3 | 100.0% |
+| Skenario B | Lipatan 1 | `asap_2019-09-14` | 0.5885 ± 0.0116 | 0.5885 ± 0.0116 | 3 / 3 | 100.0% |
+| Skenario B | Lipatan 2 | `terkini_2026-10-23` | 0.2406 ± 0.0074 | 0.2406 ± 0.0074 | 3 / 3 | 100.0% |
+
+=== TABEL C: FRAKSI PREDIKSI & DEGENERASI ===
+| Run ID | Skenario | Lipatan | Seed | Piksel Positif Sah | Prediksi Positif (Piksel) | Fraksi Prediksi (%) | Status Degenerasi Prediksi [Usulan] |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `skenario_a_steps20_fold0_seed0` | A | Fold 0 | Seed 0 | 286,720 | 125,205 | 43.67% | Normal |
+| `skenario_a_steps20_fold0_seed1` | A | Fold 0 | Seed 1 | 286,720 | 286,718 | 100.00% | Jenuh (>99%) |
+| `skenario_a_steps20_fold0_seed2` | A | Fold 0 | Seed 2 | 286,720 | 285,683 | 99.64% | Jenuh (>99%) |
+| `skenario_a_steps20_fold1_seed0` | A | Fold 1 | Seed 0 | 286,720 | 5,156 | 1.80% | Normal |
+| `skenario_a_steps20_fold1_seed1` | A | Fold 1 | Seed 1 | 286,720 | 424 | 0.15% | Kolaps (<0,5%) |
+| `skenario_a_steps20_fold1_seed2` | A | Fold 1 | Seed 2 | 286,720 | 72,556 | 25.31% | Normal |
+| `skenario_a_steps20_fold2_seed0` | A | Fold 2 | Seed 0 | 286,720 | 263,251 | 91.81% | Prediksi Positif Berlebih (>60%) |
+| `skenario_a_steps20_fold2_seed1` | A | Fold 2 | Seed 1 | 286,720 | 84,559 | 29.49% | Normal |
+| `skenario_a_steps20_fold2_seed2` | A | Fold 2 | Seed 2 | 286,720 | 284,972 | 99.39% | Jenuh (>99%) |
+| `skenario_b_steps20_fold0_seed0` | B | Fold 0 | Seed 0 | 286,720 | 111,915 | 39.03% | Normal |
+| `skenario_b_steps20_fold0_seed1` | B | Fold 0 | Seed 1 | 286,720 | 132,687 | 46.28% | Normal |
+| `skenario_b_steps20_fold0_seed2` | B | Fold 0 | Seed 2 | 286,720 | 46,581 | 16.25% | Normal |
+| `skenario_b_steps20_fold1_seed0` | B | Fold 1 | Seed 0 | 286,720 | 91,144 | 31.79% | Normal |
+| `skenario_b_steps20_fold1_seed1` | B | Fold 1 | Seed 1 | 286,720 | 85,483 | 29.81% | Normal |
+| `skenario_b_steps20_fold1_seed2` | B | Fold 1 | Seed 2 | 286,720 | 86,524 | 30.18% | Normal |
+| `skenario_b_steps20_fold2_seed0` | B | Fold 2 | Seed 0 | 286,720 | 276,122 | 96.30% | Prediksi Positif Berlebih (>60%) |
+| `skenario_b_steps20_fold2_seed1` | B | Fold 2 | Seed 1 | 286,720 | 285,367 | 99.53% | Jenuh (>99%) |
+| `skenario_b_steps20_fold2_seed2` | B | Fold 2 | Seed 2 | 286,720 | 263,448 | 91.88% | Prediksi Positif Berlebih (>60%) |
+
+=== TABEL D: PEMBANDING BASELINE OTSU & KONSTAN ===
+| Lipatan | Kejadian Uji | Model / Pembanding | IoU Skenario (i) | IoU Skenario (ii) | Status terhadap Baseline Otsu Terbaik |
+| :---: | :---: | :--- | :---: | :---: | :--- |
+| Fold 0 | `asap_2019-09-05` | **E4 Skenario A (20 lk)** | 0.0347 ± 0.0106 | 0.0377 ± 0.0128 | Di bawah Otsu |
+| Fold 0 | `asap_2019-09-05` | **E4 Skenario B (20 lk)** | 0.0510 ± 0.0085 | 0.0576 ± 0.0104 | Di bawah Otsu |
+| Fold 0 | `asap_2019-09-05` | *Otsu B01 (Biru)* | 0.0770 | 0.0821 | Pembanding Standar |
+| Fold 0 | `asap_2019-09-05` | *Otsu B03 (Merah)* | 0.0498 | 0.0504 | Pembanding Standar |
+| Fold 0 | `asap_2019-09-05` | *Prediktor Konstan (Semua 1)* | 0.0286 | 0.0303 | Pembanding Standar |
+| Fold 0 | `asap_2019-09-05` | *Prediktor Konstan (Semua 0)* | 0.0000 | 0.0000 | Pembanding Standar |
+| Fold 1 | `asap_2019-09-14` | **E4 Skenario A (20 lk)** | 0.1192 ± 0.2014 | 0.1453 ± 0.2465 | Di bawah Otsu |
+| Fold 1 | `asap_2019-09-14` | **E4 Skenario B (20 lk)** | 0.5885 ± 0.0116 | 0.8054 ± 0.0178 | Mengungguli Otsu |
+| Fold 1 | `asap_2019-09-14` | *Otsu B01 (Biru)* | 0.4802 | 0.6438 | Pembanding Standar |
+| Fold 1 | `asap_2019-09-14` | *Otsu B03 (Merah)* | 0.3842 | 0.4972 | Pembanding Standar |
+| Fold 1 | `asap_2019-09-14` | *Prediktor Konstan (Semua 1)* | 0.2131 | 0.2800 | Pembanding Standar |
+| Fold 1 | `asap_2019-09-14` | *Prediktor Konstan (Semua 0)* | 0.0000 | 0.0000 | Pembanding Standar |
+| Fold 2 | `terkini_2026-10-23` | **E4 Skenario A (20 lk)** | 0.2752 ± 0.0366 | 0.3159 ± 0.0412 | Di bawah Otsu |
+| Fold 2 | `terkini_2026-10-23` | **E4 Skenario B (20 lk)** | 0.2406 ± 0.0074 | 0.2756 ± 0.0095 | Di bawah Otsu |
+| Fold 2 | `terkini_2026-10-23` | *Otsu B01 (Biru)* | 0.4082 | 0.5000 | Pembanding Standar |
+| Fold 2 | `terkini_2026-10-23` | *Otsu B03 (Merah)* | 0.4718 | 0.5447 | Pembanding Standar |
+| Fold 2 | `terkini_2026-10-23` | *Prediktor Konstan (Semua 1)* | 0.2441 | 0.2796 | Pembanding Standar |
+| Fold 2 | `terkini_2026-10-23` | *Prediktor Konstan (Semua 0)* | 0.0000 | 0.0000 | Pembanding Standar |
+
+=== TABEL E: E4 VS E1 KHUSUS SKENARIO B FOLD 1 ===
+| Eksperimen | Anggaran Langkah | Seed 0 IoU(i) | Seed 1 IoU(i) | Seed 2 IoU(i) | Rata-rata IoU(i) (mean ± std) | Selisih terhadap Pilot (0,5885) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Pilot Resmi (Fase 1)** | 20 langkah | 0,5752 | 0,5939 | 0,5964 | **0,5885 ± 0,0116** | 0,0000 (Rujukan) |
+| **E4 (Reproduksi Jalur Fase 1b)** | 20 langkah | 0.5752 | 0.5939 | 0.5964 | **0.5885 ± 0.0116** | 0.000026 (Lulus) |
+| **E1 Fase 1b** | 100 langkah | 0.1030 | 0.1689 | 0.0149 | 0.0956 ± 0.0773 | -0.4929 (Penurunan Tajam) |
+| **E1 Fase 1b** | 300 langkah | 0.0686 | 0.0938 | 0.1259 | 0.0961 ± 0.0287 | -0.4924 (Penurunan Tajam) |
