@@ -164,3 +164,54 @@ Berikut adalah tabel komparatif eksplisit antara protokol pilot resmi (PR #21) d
   - Untuk 300 langkah: $300 \times 2{,}0\text{ s} \approx 600\text{ detik (10 menit)}$ per run. 18 run = $\approx 180\text{ menit}$.
   - Total estimasi waktu GPU E1: **[Asumsi: belum diukur]** $\approx 4\text{ jam}$ komputasi.
   - *Catatan*: Angka estimasi di atas bersifat apriori dan akan diperbarui menggunakan angka nyata terukur dari sel uji asap (*smoke test*) pada notebook Fase 1b.
+
+---
+
+## 8. Addendum E4: Uji Reproduksi 20 Langkah Gradien (Praregistrasi Sebelum Eksekusi)
+
+Addendum ini disusun dan dibekukan **SEBELUM** data eksekusi eksperimen E4 dijalankan pada Google Colab.
+
+### 8.1 Latar Belakang dan Rasionalisasi
+Pada evaluasi pilot resmi Upwind ([`docs/laporan/2026-11-10_pilot-hasil.md`](file:///c:/Users/ADMIN/fase1b_e4/docs/laporan/2026-11-10_pilot-hasil.md)), Skenario B (*fine-tune* 20 langkah via `jalankan_finetune_b` di `pilot/latih.py`) pada Fold 1 (14 September 2019) menghasilkan rata-rata IoU(i) sebesar $0{,}5885 \pm 0{,}0116$ (per seed: seed 0 = 0,5752; seed 1 = 0,5939; seed 2 = 0,5964). Sementara itu, pada eksperimen Fase 1b E1 (`latih_himawari_langkah` di `pilot/fase1b.py`) dengan anggaran langkah yang dinaikkan menjadi 100 dan 300 langkah gradien, Skenario B Fold 1 menghasilkan rata-rata IoU(i) masing-masing sebesar $0{,}0956$ (100 langkah: seed 0 = 0,1030; seed 1 = 0,1689; seed 2 = 0,0149) dan $0{,}0961$ (300 langkah: seed 0 = 0,0686; seed 1 = 0,0938; seed 2 = 0,1259).
+
+Hingga saat ini, belum ada data empiris yang memisahkan apakah penurunan tajam metrik ini murni merupakan efek dari penambahan jumlah langkah gradien (*over-optimization* / peluruhan representasi fitur transfer) ataukah disebabkan oleh perbedaan laten pada jalur kode pelatihan dan/atau perbedaan versi lingkungan eksekusi. Oleh karena itu, Eksperimen E4 dirancang untuk mereproduksi pelatihan 20 langkah menggunakan fungsi `latih_himawari_langkah` dari modul Fase 1b.
+
+### 8.2 Desain dan Parameter Eksperimen E4
+- **Fungsi Eksekusi**: `latih_himawari_langkah` (`pilot/fase1b.py`).
+- **Target Langkah**: `target_steps = 20` (ekuivalen 20 epoch pada batch size 16 untuk 12 patch latih per lipatan LOEO).
+- **Cakupan Skenario**:
+  - **Skenario A (Scratch)**: Inisialisasi bobot acak (`encoder_weights=None`), learning rate $10^{-3}$, 3 fold $\times$ 3 seed = 9 run.
+  - **Skenario B (Fine-tune)**: Inisialisasi dari bobot pralatih SmokeViz (`smokeviz_pretrain_seed{s}_final.pt`), learning rate $10^{-4}$, 3 fold $\times$ 3 seed = 9 run.
+- **Total Run**: 18 run baru (tanpa seleksi).
+- **Pola Run ID**: `skenario_{a|b}_steps20_fold{f}_seed{s}`.
+- **Konfigurasi Hiperparameter (`CONFIG`)**: Identik penuh dengan E1 (batch size 16, optimizer Adam, loss `BCEDiceLoss(ignore_index=255)`, augmentasi acak flip horizontal/vertikal dan rotasi 90 derajat, threshold evaluasi 0,5, skenario label `ragu_bukan`).
+- **Mekanisme Ketahanan**: Mendukung resume otomatis dari checkpoint perantara `_latest.pt` dan melewati (*skip*) run yang telah selesai secara atomik.
+- **Pencatatan Lingkungan**: Menyimpan metadata versi pustaka dan perangkat keras (`torch.__version__`, versi `segmentation_models_pytorch`, nama GPU) ke berkas `hasil_e4_lingkungan.json` langsung dari dalam sel eksekusi.
+
+### 8.3 Ketetapan Praregistrasi Sebelum Pengambilan Data
+Sesuai prinsip praregistrasi integritas, seluruh kriteria analisis berikut ditetapkan secara apriori sebelum eksekusi E4:
+
+1. **Titik Rujukan Pembanding (Baseline Pilot)**:
+   Pembanding utama adalah hasil pilot per seed resmi (Skenario A dan B, 20 langkah) yang tersimpan di `D:\upwind_data\pilot_hasil\manifests\` dan dirangkum pada `evaluasi_mosaik.json`. Setiap run E4 dibandingkan langsung terhadap run pilot dengan skenario, fold, dan seed acak yang identik ($N=18$ perbandingan berpasangan).
+
+2. **Kriteria Deskriptif Toleransi Reproduksi [Usulan]**:
+   - Dihitung per run sebagai nilai mutlak selisih metrik IoU skenario (i):
+     $$\Delta \text{IoU(i)} = \left| \text{IoU(i)}_{\text{E4}} - \text{IoU(i)}_{\text{Pilot}} \right|$$
+   - Satu run dikategorikan:
+     - **"Dalam toleransi"**: bila $\Delta \text{IoU(i)} \le 0{,}05$.
+     - **"Di luar toleransi"**: bila $\Delta \text{IoU(i)} > 0{,}05$.
+   - Ambang toleransi $0{,}05$ ini berstatus **`[Usulan desain]`** pragmatis untuk membedakan variabilitas numerik wajar dari perbedaan perilaku esensial.
+   - **Tanpa klaim signifikansi statistik**: Evaluasi disajikan secara murni deskriptif per run dan tabel ringkasan tanpa uji signifikansi p-value.
+
+3. **Skenario Hasil yang Dipraregistrasi**:
+   - **Skenario Hasil 1 (Konsisten dengan Efek Langkah)**:
+     Bila mayoritas run Skenario B Fold 1 (minimal 2 dari 3 seed) berada **"dalam toleransi"** ($\Delta \text{IoU(i)} \le 0{,}05$), maka penurunan performa pada 100 dan 300 langkah di Fase 1b disimpulkan secara deskriptif sebagai konsekuensi dari penambahan jumlah langkah gradien (efek anggaran latih). Mekanisme penyebab (misalnya peluruhan fitur transfer, ketidakstabilan statistik berjalan BatchNorm, atau over-fitting) tetap berstatus **`[Asumsi]`**.
+   - **Skenario Hasil 2 (Indikasi Perbedaan Jalur Kode / Lingkungan)**:
+     Bila mayoritas run Skenario B Fold 1 berada **"di luar toleransi"** ($\Delta \text{IoU(i)} > 0{,}05$), maka penurunan performa disimpulkan bukan disebabkan semata-mata oleh jumlah langkah gradien, melainkan berpotensi dipengaruhi oleh perbedaan implementasi jalur kode atau disparitas lingkungan eksekusi Colab (mis. versi PyTorch, pustaka pendukung, atau perangkat keras). Penyelidikan lanjutan wajib dipandu oleh tabel perbandingan kode statis (Bagian 1).
+
+4. **Kewajiban Pelaporan Penuh (*No Cherry-Picking*)**:
+   Seluruh 18 run E4 (Skenario A dan B di 3 lipatan dan 3 seed) wajib dilaporkan secara utuh tanpa seleksi atau penghilangan run.
+
+5. **Status Eksploratori**:
+   Eksperimen E4 berstatus **eksploratori diagnostik**; E4 tidak menggantikan hasil pilot resmi Upwind dan tidak menggantikan eksperimen E1 Fase 1b.
+
