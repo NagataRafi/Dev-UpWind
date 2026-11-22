@@ -24,7 +24,7 @@ Satu agen boleh memegang beberapa peran, tetapi peran QA tidak boleh dipegang ag
 1. **Jangan mengarang.** Dataset, tautan, hasil, angka, atau sumber yang belum dibuka tidak boleh ditulis. Bila tidak ada sumber, tulis "belum diverifikasi".
 2. **Data tiruan harus berlabel.** Setiap berkas dan tampilan data tiruan membawa `is_mock` benar; antarmuka menampilkan spanduk FR-W10. Data tiruan tidak boleh muncul di laporan sebagai hasil.
 3. **Jangan mengubah kontrak data** (ARSITEKTUR.md bagian 3) tanpa entri di Changelog.md dan persetujuan pengguna.
-4. **Jangan melintasi lapisan.** Web tidak menghitung segmentasi; model tidak mengambil data; pengolahan citra tidak menampilkan.
+4. Kode pihak ketiga hanya boleh disalin atau diadaptasi bila lisensinya permisif dan terverifikasi dari sumber resmi (kutipan kata demi kata, URL, dan tanggal dibuka). Atribusi dan salinan lisensi dicantumkan di THIRD_PARTY_NOTICES.md dan di berkas yang bersangkutan, serta dicatat di Changelog. Lisensi copyleft (GPL, LGPL, AGPL) atau lisensi yang belum terverifikasi: dilarang menyalin. Dataset tanpa lisensi tertulis diperlakukan sebagai All Rights Reserved; penggunaannya hanya internal akademik dan data, shard, serta bobot turunannya tidak boleh didistribusikan.
 5. **Jangan menyembunyikan hasil negatif.** Model yang kalah dari baseline, peringkat yang kalah dari pembanding, atau asap gambut yang tidak terlihat di citra: laporkan, jangan dihaluskan.
 6. **Jangan menjanjikan angka.** Tidak ada target IoU sebelum baseline punya angka. Hasil dilaporkan sebagai rata-rata dan simpangan baku dari minimal tiga seed.
 7. **Jangan menyentuh rahasia.** Kunci API dan token tidak masuk repositori, log, atau Changelog.md.
