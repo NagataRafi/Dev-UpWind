@@ -184,7 +184,7 @@ B1 (aturan ambang), B2 (Random Forest), U-Net satu bingkai, U-Net multi-bingkai,
 #### Butir Roadmap Tertunda (Pending Roadmap Items):
 1. **Analisis sensitivitas rasterisasi Pillow**: Evaluasi dampak penggelembungan tepi poligon (+5% s.d. +35% pada poligon sempit) terhadap statistik per kelas dan IoU.
 2. **Keputusan label pilot v2**: Penanganan 8.035 piksel dingin $T_{B13} < 265\text{ K}$ pada adegan p00 14 Sep (apakah tetap 255 atau diklasifikasikan ulang).
-3. **Verifikasi lisensi resmi berkas**: Pengecekan langsung berkas lisensi resmi repositori SmokeViz dan berkas LICENSE pyresample jika akses internet luar diizinkan.
+3. **Verifikasi lisensi resmi berkas**: Status lisensi terverifikasi pada audit v0.89/v0.90 (lihat `THIRD_PARTY_NOTICES.md`): pyresample berlisensi LGPL-3.0 (terverifikasi dari repositori resmi/LICENSE.txt), sedangkan dataset SmokeViz tidak ditemukan berkas lisensi resmi sehingga diperlakukan sebagai All Rights Reserved (penggunaan internal akademik, data/bobot tidak didistribusikan publik tanpa izin tertulis).
 4. **Delineasi label wilayah Riau**: Wilayah Riau saat ini belum berlabel (label pilot saat ini baru mencakup 3 adegan Kalteng).
 
 ### Tahap 4: smoke-to-source
