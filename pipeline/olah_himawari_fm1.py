@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Olah Himawari HSD -> gambar FR-M1. Basis struktur header: satpy ahi_hsd.py
-(Apache-2.0). Pemetaan lat/lon approx bola; untuk bingkai citra FR-M1 saja.
+"""Olah Himawari HSD -> gambar FR-M1. Definisi struktur header diadaptasi dari satpy/readers/ahi_hsd.py, Copyright 2009 Satpy developers, Apache License 2.0, https://github.com/pytroll/satpy; diubah: lihat THIRD_PARTY_NOTICES.md. Pemetaan lat/lon approx bola; untuk bingkai citra FR-M1 saja.
 """
 import os, re, bz2, sys, math, numpy as np
 from PIL import Image, ImageDraw, ImageFont
