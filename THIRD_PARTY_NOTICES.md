@@ -41,9 +41,12 @@ Catatan ini memuat lisensi, sumber, dan sifat penggunaan komponen pihak ketiga y
 
 - **Kalimat sitasi yang diminta:**
 
-  > JMA Himawari-8/9 was accessed on [TANGGAL AKSES: diisi pemilik proyek] from https://registry.opendata.aws/noaa-himawari.
+  > JMA Himawari-8/9 was accessed on 2026-10-23 from https://registry.opendata.aws/noaa-himawari.
 
-  *Catatan:* pencarian `git grep` pada `Changelog.md` dan `docs/` tidak menemukan frasa "diakses pada" atau "accessed on" beserta tanggal spesifik. Tanggal unduh yang tercatat (mis. v0.27 "verifikasi jadwal Himawari", v0.56 "verifikasi unduhan 8 adegan pilot", v0.87 "analisis E4") tidak menyebut tanggal akses data mentah secara eksplisit. Penulis isi bidang `[TANGGAL AKSES]` setelah mengecek log unduhan atau metadata berkas lokal.
+  *Catatan:* tanggal `2026-10-23` dinyatakan oleh pemilik proyek sebagai tanggal akses Himawari AWS Open Data. Pencarian `git grep` pada `Changelog.md` dan `docs/` terhadap pola `"2026-10-23"` menghasilkan **186 kecocokan di 38 berkas**, namun sebagian besar merujuk pada nama adegan `terkini_2026-10-23` (bukan tanggal akses). Dua entri lain yang menyebut tanggal tersebut secara implisit adalah:
+  - `v0.17 | 2026-10-23 17:15 WIB`: "Resolusi band divisifikasi dari header HSD yang terunduh".
+  - `v0.21–v0.23 | 2026-10-23 19:40–20:40 WIB`: serangkaian perbaikan render untuk kasus `terkini_2026-10-23`.
+  Tidak ditemukan baris lain yang menyatakan "diunduh pada / accessed on YYYY-MM-DD" selain penegasan pemilik proyek di atas.
 
 - **Status:** **TEVERIFIKASI** (halaman registry.opendata.aws dibuka langsung).
 
@@ -67,14 +70,15 @@ Catatan ini memuat lisensi, sumber, dan sifat penggunaan komponen pihak ketiga y
 
   Sub-prefiks `data/` dan `truth/` hanya berisi folder tahun 2018–2023 masing-masing, tanpa berkas lisensi.
 - **Penggunaan dalam proyek ini:** internal akademik, tanpa distribusi data mentah maupun bobot model turunan, sesuai ketentuan pada `docs/PANDUAN_PILOT_COLAB.md` (larangan distribusi data/bobot; hanya pemrosesan internal).
-- **Status:** **TIDAK TERVERIFIKASI** (tidak ada pernyataan lisensi yang ditemukan di makalah maupun bucket S3; kepatuhan berdasarkan `docs/PANDUAN_PILOT_COLAB.md`).
+- **Penggunaan dalam proyek ini:** internal akademik; dilarang mendistribusikan data mentah, shard, maupun bobot terlatih turunan SmokeViz; tidak dibagikan di repo publik atau dashboard sebelum ada izin tertulis dari penulis. Data masukan sumber (produk NOAA) bersifat publik, tetapi status dataset hasil susunan SmokeViz tidak terverifikasi; jangan menulis domain publik.
+- **Status:** **TIDAK ADA LISENSI DITEMUKAN; diperlakukan sebagai All Rights Reserved milik penulis SmokeViz (keputusan pemilik proyek 2026-11-22)**. Pertahankan bukti pemeriksaan: makalah NeurIPS <https://neurips.cc/virtual/2025/poster/121682> (diakses 2026-11-22) tidak memuat pernyataan lisensi; bucket S3 <https://noaa-gsl-experimental-pds.s3.amazonaws.com/?prefix=SmokeViz/&delimiter=/> hanya berisi prefix `SmokeViz/data/` dan `SmokeViz/truth/` tahun 2018–2023 (`IsTruncated=false`); tidak ada berkas README/LICENSE di tingkat manapun.
 
 ---
 
 ## d. segmentation-models-pytorch 0.6.0 (MIT)
 
 - **Sumber PyPI:** <https://pypi.org/project/segmentation-models-pytorch/> (diakses 2026-11-22)
-- **Lisensi:** MIT ("License expression: MIT", PyPI verified Oct 26 2026)
+- **Lisensi:** MIT ("License expression: MIT")
 - **Kutipan README:**
   > The project is primarily distributed under MIT License, while some files are subject to other licenses. Please refer to LICENSES and license statements in each file for careful check, especially for commercial use.
 - **Berkas LICENSE (raw GitHub):** <https://raw.githubusercontent.com/qubvel-org/segmentation_models.pytorch/main/LICENSE>
