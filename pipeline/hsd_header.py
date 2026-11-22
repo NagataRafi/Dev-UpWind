@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Pembaca header HSD mini (disalin struktur dari satpy/readers/ahi_hsd.py, silakan cek satpy MIT/Apache-2.0)
+# Definisi struktur header diadaptasi dari satpy/readers/ahi_hsd.py, Copyright 2009 Satpy developers, Apache License 2.0, https://github.com/pytroll/satpy; diubah: lihat THIRD_PARTY_NOTICES.md
 import urllib.request, bz2, numpy as np, datetime, json, sys
 
 BASIC = np.dtype([("hblock_number","u1"),("blocklength","<u2"),("total_number_of_hblocks","<u2"),("byte_order","u1"),("satellite","S16"),("proc_center_name","S16"),("observation_area","S4"),("other_observation_info","S2"),("observation_timeline","<u2"),("observation_start_time","f8"),("observation_end_time","f8"),("file_creation_time","f8"),("total_header_length","<u4"),("total_data_length","<u4"),("quality_flag1","u1"),("quality_flag2","u1"),("quality_flag3","u1"),("quality_flag4","u1"),("file_format_version","S32"),("file_name","S128"),("spare","S40")])
