@@ -121,31 +121,55 @@ export interface LayerVisibility {
 // Mode Hasil Model Terlatih (Eksploratif)
 // ----------------------------------------------------
 export interface EvaluasiMetrik {
-  iou_i: number;
-  iou_ii: number;
-  presisi: number;
-  recall: number;
-  f1: number;
-  n_pos_pred: number;
-  n_pos_label: number;
-  n_interseksi: number;
-  n_union: number;
+  iou_i?: number;
+  iou_ii?: number;
+  presisi?: number;
+  recall?: number;
+  f1?: number;
+  tp?: number;
+  fp?: number;
+  fn?: number;
+  tn?: number;
+  n_pos_pred?: number;
+  n_pos_label?: number;
+  n_interseksi?: number;
+  n_union?: number;
+}
+
+export interface ModelBaselineItem {
+  iou_i?: number | null;
+  iou_ii?: number | null;
+  ambang?: number | null;
+}
+
+export interface ModelBaselineSet {
+  otsu_b01?: ModelBaselineItem | null;
+  otsu_b03?: ModelBaselineItem | null;
+  konstan_semua_asap?: ModelBaselineItem | null;
+  konstan_semua_bukan?: ModelBaselineItem | null;
 }
 
 export interface ModelEvaluasiData {
-  skenario: 'A' | 'B';
-  fold: number;
-  seed: number;
-  adegan_evaluasi: string;
-  protokol: string;
-  metrik: EvaluasiMetrik;
-  baseline: {
-    otsu_b01: { iou_i: number; iou_ii: number } | null;
-    otsu_b03: { iou_i: number; iou_ii: number } | null;
-    konstan_semua_asap: { iou_i: number; iou_ii: number } | null;
-    konstan_semua_bukan: { iou_i: number; iou_ii: number } | null;
-  };
-  catatan: string;
+  skenario?: string;
+  fold?: number;
+  seed?: number;
+  adegan_evaluasi?: string;
+  protokol?: string;
+  sumber_evaluasi?: string;
+  sumber_manifest_pilot?: string;
+  sumber_pembanding?: string;
+  metrik?: EvaluasiMetrik;
+  baseline?: ModelBaselineSet;
+  iou_i?: number;
+  iou_ii?: number;
+  presisi?: number;
+  recall?: number;
+  f1?: number;
+  pembanding_otsu_b01?: ModelBaselineItem | null;
+  pembanding_otsu_b03?: ModelBaselineItem | null;
+  prediktor_konstan_semua_1?: ModelBaselineItem | null;
+  prediktor_konstan_semua_0?: ModelBaselineItem | null;
+  catatan?: string;
 }
 
 export interface ModelFrameBundle {
@@ -160,15 +184,22 @@ export interface ModelFrameBundle {
 
 export interface ModelRunMeta {
   run_id: string;
-  skenario: 'A' | 'B';
+  scenario?: string;
+  skenario?: 'A' | 'B';
   fold: number;
   seed: number;
-  adegan: string;
-  adegan_label: string;
-  waktu_utc: string;
+  scene_id?: string;
+  adegan?: string;
+  adegan_label?: string;
+  waktu_utc?: string;
+  timestamp_utc?: string;
+  area_km2?: number;
+  iou_i?: number;
+  iou_ii?: number;
   bundle_file: string;
-  evaluasi: EvaluasiMetrik;
-  overlays: {
+  evaluasi?: EvaluasiMetrik;
+  baseline?: ModelBaselineSet;
+  overlays?: {
     pred_biner: string;
     probabilitas: string;
     label_konsensus: string;

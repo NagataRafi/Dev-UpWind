@@ -13,19 +13,22 @@ export const ModelMetricCards: React.FC<ModelMetricCardsProps> = ({
   evaluasi,
   areaKm2
 }) => {
-  // Bila evaluasi belum selesai dimuat, ambil nilai dari run meta
-  const iouI = evaluasi?.metrik?.iou_i ?? (run as any)?.iou_i ?? (run?.evaluasi?.iou_i ?? 0);
-  const iouIi = evaluasi?.metrik?.iou_ii ?? (run as any)?.iou_ii ?? (run?.evaluasi?.iou_ii ?? 0);
-  const presisi = evaluasi?.metrik?.presisi ?? (run?.evaluasi?.presisi ?? 0);
-  const recall = evaluasi?.metrik?.recall ?? (run?.evaluasi?.recall ?? 0);
-  const f1 = evaluasi?.metrik?.f1 ?? (run?.evaluasi?.f1 ?? (presisi + recall > 0 ? (2 * presisi * recall) / (presisi + recall) : 0));
+  // Nilai metrik diambil dari bundel SmokeFrame (evaluasi.metrik / flat) atau run index meta
+  const iouI = evaluasi?.metrik?.iou_i ?? evaluasi?.iou_i ?? run?.evaluasi?.iou_i ?? (run as any)?.iou_i ?? null;
+  const iouIi = evaluasi?.metrik?.iou_ii ?? evaluasi?.iou_ii ?? run?.evaluasi?.iou_ii ?? (run as any)?.iou_ii ?? null;
+  const presisi = evaluasi?.metrik?.presisi ?? evaluasi?.presisi ?? run?.evaluasi?.presisi ?? (run as any)?.presisi ?? null;
+  const recall = evaluasi?.metrik?.recall ?? evaluasi?.recall ?? run?.evaluasi?.recall ?? (run as any)?.recall ?? null;
+  const f1 = evaluasi?.metrik?.f1 ?? evaluasi?.f1 ?? run?.evaluasi?.f1 ?? (run as any)?.f1 ?? (presisi !== null && recall !== null && (presisi + recall) > 0 ? (2 * presisi * recall) / (presisi + recall) : null);
   const fold = evaluasi?.fold ?? run?.fold ?? 0;
-  const b = evaluasi?.baseline ?? {
-    otsu_b01: null,
-    otsu_b03: null,
-    konstan_semua_asap: null,
-    konstan_semua_bukan: null
+
+  // Baseline kanonikal (Otsu B01, Otsu B03, Konstan) dari bundel atau run meta
+  const b = evaluasi?.baseline ?? run?.baseline ?? {
+    otsu_b01: evaluasi?.pembanding_otsu_b01 ?? null,
+    otsu_b03: evaluasi?.pembanding_otsu_b03 ?? null,
+    konstan_semua_asap: evaluasi?.prediktor_konstan_semua_1 ?? null,
+    konstan_semua_bukan: evaluasi?.prediktor_konstan_semua_0 ?? null
   };
+  const sumberPembanding = evaluasi?.sumber_pembanding ?? 'D:\\upwind_data\\histogram_kelas';
 
   return (
     <div className="bg-slate-900/90 text-slate-100 border-b border-slate-800 px-3 sm:px-4 py-2 flex-shrink-0">
@@ -40,7 +43,7 @@ export const ModelMetricCards: React.FC<ModelMetricCardsProps> = ({
             </div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className="text-base sm:text-lg font-bold text-slate-100 font-mono">
-                {iouI.toFixed(4)}
+                {iouI !== null ? iouI.toFixed(4) : <span className="text-xs text-slate-400 font-normal">tidak tersedia</span>}
               </span>
             </div>
             <span className="text-[9px] sm:text-[10px] text-slate-400">
@@ -56,7 +59,7 @@ export const ModelMetricCards: React.FC<ModelMetricCardsProps> = ({
             </div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className="text-base sm:text-lg font-bold text-slate-100 font-mono">
-                {iouIi.toFixed(4)}
+                {iouIi !== null ? iouIi.toFixed(4) : <span className="text-xs text-slate-400 font-normal">tidak tersedia</span>}
               </span>
             </div>
             <span className="text-[9px] sm:text-[10px] text-slate-400">
@@ -68,12 +71,18 @@ export const ModelMetricCards: React.FC<ModelMetricCardsProps> = ({
           <div className="bg-slate-800/80 rounded-lg p-1.5 sm:p-2 border border-slate-700/60 flex flex-col justify-between">
             <div className="flex items-center justify-between text-slate-400 text-[10px] sm:text-[11px]">
               <span className="font-semibold text-amber-400">Presisi & Recall</span>
-              <span>F1: {f1.toFixed(3)}</span>
+              <span>
+                {f1 !== null ? `F1: ${f1.toFixed(3)}` : 'F1: tidak tersedia'}
+              </span>
             </div>
             <div className="mt-0.5 flex items-baseline gap-2 font-mono text-xs sm:text-sm font-bold text-slate-100">
-              <span title="Presisi">P: {presisi.toFixed(3)}</span>
+              <span title="Presisi">
+                {presisi !== null ? `P: ${presisi.toFixed(3)}` : 'P: tidak tersedia'}
+              </span>
               <span className="text-slate-500">|</span>
-              <span title="Recall">R: {recall.toFixed(3)}</span>
+              <span title="Recall">
+                {recall !== null ? `R: ${recall.toFixed(3)}` : 'R: tidak tersedia'}
+              </span>
             </div>
             <span className="text-[9px] sm:text-[10px] text-slate-400">
               Satu bingkai 20 langkah
@@ -96,8 +105,8 @@ export const ModelMetricCards: React.FC<ModelMetricCardsProps> = ({
               </span>
               <span className="text-[10px] text-slate-400">km²</span>
             </div>
-            <span className="text-[9px] sm:text-[10px] text-slate-400">
-              Perkiraan area asap
+            <span className="text-[8px] sm:text-[9px] text-slate-400 leading-tight">
+              Luas = jumlah piksel prediksi x luas piksel (koreksi cos lintang); perkiraan, bukan luas terverifikasi.
             </span>
           </div>
         </div>
@@ -105,14 +114,14 @@ export const ModelMetricCards: React.FC<ModelMetricCardsProps> = ({
         {/* Pembanding Baseline Kanonikal & Catatan 20 Langkah */}
         <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-1.5 sm:p-2 text-[10px] sm:text-[11px] text-slate-300 md:w-80 flex flex-col justify-between space-y-1">
           <div className="font-semibold text-slate-200 flex items-center justify-between">
-            <span>Pembanding Baseline Kanonikal</span>
+            <span title={`Sumber: ${sumberPembanding}`}>Pembanding Baseline Kanonikal</span>
             <span className="text-[9px] sm:text-[10px] text-slate-400 font-mono">IoU (i)</span>
           </div>
           <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono text-[9px] sm:text-[10px] text-slate-300">
-            <div>Otsu B01: <span className="text-amber-300 font-bold">{b?.otsu_b01 ? b.otsu_b01.iou_i.toFixed(4) : '-'}</span></div>
-            <div>Otsu B03: <span className="text-amber-300 font-bold">{b?.otsu_b03 ? b.otsu_b03.iou_i.toFixed(4) : '-'}</span></div>
-            <div>Semua asap: <span className="text-slate-400">{b?.konstan_semua_asap ? b.konstan_semua_asap.iou_i.toFixed(4) : '-'}</span></div>
-            <div>Semua bukan: <span className="text-slate-400">{b?.konstan_semua_bukan ? b.konstan_semua_bukan.iou_i.toFixed(4) : '-'}</span></div>
+            <div>Otsu B01: <span className="text-amber-300 font-bold">{b?.otsu_b01?.iou_i != null ? b.otsu_b01.iou_i.toFixed(4) : 'tidak tersedia'}</span></div>
+            <div>Otsu B03: <span className="text-amber-300 font-bold">{b?.otsu_b03?.iou_i != null ? b.otsu_b03.iou_i.toFixed(4) : 'tidak tersedia'}</span></div>
+            <div>Semua asap: <span className="text-slate-400">{b?.konstan_semua_asap?.iou_i != null ? b.konstan_semua_asap.iou_i.toFixed(4) : 'tidak tersedia'}</span></div>
+            <div>Semua bukan: <span className="text-slate-400">{b?.konstan_semua_bukan?.iou_i != null ? b.konstan_semua_bukan.iou_i.toFixed(4) : 'tidak tersedia'}</span></div>
           </div>
           <p className="text-[9px] sm:text-[10px] text-amber-400/90 leading-tight pt-0.5 border-t border-slate-800">
             Catatan: Model pilot dilatih hanya 20 langkah dengan masukan satu bingkai B03/B02/B01.
