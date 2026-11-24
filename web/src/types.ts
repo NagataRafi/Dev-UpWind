@@ -116,3 +116,84 @@ export interface LayerVisibility {
   wind: boolean;
   motionArrow: boolean;
 }
+
+// ----------------------------------------------------
+// Mode Hasil Model Terlatih (Eksploratif)
+// ----------------------------------------------------
+export interface EvaluasiMetrik {
+  iou_i: number;
+  iou_ii: number;
+  presisi: number;
+  recall: number;
+  f1: number;
+  n_pos_pred: number;
+  n_pos_label: number;
+  n_interseksi: number;
+  n_union: number;
+}
+
+export interface ModelEvaluasiData {
+  skenario: 'A' | 'B';
+  fold: number;
+  seed: number;
+  adegan_evaluasi: string;
+  protokol: string;
+  metrik: EvaluasiMetrik;
+  baseline: {
+    otsu_b01: { iou_i: number; iou_ii: number } | null;
+    otsu_b03: { iou_i: number; iou_ii: number } | null;
+    konstan_semua_asap: { iou_i: number; iou_ii: number } | null;
+    konstan_semua_bukan: { iou_i: number; iou_ii: number } | null;
+  };
+  catatan: string;
+}
+
+export interface ModelFrameBundle {
+  frame: SmokeFrame & {
+    catatan_area?: string;
+    evaluasi?: ModelEvaluasiData;
+  };
+  hotspots: Hotspot[];
+  wind: WindSample[];
+  ranked_sources: RankedSource[];
+}
+
+export interface ModelRunMeta {
+  run_id: string;
+  skenario: 'A' | 'B';
+  fold: number;
+  seed: number;
+  adegan: string;
+  adegan_label: string;
+  waktu_utc: string;
+  bundle_file: string;
+  evaluasi: EvaluasiMetrik;
+  overlays: {
+    pred_biner: string;
+    probabilitas: string;
+    label_konsensus: string;
+    selisih: string;
+  };
+}
+
+export interface ModelIndex {
+  judul: string;
+  catatan: string;
+  disclaimer: string;
+  lingkungan: {
+    torch_version: string;
+    smp_version: string;
+  };
+  runs: ModelRunMeta[];
+}
+
+export interface ModelLayerVisibility {
+  predBiner: boolean;
+  predBinerOpacity: number;
+  probabilitas: boolean;
+  probabilitasOpacity: number;
+  labelKonsensus: boolean;
+  labelKonsensusOpacity: number;
+  selisih: boolean;
+  selisihOpacity: number;
+}

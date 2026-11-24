@@ -7,20 +7,25 @@ interface HeaderProps {
   onRegionChange: (reg: RegionId) => void;
   status: SystemStatus | null;
   onOpenAbout: () => void;
+  mode?: 'mock' | 'model';
+  onModeChange?: (mode: 'mock' | 'model') => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   regionId,
   onRegionChange,
   status,
-  onOpenAbout
+  onOpenAbout,
+  mode = 'mock',
+  onModeChange
 }) => {
   const isMock = status?.is_mock ?? true;
+  const isModelMode = mode === 'model';
 
   return (
     <header className="bg-slate-900 text-white shadow-md z-30 flex-shrink-0 border-b border-slate-800">
-      {/* FR-W10: Spanduk Permanen Data Tiruan */}
-      {isMock && (
+      {/* FR-W10: Spanduk Permanen Data Tiruan (Hanya jika mode mock) */}
+      {!isModelMode && isMock && (
         <div 
           role="alert"
           className="bg-amber-600 text-amber-950 font-bold px-3 py-1 text-xs tracking-wider uppercase text-center flex items-center justify-center gap-1.5 shadow-inner"
@@ -31,9 +36,20 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
+      {/* Spanduk Permanen Mode Hasil Model (Tanpa tombol tutup) */}
+      {isModelMode && (
+        <div 
+          role="alert"
+          className="bg-purple-900 text-purple-100 font-bold px-3 py-1 text-xs tracking-wider uppercase text-center flex items-center justify-center gap-1.5 shadow-inner border-b border-purple-800"
+        >
+          <ShieldAlert className="w-4 h-4 text-purple-300 flex-shrink-0" />
+          <span>HASIL MODEL EKSPLORATIF PADA ADEGAN HISTORIS (UJI DI LUAR SAMPEL), BUKAN PEMANTAUAN REAL-TIME</span>
+        </div>
+      )}
+
       {/* Bar Navigasi Utama */}
       <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
-        {/* FR-W17: Identitas Aplikasi */}
+        {/* FR-W17: Identitas Aplikasi & Tab Pemilihan Mode */}
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="bg-red-600 p-1.5 rounded-lg text-white shadow-sm flex-shrink-0">
             <Flame className="w-5 h-5 fill-white" />
@@ -49,38 +65,86 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             </div>
             <p className="text-[11px] sm:text-xs text-slate-300 truncate font-normal">
-              Pemantau asap karhutla dan titik panas hulu asap
+              {isModelMode
+                ? 'Inspeksi hasil model U-Net (Fase 1/1b) pada adegan historis Kalteng'
+                : 'Pemantau asap karhutla dan titik panas hulu asap'}
             </p>
           </div>
         </div>
 
-        {/* Pilihan Wilayah (FR-W1) dan Tombol Tentang (FR-W13, FR-W14) */}
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {/* FR-W1: Pilihan Wilayah */}
-          <div className="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs font-semibold">
+        {/* Tab Pemilihan Mode: Operasional (Mock) vs Hasil Model (Eksploratif) */}
+        {onModeChange && (
+          <div className="hidden lg:flex bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs font-semibold">
             <button
               type="button"
-              onClick={() => onRegionChange('riau')}
-              className={`px-2.5 py-1.5 rounded-md transition-all ${
-                regionId === 'riau'
-                  ? 'bg-red-600 text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-700'
+              onClick={() => onModeChange('mock')}
+              className={`px-3 py-1.5 rounded-md transition-all ${
+                !isModelMode
+                  ? 'bg-slate-700 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
-              Riau
+              Dasbor Operasional
             </button>
             <button
               type="button"
-              onClick={() => onRegionChange('kalteng')}
-              className={`px-2.5 py-1.5 rounded-md transition-all ${
-                regionId === 'kalteng'
-                  ? 'bg-red-600 text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-700'
+              onClick={() => onModeChange('model')}
+              className={`px-3 py-1.5 rounded-md transition-all ${
+                isModelMode
+                  ? 'bg-purple-700 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
-              Kalteng
+              Hasil Model (Eksploratif)
             </button>
           </div>
+        )}
+
+        {/* Pilihan Wilayah (FR-W1) dan Tombol Tentang (FR-W13, FR-W14) */}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {/* FR-W1: Pilihan Wilayah (Hanya untuk mode mock/operasional) */}
+          {!isModelMode ? (
+            <div className="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => onRegionChange('riau')}
+                className={`px-2.5 py-1.5 rounded-md transition-all ${
+                  regionId === 'riau'
+                    ? 'bg-red-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-700'
+                }`}
+              >
+                Riau
+              </button>
+              <button
+                type="button"
+                onClick={() => onRegionChange('kalteng')}
+                className={`px-2.5 py-1.5 rounded-md transition-all ${
+                  regionId === 'kalteng'
+                    ? 'bg-red-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-700'
+                }`}
+              >
+                Kalteng
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 bg-slate-800 text-purple-300 px-2.5 py-1 rounded-lg border border-purple-800/60 text-xs font-medium">
+              <span>Wilayah: Kalteng (460×640)</span>
+            </div>
+          )}
+
+          {/* Tombol switch mode mobile */}
+          {onModeChange && (
+            <button
+              type="button"
+              onClick={() => onModeChange(isModelMode ? 'mock' : 'model')}
+              className="lg:hidden flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-700 transition"
+              title="Ganti Mode Dasbor"
+            >
+              {isModelMode ? 'Operasional' : 'Hasil Model'}
+            </button>
+          )}
 
           {/* Tombol Tentang & Keterbatasan */}
           <button
