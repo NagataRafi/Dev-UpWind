@@ -63,8 +63,12 @@ export const ModelMapView: React.FC<ModelMapViewProps> = ({
     const [minLon, minLat, maxLon, maxLat] = bundle.frame.bbox;
     const bounds = L.latLngBounds([minLat, minLon], [maxLat, maxLon]);
 
-    // 1. Prediksi Biner
-    const urlPredBiner = `/hasil-model/${runMeta.overlays.pred_biner}`;
+    // PERBAIKAN A: Peta selalu fitBounds ke bbox bingkai tiap kali adegan/bundle berubah
+    map.fitBounds(bounds, { padding: [10, 10], maxZoom: 8 });
+
+    // Gunakan pane 'overlayPane' Leaflet dengan z-index teratur
+    // 1. Prediksi Biner (url dari bundle.frame.mask_overlay atau runMeta)
+    const urlPredBiner = bundle.frame.mask_overlay || `/hasil-model/overlays/${runMeta.run_id}/pred_biner.png`;
     if (layers.predBiner) {
       if (predBinerOverlayRef.current) {
         predBinerOverlayRef.current.setUrl(urlPredBiner);
@@ -73,7 +77,8 @@ export const ModelMapView: React.FC<ModelMapViewProps> = ({
       } else {
         predBinerOverlayRef.current = L.imageOverlay(urlPredBiner, bounds, {
           opacity: layers.predBinerOpacity,
-          interactive: false
+          interactive: false,
+          zIndex: 10
         }).addTo(map);
       }
     } else if (predBinerOverlayRef.current) {
@@ -82,7 +87,7 @@ export const ModelMapView: React.FC<ModelMapViewProps> = ({
     }
 
     // 2. Probabilitas
-    const urlProb = `/hasil-model/${runMeta.overlays.probabilitas}`;
+    const urlProb = bundle.frame.probability_overlay || `/hasil-model/overlays/${runMeta.run_id}/probabilitas.png`;
     if (layers.probabilitas) {
       if (probabilitasOverlayRef.current) {
         probabilitasOverlayRef.current.setUrl(urlProb);
@@ -91,7 +96,8 @@ export const ModelMapView: React.FC<ModelMapViewProps> = ({
       } else {
         probabilitasOverlayRef.current = L.imageOverlay(urlProb, bounds, {
           opacity: layers.probabilitasOpacity,
-          interactive: false
+          interactive: false,
+          zIndex: 8
         }).addTo(map);
       }
     } else if (probabilitasOverlayRef.current) {
@@ -100,7 +106,7 @@ export const ModelMapView: React.FC<ModelMapViewProps> = ({
     }
 
     // 3. Label Konsensus
-    const urlLabel = `/hasil-model/${runMeta.overlays.label_konsensus}`;
+    const urlLabel = (bundle.frame as any).consensus_overlay || `/hasil-model/overlays/${runMeta.run_id}/label_konsensus.png`;
     if (layers.labelKonsensus) {
       if (labelKonsensusOverlayRef.current) {
         labelKonsensusOverlayRef.current.setUrl(urlLabel);
@@ -109,7 +115,8 @@ export const ModelMapView: React.FC<ModelMapViewProps> = ({
       } else {
         labelKonsensusOverlayRef.current = L.imageOverlay(urlLabel, bounds, {
           opacity: layers.labelKonsensusOpacity,
-          interactive: false
+          interactive: false,
+          zIndex: 5
         }).addTo(map);
       }
     } else if (labelKonsensusOverlayRef.current) {
@@ -118,7 +125,7 @@ export const ModelMapView: React.FC<ModelMapViewProps> = ({
     }
 
     // 4. Selisih
-    const urlSelisih = `/hasil-model/${runMeta.overlays.selisih}`;
+    const urlSelisih = bundle.frame.uncertainty_overlay || `/hasil-model/overlays/${runMeta.run_id}/selisih.png`;
     if (layers.selisih) {
       if (selisihOverlayRef.current) {
         selisihOverlayRef.current.setUrl(urlSelisih);
@@ -127,7 +134,8 @@ export const ModelMapView: React.FC<ModelMapViewProps> = ({
       } else {
         selisihOverlayRef.current = L.imageOverlay(urlSelisih, bounds, {
           opacity: layers.selisihOpacity,
-          interactive: false
+          interactive: false,
+          zIndex: 12
         }).addTo(map);
       }
     } else if (selisihOverlayRef.current) {

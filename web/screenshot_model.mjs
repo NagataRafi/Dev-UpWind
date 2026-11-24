@@ -1,4 +1,4 @@
-// Skrip screenshot dasbor model eksploratif (?mode=model) untuk 3 adegan (Fold 0, Fold 1, Fold 2) skenario B seed 0.
+// Skrip screenshot dasbor model eksploratif (?mode=model) untuk 3 adegan dan galeri (adegan & patch).
 import { chromium } from 'playwright';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const outDir = path.resolve(__dirname, '../docs/tangkapan');
-const baseUrl = 'http://localhost:3005/?mode=model';
+const baseUrl = 'http://localhost:3005/';
 
 const browser = await chromium.launch();
 
@@ -26,14 +26,46 @@ for (const item of adeganList) {
   if (item.fold !== 0) {
     const select = page.locator('select').first();
     await select.selectOption(String(item.fold));
+    await page.waitForTimeout(2000);
+  } else {
     await page.waitForTimeout(1500);
   }
 
   const outPath = path.join(outDir, item.name);
-  await page.screenshot({ path: outPath, fullPage: true });
-  console.log(`Berhasil mengambil screenshot: ${item.name}`);
+  // Viewport screenshot (1440x900) agar kartu metrik dan peta tampak jelas tanpa scrolling
+  await page.screenshot({ path: outPath, fullPage: false });
+  console.log(`Berhasil mengambil screenshot adegan: ${item.name}`);
+  await page.close();
+}
+
+// Ambil screenshot Galeri Tampilan Adegan
+{
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(baseUrl, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  // Scroll ke elemen galeri
+  await page.locator('text=Galeri Anotasi dan Prediksi').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: path.join(outDir, 'dasbor_model_galeri_adegan.png'), fullPage: false });
+  console.log('Berhasil mengambil screenshot: dasbor_model_galeri_adegan.png');
+  await page.close();
+}
+
+// Ambil screenshot Galeri Grid 18 Patch
+{
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(baseUrl, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  // Klik tombol tab "Grid 18 Patch"
+  const tabBtn = page.locator('button', { hasText: /Grid 18 Patch/i });
+  await tabBtn.click();
+  await page.waitForTimeout(1500);
+  await page.locator('text=Galeri Anotasi dan Prediksi').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: path.join(outDir, 'dasbor_model_galeri_grid18.png'), fullPage: false });
+  console.log('Berhasil mengambil screenshot: dasbor_model_galeri_grid18.png');
   await page.close();
 }
 
 await browser.close();
-console.log('Semua screenshot model selesai.');
+console.log('Semua screenshot model dan galeri selesai.');

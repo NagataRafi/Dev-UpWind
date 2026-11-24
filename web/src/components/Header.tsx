@@ -72,20 +72,9 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Tab Pemilihan Mode: Operasional (Mock) vs Hasil Model (Eksploratif) */}
+        {/* Tab Pemilihan Mode: Hasil Model (Bawaan) vs Rancangan Operasional */}
         {onModeChange && (
           <div className="hidden lg:flex bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => onModeChange('mock')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
-                !isModelMode
-                  ? 'bg-slate-700 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Dasbor Operasional
-            </button>
             <button
               type="button"
               onClick={() => onModeChange('model')}
@@ -95,7 +84,18 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Hasil Model (Eksploratif)
+              Hasil Model (data nyata, adegan historis)
+            </button>
+            <button
+              type="button"
+              onClick={() => onModeChange('mock')}
+              className={`px-3 py-1.5 rounded-md transition-all ${
+                !isModelMode
+                  ? 'bg-slate-700 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Rancangan Operasional (data contoh)
             </button>
           </div>
         )}
@@ -142,7 +142,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="lg:hidden flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-700 transition"
               title="Ganti Mode Dasbor"
             >
-              {isModelMode ? 'Operasional' : 'Hasil Model'}
+              {isModelMode ? 'Rancangan Operasional' : 'Hasil Model'}
             </button>
           )}
 

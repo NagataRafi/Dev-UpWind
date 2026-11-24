@@ -27,7 +27,7 @@ flowchart TD
   S2 --> M1
   D3 --> M1
   M1 --> M1b["Fase 1b: eksplorasi anggaran dan BN"]:::selesai --> M2["Model: ambang, RF, U-Net"]:::belum
-  M1 --> WMod["Tampilan hasil model terlatih di dasbor web (?mode=model)"]:::selesai
+  M1 --> WMod["Tampilan hasil model terlatih di dasbor web (?mode=model)"]:::jalan
   M2 --> M3["Evaluasi leave-one-event-out"]:::belum
   H1["Hotspot FIRMS"]:::belum --> H3
   H2["Angin ERA5 atau Open-Meteo"]:::belum --> H3
@@ -50,7 +50,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-24 10:05 WIB | commit c84c61b
+Terakhir diperbarui: 2026-11-24 11:05 WIB | commit 1867c0a
 
 ---
 
@@ -110,5 +110,5 @@ Eksperimen pilot pelatihan segmentasi U-Net ResNet18 pada Google Colab GPU (Tesl
 ### M1b: Fase 1b: eksplorasi anggaran dan BN (`selesai`)
 Fase eksploratori penyelidikan dampak pembesaran anggaran langkah gradien (100 dan 300 langkah) serta investigasi pengaruh statistik lapisan BatchNorm (rekalibrasi tanpa pembaruan bobot dan pertukaran buffer). Selesai dieksekusi di Colab T4 dan dianalisis secara terprogram di [`eval/analisis_fase1b.py`](file:///C:/Users/ADMIN/fase1b_analisis/eval/analisis_fase1b.py) dengan laporan di [`docs/laporan/2026-11-19_fase1b-hasil.md`](file:///C:/Users/ADMIN/fase1b_analisis/docs/laporan/2026-11-19_fase1b-hasil.md). Status: selesai (19 Nov 2026).
 
-### WMod: Tampilan hasil model terlatih di dasbor web (?mode=model) (`selesai`)
-Pengembangan mode inspeksi hasil model terlatih pada antarmuka web Upwind (`?mode=model` atau tab "Hasil Model (Eksploratif)"). Menampilkan hasil inferensi 18 run model pilot U-Net ResNet18 (skenario A dan B, 3 adegan LOEO Kalteng, 3 seed) pada kisi mosaik kanonikal $460 \times 640$ dengan verifikasi gerbang reproduksi IoU ($|\Delta \text{IoU}| \le 1\times 10^{-3}$), 4 lapisan overlay interaktif (prediksi biner, probabilitas kontinu, label konsensus pasti, selisih TP/FP/FN), kartu metrik komparatif terhadap baseline univariat (Otsu B01/B03 dan prediktor konstan), serta spanduk permanen kewaspadaan (*disclaimer*) tanpa tombol tutup. Status: selesai (24 Nov 2026).
+### WMod: Tampilan hasil model terlatih di dasbor web (?mode=model) (`jalan`)
+Pengembangan mode inspeksi hasil model terlatih pada antarmuka web Upwind (`?mode=model` atau tab utama "Hasil Model (data nyata, adegan historis)"). Menampilkan hasil inferensi 18 run model pilot U-Net ResNet18 (skenario A dan B, 3 adegan LOEO Kalteng, 3 seed) pada kisi mosaik kanonikal $460 \times 640$ dengan verifikasi gerbang reproduksi IoU ($|\Delta \text{IoU}| \le 1\times 10^{-3}$), 4 lapisan overlay interaktif, kartu metrik komparatif baseline univariat, spanduk permanen kewaspadaan, serta penambahan bagian baru Galeri Anotasi dan Prediksi (panel 6 citra per adegan berskala sama dan grid 18 patch lengkap p00-p05). Status diubah menjadi `jalan` (kuning) selama tahap penyempurnaan fitur dan evaluasi reviu pengguna berlangsung.

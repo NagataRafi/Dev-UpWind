@@ -30,15 +30,18 @@ import { ModelControlBar } from './components/ModelControlBar';
 import { ModelMetricCards } from './components/ModelMetricCards';
 import { ModelMapView } from './components/ModelMapView';
 import { ModelLayerControl } from './components/ModelLayerControl';
+import { ModelGallery } from './components/ModelGallery';
 
 export const App: React.FC = () => {
-  // Mode dasbor: 'mock' (default) atau 'model' (?mode=model)
-  const [dashboardMode, setDashboardMode] = useState<'mock' | 'model'>('mock');
+  // Mode dasbor: 'model' (default bawaan) atau 'mock' (?mode=mock)
+  const [dashboardMode, setDashboardMode] = useState<'mock' | 'model'>('model');
 
   // Inisialisasi mode dari query string URL saat pertama dimuat
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('mode') === 'model') {
+    if (params.get('mode') === 'mock') {
+      setDashboardMode('mock');
+    } else if (params.get('mode') === 'model') {
       setDashboardMode('model');
     }
   }, []);
@@ -46,10 +49,10 @@ export const App: React.FC = () => {
   const handleModeChange = (mode: 'mock' | 'model') => {
     setDashboardMode(mode);
     const url = new URL(window.location.href);
-    if (mode === 'model') {
-      url.searchParams.set('mode', 'model');
+    if (mode === 'mock') {
+      url.searchParams.set('mode', 'mock');
     } else {
-      url.searchParams.delete('mode');
+      url.searchParams.delete('mode'); // mode model adalah default
     }
     window.history.replaceState({}, '', url.toString());
   };
@@ -91,14 +94,14 @@ export const App: React.FC = () => {
   const [modelError, setModelError] = useState<string | null>(null);
   const [isModelLayerCollapsed, setIsModelLayerCollapsed] = useState<boolean>(false);
 
-  // Status Lapisan Peta Mode Model (Default: Prediksi Biner aktif)
+  // Status Lapisan Peta Mode Model (Default Bawaan: Hanya Prediksi Biner dan Label Konsensus aktif, Selisih mati)
   const [modelLayers, setModelLayers] = useState<ModelLayerVisibility>({
     predBiner: true,
     predBinerOpacity: 0.85,
     probabilitas: false,
     probabilitasOpacity: 0.8,
     labelKonsensus: true,
-    labelKonsensusOpacity: 0.7,
+    labelKonsensusOpacity: 0.75,
     selisih: false,
     selisihOpacity: 0.8
   });
@@ -173,7 +176,7 @@ export const App: React.FC = () => {
     return (
       modelIndex.runs.find(
         (r) =>
-          r.skenario === selectedSkenario &&
+          ((r as any).scenario === selectedSkenario || r.skenario === selectedSkenario) &&
           r.fold === selectedFold &&
           r.seed === selectedSeed
       ) ?? null
@@ -289,7 +292,7 @@ export const App: React.FC = () => {
         </>
       ) : (
         /* MODE HASIL MODEL TERLATIH (EKSPLORATIF) */
-        <>
+        <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
           {/* Bar Kontrol Skenario, Adegan (Fold), dan Seed */}
           <ModelControlBar
             modelIndex={modelIndex}
@@ -309,8 +312,8 @@ export const App: React.FC = () => {
             areaKm2={modelBundle?.frame?.area_km2 ?? null}
           />
 
-          {/* Area Peta Model (Full Height Tengah, tanpa panel upwind/hotspot) */}
-          <div className="relative flex-1 min-h-0 overflow-hidden">
+          {/* Area Peta Model (Tinggi tetap responsif pada desktop) */}
+          <div className="relative w-full h-[520px] lg:h-[620px] flex-shrink-0 overflow-hidden bg-slate-900 border-b border-slate-800">
             {modelError ? (
               <div className="flex items-center justify-center h-full text-red-400 p-4 text-center">
                 <div>
@@ -344,11 +347,25 @@ export const App: React.FC = () => {
               </div>
             )}
           </div>
-        </>
+
+          {/* Bagian Galeri Anotasi dan Prediksi Model */}
+          <ModelGallery
+            selectedFold={selectedFold}
+            selectedSkenario={selectedSkenario}
+            selectedSeed={selectedSeed}
+            predOverlayUrl={currentModelRun ? `/hasil-model/${currentModelRun.overlays?.pred_biner || 'overlays/' + currentModelRun.run_id + '/pred_biner.png'}` : undefined}
+            selisihOverlayUrl={currentModelRun ? `/hasil-model/${currentModelRun.overlays?.selisih || 'overlays/' + currentModelRun.run_id + '/selisih.png'}` : undefined}
+            iouPred={(currentModelRun as any)?.iou_i ?? currentModelRun?.evaluasi?.iou_i}
+          />
+        </div>
       )}
 
       {/* FR-W14: Atribusi kaki halaman */}
-      <FooterBar status={status} onOpenAbout={() => setIsAboutOpen(true)} />
+      <FooterBar
+        status={status}
+        onOpenAbout={() => setIsAboutOpen(true)}
+        mode={dashboardMode}
+      />
 
       {/* FR-W13, FR-W14: Modal Tentang & Keterbatasan */}
       <AboutModal
