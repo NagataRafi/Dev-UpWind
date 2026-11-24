@@ -3,7 +3,7 @@
  * Mengambil file JSON statis dari /data/ yang disediakan oleh generator mock atau pipeline data asli.
  */
 
-import { SystemStatus, FrameIndexItem, FrameBundle, RegionId } from './types';
+import { SystemStatus, FrameIndexItem, FrameBundle, RegionId, ModelIndex, ModelFrameBundle } from './types';
 
 // KEPUTUSAN 2026-10-23: Ambang usia data basi 60 menit (sama dengan
 // STALE_THRESHOLD_MINUTES di mock/generate_mock_data.py; ubah serentak).
@@ -60,6 +60,22 @@ export async function fetchFrameBundle(regionId: RegionId, timestampSafe: string
   const res = await fetch(`/data/${regionId}/${timestampSafe}.json`);
   if (!res.ok) {
     throw new Error(`Gagal memuat data bingkai ${timestampSafe}: ${res.statusText}`);
+  }
+  return res.json();
+}
+
+export async function fetchModelIndex(): Promise<ModelIndex> {
+  const res = await fetch('/hasil-model/index.json');
+  if (!res.ok) {
+    throw new Error(`Gagal memuat indeks hasil model: ${res.statusText}`);
+  }
+  return res.json();
+}
+
+export async function fetchModelBundle(bundleFile: string): Promise<ModelFrameBundle> {
+  const res = await fetch(`/hasil-model/${bundleFile}`);
+  if (!res.ok) {
+    throw new Error(`Gagal memuat bundel hasil model ${bundleFile}: ${res.statusText}`);
   }
   return res.json();
 }
