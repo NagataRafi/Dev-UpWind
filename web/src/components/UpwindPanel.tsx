@@ -115,11 +115,12 @@ export const UpwindPanel: React.FC<UpwindPanelProps> = ({
                   </div>
 
                   {/* Skor Heuristik */}
-                  <div className="flex items-center gap-1">
-                    <span className="text-[10px] text-slate-400">Skor:</span>
+                  <div className="flex items-center gap-1 text-right">
+                    <span className="text-[10px] text-slate-400">Skor contoh:</span>
                     <span className="font-bold text-amber-400 font-mono text-xs">
-                      {Math.round(item.score * 100)}%
+                      {Math.round(item.score * 100)}
                     </span>
+                    <span className="text-[10px] text-slate-400">(bukan probabilitas)</span>
                   </div>
                 </div>
 

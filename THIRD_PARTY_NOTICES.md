@@ -139,6 +139,28 @@ Catatan ini memuat lisensi, sumber, dan sifat penggunaan komponen pihak ketiga y
 
 ---
 
+## g. Dependensi Web dan Peta Dasar OpenStreetMap
+
+Versi paket diambil dari `web/package-lock.json`; lisensi dibaca langsung dari `web/node_modules/<paket>/package.json` dan berkas lisensi masing-masing pada 2026-11-26:
+
+| Paket | Versi (`package-lock.json`) | Lisensi (`package.json`) | Berkas Lisensi & Kutipan Singkat | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `react` | `18.3.1` | `MIT` | `web/node_modules/react/LICENSE`: `MIT License — Copyright (c) Facebook, Inc. and its affiliates.` | **TEVERIFIKASI** |
+| `react-dom` | `18.3.1` | `MIT` | `web/node_modules/react-dom/LICENSE`: `MIT License — Copyright (c) Facebook, Inc. and its affiliates.` | **TEVERIFIKASI** |
+| `leaflet` | `1.9.4` | `BSD-2-Clause` | `web/node_modules/leaflet/LICENSE`: `BSD 2-Clause License — Copyright (c) 2010-2023, Volodymyr Agafonkin; Copyright (c) 2010-2011, CloudMade` | **TEVERIFIKASI** |
+| `vite` | `5.4.21` | `MIT` | `web/node_modules/vite/LICENSE.md`: `MIT License — Copyright (c) 2019-present, VoidZero Inc. and Vite contributors` | **TEVERIFIKASI** |
+| `tailwindcss` | `3.4.19` | `MIT` | `web/node_modules/tailwindcss/LICENSE`: `MIT License — Copyright (c) Tailwind Labs, Inc.` | **TEVERIFIKASI** |
+| `lucide-react` | `1.61.0` | `ISC` | `web/node_modules/lucide-react/LICENSE`: `ISC License — Copyright (c) 2026 Lucide Icons and Contributors` | **TEVERIFIKASI** |
+| `typescript` | `5.9.3` | `Apache-2.0` | `web/node_modules/typescript/LICENSE.txt`: `Apache License, Version 2.0, January 2004` | **TEVERIFIKASI** |
+
+### Peta Dasar OpenStreetMap (ODbL)
+
+- **Sumber tile:** `https://tile.openstreetmap.org/{z}/{x}/{y}.png`
+- **Lisensi & Atribusi:** Open Database License (`ODbL`), atribusi wajib `© Kontributor OpenStreetMap`
+- **Jalur sumber di repositori:** `web/src/components/MapView.tsx` dan `web/src/components/ModelMapView.tsx` (atribusi `&copy; Kontributor OpenStreetMap`, disertai tombol `"Tanpa peta dasar"` untuk mode offline tanpa tile eksternal).
+
+---
+
 ## Catatan umum
 
 - Semua kutipan lisensi di atas diambil dari sumber yang dibuka langsung pada 2026-11-22 melalui URL yang tercantum; tidak ada klaim yang diperoleh dari ingatan.

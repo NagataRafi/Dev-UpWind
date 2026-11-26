@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { ModelFrameBundle, ModelLayerVisibility, ModelRunMeta } from '../types';
 
@@ -6,15 +6,22 @@ interface ModelMapViewProps {
   bundle: ModelFrameBundle | null;
   runMeta: ModelRunMeta | null;
   layers: ModelLayerVisibility;
+  compareMode: boolean;
+  hideBasemap: boolean;
 }
 
 export const ModelMapView: React.FC<ModelMapViewProps> = ({
   bundle,
   runMeta,
-  layers
+  layers,
+  compareMode,
+  hideBasemap
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const [swipePercent, setSwipePercent] = useState<number>(50);
+  const isDraggingRef = useRef<boolean>(false);
 
   // Layer groups untuk 4 overlay
   const predBinerOverlayRef = useRef<L.ImageOverlay | null>(null);
@@ -37,10 +44,14 @@ export const ModelMapView: React.FC<ModelMapViewProps> = ({
       attributionControl: true
     });
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; Kontributor OpenStreetMap'
-    }).addTo(map);
+    });
+    tileLayerRef.current = tileLayer;
+    if (!hideBasemap) {
+      tileLayer.addTo(map);
+    }
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
@@ -49,8 +60,25 @@ export const ModelMapView: React.FC<ModelMapViewProps> = ({
     return () => {
       map.remove();
       mapInstanceRef.current = null;
+      tileLayerRef.current = null;
     };
   }, []);
+
+  // Toggle peta dasar OpenStreetMap vs latar polos offline
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const tileLayer = tileLayerRef.current;
+    if (!map || !tileLayer) return;
+    if (hideBasemap) {
+      if (map.hasLayer(tileLayer)) {
+        map.removeLayer(tileLayer);
+      }
+    } else {
+      if (!map.hasLayer(tileLayer)) {
+        tileLayer.addTo(map);
+      }
+    }
+  }, [hideBasemap]);
 
   // Update bounds & overlays saat bundle / runMeta / layers berubah
   useEffect(() => {
@@ -144,11 +172,111 @@ export const ModelMapView: React.FC<ModelMapViewProps> = ({
     }
   }, [bundle, runMeta, layers]);
 
+  // Terapkan clip-path pembanding geser (swipe) pada overlay Prediksi (kiri) dan Label Konsensus (kanan)
+  const applySwipeClip = useCallback(() => {
+    const container = mapContainerRef.current;
+    const predEl = predBinerOverlayRef.current?.getElement();
+    const labelEl = labelKonsensusOverlayRef.current?.getElement();
+
+    if (!compareMode || !container) {
+      if (predEl) predEl.style.clipPath = '';
+      if (labelEl) labelEl.style.clipPath = '';
+      return;
+    }
+
+    const containerRect = container.getBoundingClientRect();
+    const splitX = containerRect.left + (swipePercent / 100) * containerRect.width;
+
+    if (predEl) {
+      const r = predEl.getBoundingClientRect();
+      if (r.width > 0) {
+        const pct = Math.max(0, Math.min(100, ((splitX - r.left) / r.width) * 100));
+        predEl.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+      }
+    }
+    if (labelEl) {
+      const r = labelEl.getBoundingClientRect();
+      if (r.width > 0) {
+        const pct = Math.max(0, Math.min(100, ((splitX - r.left) / r.width) * 100));
+        labelEl.style.clipPath = `inset(0 0 0 ${pct}%)`;
+      }
+    }
+  }, [compareMode, swipePercent]);
+
+  useEffect(() => {
+    applySwipeClip();
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    map.on('move', applySwipeClip);
+    map.on('zoom', applySwipeClip);
+    map.on('resize', applySwipeClip);
+    return () => {
+      map.off('move', applySwipeClip);
+      map.off('zoom', applySwipeClip);
+      map.off('resize', applySwipeClip);
+    };
+  }, [applySwipeClip, bundle, runMeta, layers]);
+
+  const updateSwipeFromClientX = useCallback((clientX: number) => {
+    const container = mapContainerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    setSwipePercent(pct);
+  }, []);
+
+  useEffect(() => {
+    if (!compareMode) return;
+    const onPointerMove = (e: PointerEvent) => {
+      if (isDraggingRef.current) {
+        updateSwipeFromClientX(e.clientX);
+      }
+    };
+    const onPointerUp = () => {
+      isDraggingRef.current = false;
+    };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+  }, [compareMode, updateSwipeFromClientX]);
+
   return (
-    <div
-      ref={mapContainerRef}
-      className="h-full w-full bg-slate-900"
-      style={{ minHeight: '300px' }}
-    />
+    <div className="relative h-full w-full bg-slate-900">
+      <div
+        ref={mapContainerRef}
+        className="h-full w-full bg-slate-900"
+        style={{ minHeight: '300px', backgroundColor: hideBasemap ? '#0f172a' : undefined }}
+      />
+      {compareMode && (
+        <div
+          className="pointer-events-none absolute inset-y-0 z-[500]"
+          style={{ left: `${swipePercent}%` }}
+        >
+          <div className="h-full w-0.5 -translate-x-1/2 bg-white/90 shadow-[0_0_8px_rgba(0,0,0,0.8)]" />
+          <button
+            type="button"
+            aria-label="Geser pembanding prediksi dan label konsensus"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              isDraggingRef.current = true;
+              updateSwipeFromClientX(e.clientX);
+            }}
+            className="pointer-events-auto absolute top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 rounded-full bg-slate-900/95 border-2 border-white text-white shadow-lg cursor-ew-resize text-xs font-bold"
+          >
+            ⇄
+          </button>
+          <div className="absolute bottom-3 right-2 bg-red-900/90 text-red-100 text-[10px] font-semibold px-2 py-0.5 rounded border border-red-400/50 whitespace-nowrap">
+            Prediksi
+          </div>
+          <div className="absolute bottom-3 left-2 bg-emerald-900/90 text-emerald-100 text-[10px] font-semibold px-2 py-0.5 rounded border border-emerald-400/50 whitespace-nowrap">
+            Label Konsensus
+          </div>
+        </div>
+      )}
+    </div>
   );
 };

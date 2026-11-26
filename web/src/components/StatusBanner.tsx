@@ -11,6 +11,7 @@ interface StatusBannerProps {
 export const StatusBanner: React.FC<StatusBannerProps> = ({ status, currentFrame }) => {
   if (!currentFrame) return null;
 
+  const isMock = status?.is_mock ?? currentFrame.is_mock ?? true;
   const isNight = !currentFrame.daylight;
   const isHighCloud = currentFrame.cloud_cover_fraction > 0.7;
   const isDataStale =
@@ -74,7 +75,7 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({ status, currentFrame
           </span>
           <span className="text-slate-500">|</span>
           <span>
-            Usia data: <strong className={isDataStale ? 'text-rose-400' : 'text-emerald-400'}>{status?.data_age_minutes ?? 25} menit</strong>
+            Usia data: <strong className={isDataStale ? 'text-rose-400' : 'text-emerald-400'}>{status?.data_age_minutes != null ? `${status.data_age_minutes} menit` : '-'}</strong>
           </span>
         </div>
 
@@ -83,15 +84,15 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({ status, currentFrame
           <span className="text-slate-400 hidden sm:inline">Sumber:</span>
           <span className="flex items-center gap-1">
             <span className={`w-2 h-2 rounded-full ${status?.sources_status.himawari === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-            Himawari-9
+            {isMock ? 'Himawari-9 (contoh)' : 'Himawari-9'}
           </span>
           <span className="flex items-center gap-1">
             <span className={`w-2 h-2 rounded-full ${status?.sources_status.hotspot === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-            FIRMS
+            {isMock ? 'FIRMS (contoh)' : 'FIRMS'}
           </span>
           <span className="flex items-center gap-1">
             <span className={`w-2 h-2 rounded-full ${status?.sources_status.wind === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-            ERA5
+            {isMock ? 'ERA5 (contoh)' : 'ERA5'}
           </span>
         </div>
       </div>
