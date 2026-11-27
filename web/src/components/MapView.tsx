@@ -9,6 +9,7 @@ interface MapViewProps {
   layers: LayerVisibility;
   selectedHotspotId: string | null;
   onSelectHotspot: (id: string | null) => void;
+  hideBasemap: boolean;
 }
 
 export const MapView: React.FC<MapViewProps> = ({
@@ -16,10 +17,12 @@ export const MapView: React.FC<MapViewProps> = ({
   bundle,
   layers,
   selectedHotspotId,
-  onSelectHotspot
+  onSelectHotspot,
+  hideBasemap
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
 
   // Layer groups
   const maskLayerRef = useRef<L.ImageOverlay | null>(null);
@@ -48,10 +51,14 @@ export const MapView: React.FC<MapViewProps> = ({
     });
 
     // Tile OpenStreetMap gratis, tanpa kunci API; atribusi wajib ditampilkan
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; Kontributor OpenStreetMap'
-    }).addTo(map);
+    });
+    tileLayerRef.current = tileLayer;
+    if (!hideBasemap) {
+      tileLayer.addTo(map);
+    }
 
     // Zoom control di kanan bawah agar nyaman di mobile
     L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -66,8 +73,25 @@ export const MapView: React.FC<MapViewProps> = ({
     return () => {
       map.remove();
       mapInstanceRef.current = null;
+      tileLayerRef.current = null;
     };
   }, []);
+
+  // Toggle peta dasar OpenStreetMap vs latar polos offline
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const tileLayer = tileLayerRef.current;
+    if (!map || !tileLayer) return;
+    if (hideBasemap) {
+      if (map.hasLayer(tileLayer)) {
+        map.removeLayer(tileLayer);
+      }
+    } else {
+      if (!map.hasLayer(tileLayer)) {
+        tileLayer.addTo(map);
+      }
+    }
+  }, [hideBasemap]);
 
   // Perubahan Wilayah (FR-W1): Pusatkan peta saat wilayah berganti
   useEffect(() => {
@@ -212,9 +236,9 @@ export const MapView: React.FC<MapViewProps> = ({
       motionArrowGroupRef.current.clearLayers();
 
       if (layers.motionArrow && frame.daylight && (frame.area_km2 ?? 0) > 0 && frame.motion) {
-        // Pusat perkiraan gumpalan asap
-        const smokeCenterLat = regionId === 'riau' ? 1.35 : -2.2;
-        const smokeCenterLon = regionId === 'riau' ? 101.8 : 113.9;
+        // Pusat perkiraan gumpalan asap dari bbox bingkai [min_lon, min_lat, max_lon, max_lat]
+        const smokeCenterLat = (frame.bbox[1] + frame.bbox[3]) / 2;
+        const smokeCenterLon = (frame.bbox[0] + frame.bbox[2]) / 2;
 
         if (frame.motion.quality !== 'unavailable' && frame.motion.direction_deg != null) {
           const dirDeg = frame.motion.direction_deg;
@@ -255,7 +279,11 @@ export const MapView: React.FC<MapViewProps> = ({
   return (
     <div className="relative w-full h-full flex-1">
       {/* Container Leaflet */}
-      <div ref={mapContainerRef} className="w-full h-full" />
+      <div
+        ref={mapContainerRef}
+        className="w-full h-full"
+        style={{ backgroundColor: hideBasemap ? '#0f172a' : undefined }}
+      />
     </div>
   );
 };

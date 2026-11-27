@@ -1,19 +1,27 @@
 import React from 'react';
 import { ModelLayerVisibility } from '../types';
-import { Layers, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react';
+import { Layers, ChevronDown, ChevronUp, Eye, EyeOff, SplitSquareHorizontal, Map as MapIcon } from 'lucide-react';
 
 interface ModelLayerControlProps {
   layers: ModelLayerVisibility;
   onChange: (layers: ModelLayerVisibility) => void;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
+  compareMode: boolean;
+  onToggleCompare: () => void;
+  hideBasemap: boolean;
+  onToggleBasemap: () => void;
 }
 
 export const ModelLayerControl: React.FC<ModelLayerControlProps> = ({
   layers,
   onChange,
   isCollapsed,
-  onToggleCollapse
+  onToggleCollapse,
+  compareMode,
+  onToggleCompare,
+  hideBasemap,
+  onToggleBasemap
 }) => {
   const toggleLayer = (key: keyof Omit<ModelLayerVisibility, 'predBinerOpacity' | 'probabilitasOpacity' | 'labelKonsensusOpacity' | 'selisihOpacity'>) => {
     onChange({
@@ -236,6 +244,41 @@ export const ModelLayerControl: React.FC<ModelLayerControlProps> = ({
               </div>
             )}
           </div>
+
+          {/* Tombol Aksi: Bandingkan & Tanpa Peta Dasar */}
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            <button
+              type="button"
+              onClick={onToggleCompare}
+              aria-pressed={compareMode}
+              className={`flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-semibold transition ${
+                compareMode
+                  ? 'bg-purple-600/90 border-purple-400 text-white shadow-sm'
+                  : 'bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-700'
+              }`}
+            >
+              <SplitSquareHorizontal className="w-3.5 h-3.5" />
+              <span>Bandingkan</span>
+            </button>
+            <button
+              type="button"
+              onClick={onToggleBasemap}
+              aria-pressed={hideBasemap}
+              className={`flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-semibold transition ${
+                hideBasemap
+                  ? 'bg-amber-600/90 border-amber-400 text-white shadow-sm'
+                  : 'bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-700'
+              }`}
+            >
+              <MapIcon className="w-3.5 h-3.5" />
+              <span>Tanpa peta dasar</span>
+            </button>
+          </div>
+
+          {/* Keterangan Ringkas Lapisan */}
+          <p className="text-[10px] text-slate-300 leading-relaxed bg-slate-950/60 border border-slate-800 rounded-lg px-2.5 py-1.5">
+            Merah: prediksi; hijau: label konsensus; Selisih: TP hijau, FP oranye, FN biru.
+          </p>
         </div>
       )}
     </div>

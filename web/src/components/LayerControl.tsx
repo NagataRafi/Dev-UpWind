@@ -1,19 +1,23 @@
 import React from 'react';
 import { LayerVisibility } from '../types';
-import { Eye, EyeOff, Sliders, Layers } from 'lucide-react';
+import { Eye, EyeOff, Sliders, Layers, Map as MapIcon } from 'lucide-react';
 
 interface LayerControlProps {
   layers: LayerVisibility;
   onChange: (layers: LayerVisibility) => void;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
+  hideBasemap: boolean;
+  onToggleBasemap: () => void;
 }
 
 export const LayerControl: React.FC<LayerControlProps> = ({
   layers,
   onChange,
   isCollapsed,
-  onToggleCollapse
+  onToggleCollapse,
+  hideBasemap,
+  onToggleBasemap
 }) => {
   const update = (partial: Partial<LayerVisibility>) => {
     onChange({ ...layers, ...partial });
@@ -161,8 +165,8 @@ export const LayerControl: React.FC<LayerControlProps> = ({
                 <span>Titik Panas (Hotspots)</span>
               </span>
               <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-500" /> Gambut
-                <span className="inline-block w-2.5 h-2.5 rounded-full bg-orange-400 ml-1" /> Mineral
+                <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#ef4444] border border-[#b91c1c]" /> Gambut
+                <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#f59e0b] border border-[#d97706] ml-1" /> Mineral
               </div>
             </label>
           </div>
@@ -184,7 +188,7 @@ export const LayerControl: React.FC<LayerControlProps> = ({
           </div>
 
           {/* FR-W7: Panah Arah Gerak Asap */}
-          <div>
+          <div className="border-b border-slate-800 pb-2.5">
             <label className="flex items-center justify-between cursor-pointer font-medium text-slate-200">
               <span className="flex items-center gap-2">
                 <input
@@ -197,6 +201,23 @@ export const LayerControl: React.FC<LayerControlProps> = ({
               </span>
               <span className="text-[10px] text-emerald-400">Pusat Asap</span>
             </label>
+          </div>
+
+          {/* Tombol Tanpa Peta Dasar (mode offline) */}
+          <div>
+            <button
+              type="button"
+              onClick={onToggleBasemap}
+              aria-pressed={hideBasemap}
+              className={`w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-semibold transition ${
+                hideBasemap
+                  ? 'bg-amber-600/90 border-amber-400 text-white shadow-sm'
+                  : 'bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-700'
+              }`}
+            >
+              <MapIcon className="w-3.5 h-3.5" />
+              <span>Tanpa peta dasar</span>
+            </button>
           </div>
         </div>
       )}

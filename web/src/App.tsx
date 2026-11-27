@@ -94,17 +94,43 @@ export const App: React.FC = () => {
   const [modelError, setModelError] = useState<string | null>(null);
   const [isModelLayerCollapsed, setIsModelLayerCollapsed] = useState<boolean>(false);
 
-  // Status Lapisan Peta Mode Model (Default Bawaan: Hanya Prediksi Biner dan Label Konsensus aktif, Selisih mati)
+  // Status Lapisan Peta Mode Model (Default Bawaan: Hanya Selisih aktif, Prediksi Biner & Label Konsensus mati)
   const [modelLayers, setModelLayers] = useState<ModelLayerVisibility>({
-    predBiner: true,
+    predBiner: false,
     predBinerOpacity: 0.85,
     probabilitas: false,
     probabilitasOpacity: 0.8,
-    labelKonsensus: true,
+    labelKonsensus: false,
     labelKonsensusOpacity: 0.75,
-    selisih: false,
+    selisih: true,
     selisihOpacity: 0.8
   });
+  const [isCompareMode, setIsCompareMode] = useState<boolean>(false);
+  const [hideModelBasemap, setHideModelBasemap] = useState<boolean>(false);
+  const [hideMockBasemap, setHideMockBasemap] = useState<boolean>(false);
+
+  const handleToggleCompare = () => {
+    setIsCompareMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setModelLayers((l) => ({
+          ...l,
+          predBiner: true,
+          labelKonsensus: true,
+          selisih: false,
+          probabilitas: false
+        }));
+      }
+      return next;
+    });
+  };
+
+  const handleModelLayersChange = (next: ModelLayerVisibility) => {
+    setModelLayers(next);
+    if (isCompareMode && (!next.predBiner || !next.labelKonsensus)) {
+      setIsCompareMode(false);
+    }
+  };
 
   // 1. Muat Status Sistem Global (Mode Mock)
   useEffect(() => {
@@ -248,6 +274,7 @@ export const App: React.FC = () => {
                   layers={layers}
                   selectedHotspotId={selectedHotspotId}
                   onSelectHotspot={(id) => setSelectedHotspotId(id)}
+                  hideBasemap={hideMockBasemap}
                 />
               )}
 
@@ -258,6 +285,8 @@ export const App: React.FC = () => {
                   onChange={setLayers}
                   isCollapsed={isLayerControlCollapsed}
                   onToggleCollapse={() => setIsLayerControlCollapsed(!isLayerControlCollapsed)}
+                  hideBasemap={hideMockBasemap}
+                  onToggleBasemap={() => setHideMockBasemap((v) => !v)}
                 />
               </div>
 
@@ -326,6 +355,8 @@ export const App: React.FC = () => {
                 bundle={modelBundle}
                 runMeta={currentModelRun}
                 layers={modelLayers}
+                compareMode={isCompareMode}
+                hideBasemap={hideModelBasemap}
               />
             )}
 
@@ -333,9 +364,13 @@ export const App: React.FC = () => {
             <div className="absolute top-3 left-3 z-[1000]">
               <ModelLayerControl
                 layers={modelLayers}
-                onChange={setModelLayers}
+                onChange={handleModelLayersChange}
                 isCollapsed={isModelLayerCollapsed}
                 onToggleCollapse={() => setIsModelLayerCollapsed(!isModelLayerCollapsed)}
+                compareMode={isCompareMode}
+                onToggleCompare={handleToggleCompare}
+                hideBasemap={hideModelBasemap}
+                onToggleBasemap={() => setHideModelBasemap((v) => !v)}
               />
             </div>
 
