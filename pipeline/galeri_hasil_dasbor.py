@@ -129,7 +129,8 @@ def hasilkan_galeri_semua(out_base: Path = DIR_GALERI):
         "keterangan_wajib": [
             "Anotasi manual dua anotator, bukan kebenaran mutlak; kesepakatan A-B ditampilkan",
             "Komposit B03/B02/B01 bukan warna alami",
-            "Prediksi: uji di luar sampel (LOEO), model pilot satu bingkai 20 langkah"
+            "Prediksi: uji di luar sampel (LOEO), model pilot satu bingkai 20 langkah",
+            "Anotasi dirasterisasi dengan aturan R0 (tepi inklusif Pillow); aturan pusat piksel R1 menyusutkan luas asap pasti 1-9%."
         ],
         "legenda_warna": {
             "pasti": {"label": "Asap pasti", "warna": "#d94801 (Oranye-merah)"},

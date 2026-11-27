@@ -177,10 +177,10 @@ def buat_overlay_label_konsensus(lbl_mosaic: np.ndarray) -> np.ndarray:
 
 def buat_overlay_selisih(pred_biner: np.ndarray, lbl_mosaic: np.ndarray, lb_mosaic: np.ndarray) -> np.ndarray:
     """
-    Membuat array RGBA 460x640 matriks kesalahan yang aksesibel:
-    - True Positive (TP, Sepakat Asap): Hijau terang (R=34, G=197, B=94, A=200)
-    - False Positive (FP, Model Tebak Asap tapi Label Bukan): Merah fuchsia (R=239, G=68, B=68, A=200)
-    - False Negative (FN, Label Asap tapi Model Luput): Biru kobalt (R=59, G=130, B=246, A=200)
+    Membuat array RGBA 460x640 matriks kesalahan yang aksesibel (ramah buta warna):
+    - True Positive (TP, Sepakat Asap): Hijau (#2ca02c, R=44, G=160, B=44, A=230)
+    - False Positive (FP, Model Tebak Asap tapi Label Bukan): Oranye (#ff7f0e, R=255, G=127, B=14, A=230)
+    - False Negative (FN, Label Asap tapi Model Luput): Biru (#1f77b4, R=31, G=119, B=180, A=230)
     - True Negative / Luar Bingkai: Transparan (0, 0, 0, 0)
     """
     H, W = pred_biner.shape
@@ -194,23 +194,23 @@ def buat_overlay_selisih(pred_biner: np.ndarray, lbl_mosaic: np.ndarray, lb_mosa
     fp = p & (~t)
     fn = (~p) & t
     
-    # TP: Hijau
-    rgba[tp, 0] = 34
-    rgba[tp, 1] = 197
-    rgba[tp, 2] = 94
-    rgba[tp, 3] = 200
+    # TP: Hijau (#2ca02c)
+    rgba[tp, 0] = 44
+    rgba[tp, 1] = 160
+    rgba[tp, 2] = 44
+    rgba[tp, 3] = 230
     
-    # FP: Merah
-    rgba[fp, 0] = 239
-    rgba[fp, 1] = 68
-    rgba[fp, 2] = 68
-    rgba[fp, 3] = 200
+    # FP: Oranye (#ff7f0e)
+    rgba[fp, 0] = 255
+    rgba[fp, 1] = 127
+    rgba[fp, 2] = 14
+    rgba[fp, 3] = 230
     
-    # FN: Biru
-    rgba[fn, 0] = 59
-    rgba[fn, 1] = 130
-    rgba[fn, 2] = 246
-    rgba[fn, 3] = 200
+    # FN: Biru (#1f77b4)
+    rgba[fn, 0] = 31
+    rgba[fn, 1] = 119
+    rgba[fn, 2] = 180
+    rgba[fn, 3] = 230
     
     return rgba
 
@@ -338,6 +338,11 @@ def jalankan_evaluasi_dan_gerbang(
                 calc_iou_ii = float(eval_res["skenario_ii_ragu_diabaikan"]["iou"])
                 presisi_i = float(eval_res["skenario_i_ragu_bukan"]["presisi"])
                 recall_i = float(eval_res["skenario_i_ragu_bukan"]["recall"])
+                f1_i = float(eval_res["skenario_i_ragu_bukan"]["dice"])
+                tp_i = int(eval_res["skenario_i_ragu_bukan"]["tp"])
+                fp_i = int(eval_res["skenario_i_ragu_bukan"]["fp"])
+                fn_i = int(eval_res["skenario_i_ragu_bukan"]["fn"])
+                tn_i = int(eval_res["skenario_i_ragu_bukan"]["tn"])
                 
                 # Hitung selisih terhadap IoU(i) pilot
                 delta_iou_i = abs(calc_iou_i - pilot_iou_i)
@@ -364,6 +369,11 @@ def jalankan_evaluasi_dan_gerbang(
                     "calc_iou_ii": calc_iou_ii,
                     "presisi_i": presisi_i,
                     "recall_i": recall_i,
+                    "f1_i": f1_i,
+                    "tp_i": tp_i,
+                    "fp_i": fp_i,
+                    "fn_i": fn_i,
+                    "tn_i": tn_i,
                     "area_km2": area_km2,
                     "lulus_gerbang": lulus,
                     "mosaik_prob": mosaik_prob,
@@ -428,11 +438,16 @@ def terbitkan_artefak_dasbor(
         
         # 2. Muat Baseline
         baseline_info = muat_baseline_eksternal(scene_id, dir_hist)
+        f1_val = r.get("f1_i", 2 * r["presisi_i"] * r["recall_i"] / (r["presisi_i"] + r["recall_i"]) if (r["presisi_i"] + r["recall_i"]) > 0 else 0.0)
+        tp_val = r.get("tp_i", 0)
+        fp_val = r.get("fp_i", 0)
+        fn_val = r.get("fn_i", 0)
+        tn_val = r.get("tn_i", 0)
         
         # 3. Bentuk Objek JSON SmokeFrame
         frame_json = {
             "timestamp_utc": r["timestamp_utc"],
-            "processed_utc": "2026-11-23T20:55:00Z",
+            "processed_utc": "2026-11-24T11:00:00Z",
             "region_id": "kalteng",
             "bbox": BBOX_KALTENG,
             "mask_overlay": f"/hasil-model/overlays/{run_id}/pred_biner.png",
@@ -440,19 +455,44 @@ def terbitkan_artefak_dasbor(
             "uncertainty_overlay": f"/hasil-model/overlays/{run_id}/selisih.png",
             "consensus_overlay": f"/hasil-model/overlays/{run_id}/label_konsensus.png",
             "area_km2": r["area_km2"],
-            "catatan_area": "perkiraan luas dengan koreksi cos(lintang)",
+            "catatan_area": "Luas = jumlah piksel prediksi x luas piksel (koreksi cos lintang); perkiraan, bukan luas terverifikasi.",
             "motion": None,
             "source_frames": [r["timestamp_utc"]],
             "daylight": True,
             "cloud_cover_fraction": None,
             "model_version": f"unet_resnet18_skenario_{sc}_fold{fd}_seed{sd}_steps20",
-            "code_version": "upwind-dasbor-model-v0.96",
+            "code_version": "upwind-dasbor-model-v0.98",
             "is_mock": False,
             "evaluasi": {
+                "skenario": sc,
+                "fold": fd,
+                "seed": sd,
+                "adegan_evaluasi": scene_id,
+                "protokol": "LOEO 20 langkah",
+                "sumber_evaluasi": r.get("checkpoint_path", ""),
+                "sumber_manifest_pilot": str(DIR_PILOT_MAN / f"manifest_skenario_{'a' if sc == 'A' else 'b_finetune'}_fold{fd}_seed{sd}.json"),
+                "metrik": {
+                    "iou_i": r["calc_iou_i"],
+                    "iou_ii": r["calc_iou_ii"],
+                    "presisi": r["presisi_i"],
+                    "recall": r["recall_i"],
+                    "f1": f1_val,
+                    "tp": tp_val,
+                    "fp": fp_val,
+                    "fn": fn_val,
+                    "tn": tn_val,
+                },
+                "baseline": {
+                    "otsu_b01": baseline_info.get("otsu_b01"),
+                    "otsu_b03": baseline_info.get("otsu_b03"),
+                    "konstan_semua_asap": baseline_info.get("konstan_semua_1"),
+                    "konstan_semua_bukan": baseline_info.get("konstan_semua_0"),
+                },
                 "iou_i": r["calc_iou_i"],
                 "iou_ii": r["calc_iou_ii"],
                 "presisi": r["presisi_i"],
                 "recall": r["recall_i"],
+                "f1": f1_val,
                 "pembanding_otsu_b01": baseline_info.get("otsu_b01", {}),
                 "pembanding_otsu_b03": baseline_info.get("otsu_b03", {}),
                 "prediktor_konstan_semua_1": baseline_info.get("konstan_semua_1", {}),
@@ -484,6 +524,19 @@ def terbitkan_artefak_dasbor(
             "iou_ii": r["calc_iou_ii"],
             "checkpoint_sha256": r["checkpoint_sha256"],
             "bundle_file": f"{run_id}.json",
+            "evaluasi": {
+                "iou_i": r["calc_iou_i"],
+                "iou_ii": r["calc_iou_ii"],
+                "presisi": r["presisi_i"],
+                "recall": r["recall_i"],
+                "f1": f1_val,
+            },
+            "baseline": {
+                "otsu_b01": baseline_info.get("otsu_b01"),
+                "otsu_b03": baseline_info.get("otsu_b03"),
+                "konstan_semua_asap": baseline_info.get("konstan_semua_1"),
+                "konstan_semua_bukan": baseline_info.get("konstan_semua_0"),
+            },
         })
         
     index_meta = {
