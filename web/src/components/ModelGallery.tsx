@@ -119,7 +119,7 @@ export const ModelGallery: React.FC<ModelGalleryProps> = ({
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            Grid 18 Patch (3 Baris × 6 Patch)
+            Grid 18 Patch (3 Baris × 6 Patch) — Prediksi: Skenario B, seed 0
           </button>
         </div>
       </div>
@@ -304,6 +304,10 @@ export const ModelGallery: React.FC<ModelGalleryProps> = ({
       {/* TAMPILAN 2: GRID 18 PATCH (3 ADEGAN × 6 PATCH) */}
       {viewTab === 'patch' && (
         <div className="space-y-6">
+          <div className="bg-slate-900/90 px-3 py-2 rounded-md border border-slate-800 flex items-center justify-between text-xs font-semibold text-purple-300">
+            <span>Grid 18 Patch (3 Baris × 6 Patch) — Prediksi: Skenario B, seed 0</span>
+            <span className="text-slate-400 font-normal text-[11px]">Ambang biner 0,5 | 20 langkah</span>
+          </div>
           {[0, 1, 2].map((fld) => {
             const adg = galeriData.adegan.find((a) => a.fold === fld);
             const patchList = galeriData.patches.filter((p) => p.fold === fld);

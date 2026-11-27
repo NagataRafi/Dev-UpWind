@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const outDir = path.resolve(__dirname, '../docs/tangkapan');
-const baseUrl = 'http://localhost:3005/';
+const baseUrl = 'http://localhost:3005/?mode=model';
 
 const browser = await chromium.launch();
 

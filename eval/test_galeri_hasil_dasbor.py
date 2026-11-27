@@ -33,10 +33,11 @@ def test_index_galeri_ada_dan_valid():
         data = json.load(f)
 
     assert "keterangan_wajib" in data
-    assert len(data["keterangan_wajib"]) == 3
+    assert len(data["keterangan_wajib"]) >= 3
     assert any("Anotasi manual dua anotator" in k for k in data["keterangan_wajib"])
     assert any("Komposit B03/B02/B01 bukan warna alami" in k for k in data["keterangan_wajib"])
     assert any("LOEO" in k for k in data["keterangan_wajib"])
+    assert any("R0" in k and "R1" in k for k in data["keterangan_wajib"])
 
     assert "legenda_warna" in data
     assert "pasti" in data["legenda_warna"]
