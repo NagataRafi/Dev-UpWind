@@ -27,7 +27,7 @@ flowchart TD
   S2 --> M1
   D3 --> M1
   M1 --> M1b["Fase 1b: eksplorasi anggaran dan BN"]:::selesai --> M2["Model: ambang, RF, U-Net"]:::belum
-  M1 --> WMod["Tampilan hasil model terlatih di dasbor web (?mode=model)"]:::jalan
+  M1 --> WMod["Tampilan hasil model terlatih di dasbor web (mode=model)"]:::selesai
   M2 --> M3["Evaluasi leave-one-event-out"]:::belum
   H1["Hotspot FIRMS"]:::belum --> H3
   H2["Angin ERA5 atau Open-Meteo"]:::belum --> H3
@@ -50,7 +50,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-24 11:05 WIB | commit 1867c0a
+Terakhir diperbarui: 2026-11-30 06:02 WIB | commit 967d04e
 
 ---
 
