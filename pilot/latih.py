@@ -5,6 +5,12 @@ Modul alur pelatihan dan evaluasi untuk pilot Colab Upwind:
 3. Pembuatan manifest run komprehensif (seed, commit hash, manifest label hash, versi lib, GPU, waktu)
 4. Fungsi eksekusi modular untuk Skenario A, B (pralatih & fine-tune), C (zero-shot), dan uji asap
 5. Pencatatan log eksekusi ke CSV dan pemeriksaan kelengkapan hasil
+6. Pencatatan kurva belajar opsional per k langkah (loss_latih, iou_latih, iou_uji_i, iou_uji_ii)
+
+CATATAN METODOLOGI WAJIB:
+Kurva uji hanya DIAGNOSTIK untuk mengamati kecenderungan overfit/underfit.
+Tidak boleh dipakai untuk memilih langkah terbaik atau menghentikan pelatihan lebih awal
+(itu mengintip data uji).
 """
 
 import os
@@ -34,6 +40,12 @@ from pilot.metrik import (
     rakit_mosaik_prediksi_460x640,
     rakit_mosaik_label_460x640,
     evaluasi_mosaik_dua_skenario,
+)
+
+DEFAULT_KURVA_DIR = Path(r"D:\upwind_data\pilot_hasil\kurva")
+CATATAN_METODOLOGI_KURVA = (
+    "Kurva uji hanya DIAGNOSTIK. Tidak boleh dipakai untuk memilih langkah terbaik "
+    "atau menghentikan pelatihan lebih awal (itu mengintip data uji)."
 )
 
 
@@ -285,6 +297,212 @@ def evaluasi_mosaik_adegan(
         "metrik": hasil_metrik,
         "mosaik_prob": mosaik_prob,
     }
+
+
+def evaluasi_iou_latih(
+    model: nn.Module,
+    train_patches: List[Dict],
+    label_dir: Optional[Union[str, Path]],
+    fisik_dir: Optional[Union[str, Path]],
+    device: torch.device,
+    threshold: float = 0.5,
+    synthetic_data: Optional[Dict] = None,
+) -> float:
+    """
+    Menghitung IoU agregat pada seluruh patch latih dalam mode model.eval(),
+    dengan piksel ragu (nilai 255, 2, 3) dan luar_bingkai diabaikan (skenario ii).
+    Tidak mengonsumsi RNG sehingga aman dipanggil selama pencatatan kurva belajar.
+    """
+    was_training = model.training
+    model.eval()
+    ds = HimawariPilotDataset(
+        patch_list=train_patches,
+        label_dir=label_dir,
+        fisik_dir=fisik_dir,
+        scenario="ragu_ignore",
+        augment=False,
+        synthetic_data=synthetic_data,
+    )
+
+    tp_tot, fp_tot, fn_tot = 0, 0, 0
+    with torch.no_grad():
+        for i, p_info in enumerate(train_patches):
+            patch_id = p_info["patch_id"]
+            sample = ds[i]
+            img = sample["image"].unsqueeze(0).to(device)
+            probs = torch.sigmoid(model(img)).squeeze().cpu().numpy()
+            pred_biner = probs >= threshold
+
+            if synthetic_data and patch_id in synthetic_data:
+                _, raw_lbl, raw_lb = synthetic_data[patch_id]
+            else:
+                npz_lbl = np.load(Path(label_dir) / f"{patch_id}.npz")
+                raw_lbl = npz_lbl["label"]
+                raw_lb = npz_lbl["luar_bingkai"]
+
+            valid_mask = (raw_lb == 0) & (raw_lbl != 255) & (raw_lbl != 2) & (raw_lbl != 3)
+            target_biner = raw_lbl == 1
+
+            p = pred_biner & valid_mask
+            t = target_biner & valid_mask
+            tp_tot += int(np.sum(p & t))
+            fp_tot += int(np.sum(p & (~t)))
+            fn_tot += int(np.sum((~p) & t))
+
+    if was_training:
+        model.train()
+
+    union = tp_tot + fp_tot + fn_tot
+    if union > 0:
+        return float(tp_tot / union)
+    return 1.0 if (tp_tot == 0 and fp_tot == 0 and fn_tot == 0) else 0.0
+
+
+def simpan_kurva_json(
+    kurva_data: Dict[str, Any],
+    run_id: str,
+    kurva_dir: Union[str, Path] = DEFAULT_KURVA_DIR,
+) -> Path:
+    """Menyimpan log kurva belajar ke kurva_<run_id>.json."""
+    out_dir = Path(kurva_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / f"kurva_{run_id}.json"
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(kurva_data, f, indent=2)
+    return out_path
+
+
+def _jalankan_loop_pelatihan_dengan_kurva(
+    run_id: str,
+    scenario: str,
+    fold_idx: int,
+    seed: int,
+    test_scene: str,
+    train_patches: List[Dict],
+    patch_list: List[Dict],
+    model: nn.Module,
+    loader_train: DataLoader,
+    optimizer: torch.optim.Optimizer,
+    criterion: nn.Module,
+    device: torch.device,
+    start_epoch: int,
+    num_epochs: int,
+    ckpt_dir: Path,
+    label_dir: Optional[Union[str, Path]],
+    fisik_dir: Optional[Union[str, Path]],
+    threshold: float,
+    synthetic_data: Optional[Dict],
+    config: Dict[str, Any],
+) -> Optional[Path]:
+    """
+    Loop pelatihan per epoch yang secara opsional mencatat kurva belajar tiap k langkah.
+    Bila config['catat_kurva'] False (bawaan), memanggil latih_satu_epoch persis seperti
+    alur lama tanpa evaluasi tambahan atau perubahan RNG.
+    Kurva uji hanya DIAGNOSTIK dan tidak pernah dipakai untuk memilih langkah terbaik
+    atau menghentikan pelatihan lebih awal.
+    """
+    catat_kurva = bool(config.get("catat_kurva", False))
+    kurva_interval = int(config.get("kurva_interval", 10))
+    if catat_kurva and kurva_interval <= 0:
+        raise ValueError(f"kurva_interval harus > 0, didapat {kurva_interval}")
+
+    kurva_data: Optional[Dict[str, Any]] = None
+    if catat_kurva:
+        kurva_data = {
+            "run_id": run_id,
+            "scenario": scenario,
+            "fold": fold_idx,
+            "seed": seed,
+            "test_scene": test_scene,
+            "kurva_interval": kurva_interval,
+            "catatan_metodologi": CATATAN_METODOLOGI_KURVA,
+            "langkah": [],
+            "loss_latih": [],
+            "iou_latih": [],
+            "iou_uji_i": [],
+            "iou_uji_ii": [],
+        }
+
+    step_count = 0
+    window_loss = 0.0
+    window_batches = 0
+
+    for epoch in range(start_epoch, num_epochs + 1):
+        t_ep = time.time()
+        if not catat_kurva:
+            loss_train = latih_satu_epoch(model, loader_train, optimizer, criterion, device)
+        else:
+            model.train()
+            ep_loss = 0.0
+            ep_batches = 0
+            for batch in loader_train:
+                images = batch["image"].to(device)
+                targets = batch["target"].to(device)
+
+                optimizer.zero_grad()
+                logits = model(images)
+                loss = criterion(logits, targets)
+                loss.backward()
+                optimizer.step()
+
+                loss_val = loss.item()
+                ep_loss += loss_val
+                ep_batches += 1
+                step_count += 1
+                window_loss += loss_val
+                window_batches += 1
+
+                if step_count % kurva_interval == 0:
+                    avg_loss = window_loss / max(window_batches, 1)
+                    window_loss = 0.0
+                    window_batches = 0
+
+                    iou_tr = evaluasi_iou_latih(
+                        model=model,
+                        train_patches=train_patches,
+                        label_dir=label_dir,
+                        fisik_dir=fisik_dir,
+                        device=device,
+                        threshold=threshold,
+                        synthetic_data=synthetic_data,
+                    )
+                    eval_step = evaluasi_mosaik_adegan(
+                        model=model,
+                        patch_list=patch_list,
+                        scene_id=test_scene,
+                        label_dir=label_dir,
+                        fisik_dir=fisik_dir,
+                        device=device,
+                        threshold=threshold,
+                        synthetic_data=synthetic_data,
+                    )
+                    kurva_data["langkah"].append(step_count)
+                    kurva_data["loss_latih"].append(float(avg_loss))
+                    kurva_data["iou_latih"].append(float(iou_tr))
+                    kurva_data["iou_uji_i"].append(
+                        float(eval_step["metrik"]["skenario_i_ragu_bukan"]["iou"])
+                    )
+                    kurva_data["iou_uji_ii"].append(
+                        float(eval_step["metrik"]["skenario_ii_ragu_diabaikan"]["iou"])
+                    )
+                    model.train()
+
+            loss_train = ep_loss / max(ep_batches, 1)
+
+        dur_ep = time.time() - t_ep
+        if epoch % 5 == 0 or epoch == num_epochs or epoch == 1:
+            print(f"[{run_id}] Epoch {epoch:02d}/{num_epochs:02d} | Train Loss: {loss_train:.4f} | Durasi: {dur_ep:.2f}s")
+
+        save_checkpoint(
+            {"epoch": epoch, "model_state_dict": model.state_dict(), "optimizer_state_dict": optimizer.state_dict(), "loss": loss_train},
+            checkpoint_dir=ckpt_dir,
+            filename=f"{run_id}_latest.pt"
+        )
+
+    if catat_kurva and kurva_data is not None:
+        kurva_dir = config.get("kurva_dir", DEFAULT_KURVA_DIR)
+        return simpan_kurva_json(kurva_data, run_id=run_id, kurva_dir=kurva_dir)
+    return None
 
 
 def jalankan_uji_asap(
@@ -552,18 +770,28 @@ def jalankan_skenario_a(
                 start_epoch = load_checkpoint(latest_ckpt, model, optimizer) + 1
                 print(f"[RESUME] Melanjutkan dari epoch {start_epoch}")
 
-            for epoch in range(start_epoch, num_epochs + 1):
-                t_ep = time.time()
-                loss_train = latih_satu_epoch(model, loader_train, optimizer, criterion, device)
-                dur_ep = time.time() - t_ep
-                if epoch % 5 == 0 or epoch == num_epochs or epoch == 1:
-                    print(f"[{run_id}] Epoch {epoch:02d}/{num_epochs:02d} | Train Loss: {loss_train:.4f} | Durasi: {dur_ep:.2f}s")
-
-                save_checkpoint(
-                    {"epoch": epoch, "model_state_dict": model.state_dict(), "optimizer_state_dict": optimizer.state_dict(), "loss": loss_train},
-                    checkpoint_dir=ckpt_dir,
-                    filename=f"{run_id}_latest.pt"
-                )
+            _jalankan_loop_pelatihan_dengan_kurva(
+                run_id=run_id,
+                scenario="A",
+                fold_idx=fold_idx,
+                seed=seed,
+                test_scene=test_scene,
+                train_patches=train_patches,
+                patch_list=patch_list,
+                model=model,
+                loader_train=loader_train,
+                optimizer=optimizer,
+                criterion=criterion,
+                device=device,
+                start_epoch=start_epoch,
+                num_epochs=num_epochs,
+                ckpt_dir=ckpt_dir,
+                label_dir=label_dir,
+                fisik_dir=fisik_dir,
+                threshold=threshold,
+                synthetic_data=synthetic_data,
+                config=config,
+            )
 
             # Simpan model final
             final_ckpt = ckpt_dir / f"{run_id}_final.pt"
@@ -699,18 +927,28 @@ def jalankan_finetune_b(
                 start_epoch = load_checkpoint(latest_ckpt, model, optimizer) + 1
                 print(f"[RESUME] Melanjutkan dari epoch {start_epoch}")
 
-            for epoch in range(start_epoch, num_epochs + 1):
-                t_ep = time.time()
-                loss_train = latih_satu_epoch(model, loader_train, optimizer, criterion, device)
-                dur_ep = time.time() - t_ep
-                if epoch % 5 == 0 or epoch == num_epochs or epoch == 1:
-                    print(f"[{run_id}] Epoch {epoch:02d}/{num_epochs:02d} | Train Loss: {loss_train:.4f} | Durasi: {dur_ep:.2f}s")
-
-                save_checkpoint(
-                    {"epoch": epoch, "model_state_dict": model.state_dict(), "optimizer_state_dict": optimizer.state_dict(), "loss": loss_train},
-                    checkpoint_dir=ckpt_dir,
-                    filename=f"{run_id}_latest.pt"
-                )
+            _jalankan_loop_pelatihan_dengan_kurva(
+                run_id=run_id,
+                scenario="B_finetune",
+                fold_idx=fold_idx,
+                seed=seed,
+                test_scene=test_scene,
+                train_patches=train_patches,
+                patch_list=patch_list,
+                model=model,
+                loader_train=loader_train,
+                optimizer=optimizer,
+                criterion=criterion,
+                device=device,
+                start_epoch=start_epoch,
+                num_epochs=num_epochs,
+                ckpt_dir=ckpt_dir,
+                label_dir=label_dir,
+                fisik_dir=fisik_dir,
+                threshold=threshold,
+                synthetic_data=synthetic_data,
+                config=config,
+            )
 
             final_ckpt = ckpt_dir / f"{run_id}_final.pt"
             torch.save({"model_state_dict": model.state_dict(), "fold": fold_idx, "seed": seed}, final_ckpt)
