@@ -1,0 +1,204 @@
+# -*- coding: utf-8 -*-
+"""
+Visualisasi Kurva Belajar Pilot Upwind (`pilot/plot_kurva.py`).
+
+Membaca seluruh berkas `kurva_*.json` dari direktori kurva dan membuat grid 3 fold
+(Skenario A dan B), menampilkan rata-rata 3 seed dengan pita simpangan baku (SD),
+garis putus-putus untuk IoU latih (`iou_latih`), dan garis penuh untuk IoU uji
+(`iou_uji_ii` atau `iou_uji_i`), lalu menyimpan gambar PNG.
+
+CATATAN METODOLOGI WAJIB:
+Kurva uji hanya DIAGNOSTIK untuk mendiagnosis overfit/underfit.
+Tidak boleh dipakai untuk memilih langkah terbaik atau menghentikan pelatihan lebih awal
+(itu mengintip data uji).
+"""
+
+import argparse
+import json
+from collections import defaultdict
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple, Union
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+from pilot.dataset import SCENES_PILOT
+
+DEFAULT_KURVA_DIR = Path(r"D:\upwind_data\pilot_hasil\kurva")
+DEFAULT_OUT_PNG = DEFAULT_KURVA_DIR / "kurva_belajar_grid3fold.png"
+
+CATATAN_METODOLOGI_KURVA = (
+    "Kurva uji hanya DIAGNOSTIK. Tidak boleh dipakai untuk memilih langkah terbaik "
+    "atau menghentikan pelatihan lebih awal (itu mengintip data uji)."
+)
+
+
+def _normalisasi_skenario(scenario: str) -> str:
+    s = str(scenario).strip()
+    if s.startswith("B"):
+        return "B"
+    if s.startswith("A"):
+        return "A"
+    return s
+
+
+def muat_semua_kurva(kurva_dir: Union[str, Path] = DEFAULT_KURVA_DIR) -> List[Dict[str, Any]]:
+    """Membaca seluruh berkas `kurva_*.json` yang valid dari `kurva_dir`."""
+    kdir = Path(kurva_dir)
+    if not kdir.exists():
+        raise FileNotFoundError(f"Direktori kurva tidak ditemukan: {kdir}")
+
+    files = sorted(kdir.glob("kurva_*.json"))
+    if not files:
+        raise FileNotFoundError(f"Tidak ada berkas kurva_*.json di: {kdir}")
+
+    records: List[Dict[str, Any]] = []
+    kunci_wajib = {"langkah", "loss_latih", "iou_latih", "iou_uji_i", "iou_uji_ii"}
+    for fp in files:
+        with open(fp, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        hilang = kunci_wajib - set(data.keys())
+        if hilang:
+            raise ValueError(f"Berkas {fp.name} kekurangan kunci wajib: {sorted(hilang)}")
+        records.append(data)
+    return records
+
+
+def agregasi_kurva_per_fold_skenario(
+    records: List[Dict[str, Any]],
+) -> Dict[Tuple[int, str], Dict[str, Any]]:
+    """
+    Mengelompokkan catatan kurva berdasarkan `(fold, skenario)` ('A' atau 'B')
+    dan menghitung rata-rata serta simpangan baku (SD) lintas seed pada langkah yang sama.
+    """
+    kelompok: Dict[Tuple[int, str], List[Dict[str, Any]]] = defaultdict(list)
+    for rec in records:
+        fold = int(rec["fold"])
+        sken = _normalisasi_skenario(rec.get("scenario", ""))
+        kelompok[(fold, sken)].append(rec)
+
+    hasil: Dict[Tuple[int, str], Dict[str, Any]] = {}
+    for key, items in sorted(kelompok.items()):
+        # Ambil irisan langkah yang sama antar seed (atau urutkan langkah pertama jika 1 seed)
+        step_sets = [set(int(s) for s in it["langkah"]) for it in items]
+        common_steps = sorted(set.intersection(*step_sets)) if step_sets else []
+        if not common_steps:
+            continue
+
+        arr_latih = []
+        arr_uji_i = []
+        arr_uji_ii = []
+        arr_loss = []
+        for it in items:
+            idx_map = {int(st): idx for idx, st in enumerate(it["langkah"])}
+            arr_latih.append([float(it["iou_latih"][idx_map[st]]) for st in common_steps])
+            arr_uji_i.append([float(it["iou_uji_i"][idx_map[st]]) for st in common_steps])
+            arr_uji_ii.append([float(it["iou_uji_ii"][idx_map[st]]) for st in common_steps])
+            arr_loss.append([float(it["loss_latih"][idx_map[st]]) for st in common_steps])
+
+        m_latih = np.asarray(arr_latih, dtype=np.float64)
+        m_uji_i = np.asarray(arr_uji_i, dtype=np.float64)
+        m_uji_ii = np.asarray(arr_uji_ii, dtype=np.float64)
+        m_loss = np.asarray(arr_loss, dtype=np.float64)
+
+        hasil[key] = {
+            "n_seeds": len(items),
+            "langkah": np.asarray(common_steps, dtype=np.int64),
+            "iou_latih_mean": np.mean(m_latih, axis=0),
+            "iou_latih_sd": np.std(m_latih, axis=0, ddof=0),
+            "iou_uji_i_mean": np.mean(m_uji_i, axis=0),
+            "iou_uji_i_sd": np.std(m_uji_i, axis=0, ddof=0),
+            "iou_uji_ii_mean": np.mean(m_uji_ii, axis=0),
+            "iou_uji_ii_sd": np.std(m_uji_ii, axis=0, ddof=0),
+            "loss_latih_mean": np.mean(m_loss, axis=0),
+            "loss_latih_sd": np.std(m_loss, axis=0, ddof=0),
+        }
+    return hasil
+
+
+def plot_kurva_grid(
+    kurva_dir: Union[str, Path] = DEFAULT_KURVA_DIR,
+    out_png: Union[str, Path] = DEFAULT_OUT_PNG,
+    metrik_uji: str = "iou_uji_ii",
+) -> Path:
+    """
+    Membuat grid 3 fold (Skenario A dan B), rata-rata lintas seed dengan pita SD,
+    garis latih (putus-putus) dan uji (penuh), lalu menyimpan ke `out_png`.
+
+    Catatan metodologi: kurva uji hanya DIAGNOSTIK dan dilarang dipakai untuk
+    early stopping atau memilih langkah terbaik.
+    """
+    if metrik_uji not in ("iou_uji_i", "iou_uji_ii"):
+        raise ValueError(f"metrik_uji harus 'iou_uji_i' atau 'iou_uji_ii', didapat: {metrik_uji}")
+
+    records = muat_semua_kurva(kurva_dir)
+    agregat = agregasi_kurva_per_fold_skenario(records)
+
+    fig, axes = plt.subplots(1, 3, figsize=(16, 5), sharey=True)
+    warna = {"A": "#1f77b4", "B": "#ff7f0e"}
+    label_sken = {"A": "Skenario A (Scratch)", "B": "Skenario B (SmokeViz)"}
+
+    for fold_idx in range(3):
+        ax = axes[fold_idx]
+        scene_name = SCENES_PILOT[fold_idx] if fold_idx < len(SCENES_PILOT) else f"fold_{fold_idx}"
+        for sken in ("A", "B"):
+            stat = agregat.get((fold_idx, sken))
+            if stat is None:
+                continue
+
+            x = stat["langkah"]
+            c = warna[sken]
+            n_seeds = stat["n_seeds"]
+
+            # Garis latih: putus-putus
+            tr_m = stat["iou_latih_mean"]
+            tr_s = stat["iou_latih_sd"]
+            ax.plot(x, tr_m, linestyle="--", color=c, linewidth=1.8, label=f"{label_sken[sken]} Latih (n={n_seeds})")
+            ax.fill_between(x, np.clip(tr_m - tr_s, 0.0, 1.0), np.clip(tr_m + tr_s, 0.0, 1.0), color=c, alpha=0.12)
+
+            # Garis uji: penuh
+            te_m = stat[f"{metrik_uji}_mean"]
+            te_s = stat[f"{metrik_uji}_sd"]
+            ax.plot(x, te_m, linestyle="-", color=c, linewidth=2.0, label=f"{label_sken[sken]} Uji ({metrik_uji})")
+            ax.fill_between(x, np.clip(te_m - te_s, 0.0, 1.0), np.clip(te_m + te_s, 0.0, 1.0), color=c, alpha=0.22)
+
+        ax.set_title(f"Fold {fold_idx}: {scene_name}")
+        ax.set_xlabel("Langkah Gradien")
+        ax.set_ylim(0.0, 1.0)
+        ax.grid(True, linestyle=":", alpha=0.5)
+        ax.legend(loc="best", fontsize=7.5)
+
+    axes[0].set_ylabel("IoU")
+    fig.suptitle(
+        "Kurva Belajar Pilot 3-Fold (Latih putus-putus, Uji penuh; pita = ±1 SD)\n"
+        "DIAGNOSTIK SAJA — Dilarang untuk memilih langkah terbaik atau early stopping",
+        fontsize=11,
+    )
+    fig.tight_layout(rect=[0, 0, 1, 0.90])
+
+    out_path = Path(out_png)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+    return out_path
+
+
+def main(argv: Optional[List[str]] = None) -> None:
+    parser = argparse.ArgumentParser(description="Plot kurva belajar pilot 3-fold (diagnostik).")
+    parser.add_argument("--kurva-dir", type=Path, default=DEFAULT_KURVA_DIR, help="Direktori berisi kurva_*.json")
+    parser.add_argument("--out-png", type=Path, default=DEFAULT_OUT_PNG, help="Jalur berkas PNG keluaran")
+    parser.add_argument(
+        "--metrik-uji",
+        choices=["iou_uji_i", "iou_uji_ii"],
+        default="iou_uji_ii",
+        help="Metrik IoU uji yang digambar sebagai garis penuh (bawaan: iou_uji_ii agar sepadan dengan iou_latih).",
+    )
+    args = parser.parse_args(argv)
+    out = plot_kurva_grid(kurva_dir=args.kurva_dir, out_png=args.out_png, metrik_uji=args.metrik_uji)
+    print(f"Plot kurva belajar disimpan ke: {out}")
+
+
+if __name__ == "__main__":
+    main()

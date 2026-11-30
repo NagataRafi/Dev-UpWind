@@ -11,6 +11,8 @@ Keputusan penting diberi awalan `KEPUTUSAN:`. Jam diambil dari jam sistem.
 
 ## Entri
 
+v0.104 | 2026-11-30 08:33 WIB (01:33 UTC) | Model / QA (laptop-1) | P3 (Pencatatan Kurva Belajar Pilot) | Penambahan opsi pencatatan kurva belajar (bawaan mati, catat_kurva=False) per k langkah (bawaan k=10) pada pilot/latih.py (loss_latih, iou_latih skenario ii, iou_uji_i, iou_uji_ii ke kurva_<run_id>.json), skrip plot grid 3-fold pilot/plot_kurva.py, catatan metodologi diagnostik wajib di docstring dan docs/KURVA_BELAJAR.md, serta uji unit pilot/test_kurva_belajar.py | pilot/latih.py, pilot/plot_kurva.py, pilot/test_kurva_belajar.py, docs/KURVA_BELAJAR.md, Changelog.md | Belum menjalankan pelatihan Colab dengan pencatatan aktif
+
 v0.103 | 2026-11-30 07:30 WIB (00:30 UTC) | Dokumentasi / QA (laptop-1) | P5 (Penyempurnaan Diagram Proses) | Penyelarasan subjudul WMod pada bagian 3 docs/DIAGRAM_PROSES.md menjadi selesai agar konsisten dengan node Mermaid WMod:::selesai, verifikasi konsistensi seluruh 25 node, dan pembaruan baris Terakhir diperbarui | docs/DIAGRAM_PROSES.md, Changelog.md | tidak ada
 
 v0.102 |2026-11-30 06:02 WIB (2026-11-29 23:02 UTC) | Dokumentasi / QA (laptop-1) | P5 (Penyempurnaan Diagram Proses) | Pembaruan status node WMod tampilan hasil model terlatih di dasbor web menjadi selesai di docs/DIAGRAM_PROSES.md pasca-merge PR #40 | docs/DIAGRAM_PROSES.md, Changelog.md | tidak ada
