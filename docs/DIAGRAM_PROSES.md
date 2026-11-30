@@ -31,7 +31,7 @@ flowchart TD
   M2 --> M3["Evaluasi leave-one-event-out"]:::belum
   H1["Hotspot FIRMS"]:::belum --> H3
   H2["Angin ERA5 atau Open-Meteo"]:::belum --> H3
-  M3 --> H3["Peringkat titik panas hulu asap"]:::belum
+  M3 --> H3["Peringkat titik panas hulu asap"]:::jalan
   H3 --> W["Dashboard relawan"]:::belum
   classDef selesai fill:#2e7d32,color:#fff
   classDef jalan fill:#f9a825,color:#000
@@ -50,7 +50,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-29 23:35 WIB | commit 967d04e
+Terakhir diperbarui: 2026-11-30 00:09 WIB | commit 967d04e
 
 ---
 
@@ -112,6 +112,9 @@ Fase eksploratori penyelidikan dampak pembesaran anggaran langkah gradien (100 d
 
 ### WMod: Tampilan hasil model terlatih di dasbor web (?mode=model) (`jalan`)
 Pengembangan mode inspeksi hasil model terlatih pada antarmuka web Upwind (`?mode=model` atau tab utama "Hasil Model (data nyata, adegan historis)"). Menampilkan hasil inferensi 18 run model pilot U-Net ResNet18 (skenario A dan B, 3 adegan LOEO Kalteng, 3 seed) pada kisi mosaik kanonikal $460 \times 640$ dengan verifikasi gerbang reproduksi IoU ($|\Delta \text{IoU}| \le 1\times 10^{-3}$), 4 lapisan overlay interaktif, kartu metrik komparatif baseline univariat, spanduk permanen kewaspadaan, serta penambahan bagian baru Galeri Anotasi dan Prediksi (panel 6 citra per adegan berskala sama dan grid 18 patch lengkap p00-p05). Status diubah menjadi `jalan` (kuning) selama tahap penyempurnaan fitur dan evaluasi reviu pengguna berlangsung.
+
+### H3: Peringkat titik panas hulu asap (`jalan`)
+Rancangan spesifikasi teknis dan metodologi pemeringkatan titik panas hulu asap (*smoke-to-source*) telah disusun dalam dokumen desain [`docs/DESAIN_TITIK_PANAS_HULU.md`](file:///c:/Users/ADMIN/upwind_desain_titik_panas_wt/docs/DESAIN_TITIK_PANAS_HULU.md). Dokumen mencakup penetapan pengguna sasaran dan batasan klaim (bukan prediksi penjalaran api), spesifikasi sumber masukan (NASA FIRMS VIIRS/MODIS NRT, Open-Meteo CC BY 4.0, ERA5/ERA5-Land reanalisis, mask model Himawari), konversi konvensi vektor angin meteorologi ke gerak kisi, formula skor heuristik dan tabel parameter belum terkalibrasi, rencana evaluasi jujur 3 adegan pilot Kalteng terhadap dua baseline pembanding, keterbatasan operasional, serta pemetaan antarmuka kontrak data `RankedSource`/`Hotspot`/`WindSample` di `web/src/types.ts`. Status diubah menjadi `jalan` (kuning) untuk menandai fase perancangan aktif sebelum implementasi algoritma heuristik pada Fase P4.
 
 ### N1: Tambah adegan, 22 kandidat (`jalan`)
 Tahap seleksi 6 adegan baru (3 Kalimantan Tengah: `kalteng_2023-10-02`, `kalteng_2019-10-04`, `kalteng_2019-10-18`; 3 Riau: `riau_2019-08-12`, `riau_2019-08-10`, `riau_2019-01-17`) dari 22 kandidat pada `docs/kandidat_hari_asap.md` telah dilaporkan dalam `docs/laporan/seleksi_adegan_baru.md` beserta verifikasi listing/HEAD AWS S3 dan perhitungan SZA terprogram. Belum dilakukan pengunduhan berkas maupun pembuatan dataset/anotasi (menunggu persetujuan pemilik dan inspeksi Worldview).

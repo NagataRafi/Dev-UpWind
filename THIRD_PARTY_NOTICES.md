@@ -161,6 +161,48 @@ Versi paket diambil dari `web/package-lock.json`; lisensi dibaca langsung dari `
 
 ---
 
+## h. NASA FIRMS (LANCE / ESDIS Full & Open Data)
+
+- **Sumber:** <https://www.earthdata.nasa.gov/data/tools/firms/faq> dan <https://firms.modaps.eosdis.nasa.gov/api/> (diakses 2026-11-30)
+- **Kebijakan Lisensi:** NASA Earth Science Full & Open Data Policy (tanpa lisensi restriktif; domain terbuka dengan atribusi)
+- **Kutipan ketentuan atribusi (verbatim dari FIRMS FAQ):**
+  > NASA promotes full and open sharing of data and we encourage publication of imagery from FIRMS; when doing so for image captions, please cite it as "NASA FIRMS" and also consider including a direct link to the imagery in FIRMS to allow others to explore the imagery.
+  >
+  > For acknowledgment in scientific journals, please use: "We acknowledge the use of imagery from the NASA LANCE FIRMS (https://earthdata.nasa.gov/firms), part of the NASA Earth Science Data and Information System (ESDIS)."
+- **Penggunaan di repo ini:** `pipeline/unduh_hotspot_firms.py` (unduhan titik panas VIIRS/MODIS via Area CSV API) dan desain modul `docs/DESAIN_TITIK_PANAS_HULU.md`.
+- **Status:** **TEVERIFIKASI** (halaman resmi NASA Earthdata/FIRMS dibuka 2026-11-30).
+
+---
+
+## i. Copernicus Climate Change Service (ERA5 & ERA5-Land via CDS)
+
+- **Sumber:**
+  - ERA5 hourly data on single levels: <https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels?tab=overview> (DOI: `10.24381/cds.adbb2d47`, diakses 2026-11-29)
+  - ERA5-Land hourly data: <https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land?tab=overview> (DOI: `10.24381/cds.e2161bac`, diakses 2026-11-30)
+  - Panduan atribusi CDS: <https://confluence.ecmwf.int/display/CKB/How+to+acknowledge+and+cite+a+Climate+Data+Store+%28CDS%29+catalogue+entry+and+the+data+published+as+part+of+it> (diakses 2026-11-30)
+- **Lisensi:** `CC-BY licence` (Copernicus Licence)
+- **Kutipan atribusi wajib (verbatim dari Copernicus Knowledge Base):**
+  > [Generated using/Contains modified] Copernicus Climate Change Service information [year]. Neither the European Commission nor ECMWF is responsible for any use that may be made of the Copernicus information or data it contains.
+- **Sifat penggunaan:** Data angin historis/reanalisis ($u, v$ 10 m dan tingkat tekanan) khusus untuk evaluasi retrospektif (latensi ~5 hari); dirujuk dalam `docs/DESAIN_TITIK_PANAS_HULU.md`.
+- **Status:** **TEVERIFIKASI** (halaman CDS & Confluence ECMWF dibuka 2026-11-29/2026-11-30).
+
+---
+
+## j. Open-Meteo (Data API CC BY 4.0 vs Kode Server AGPLv3)
+
+- **Sumber:** <https://open-meteo.com/en/licence> dan <https://open-meteo.com/en/terms> (diakses 2026-11-30)
+- **Lisensi Data API:** Creative Commons Attribution 4.0 International (`CC BY 4.0`) untuk penggunaan non-komersial (<10.000 panggilan/hari, <5.000/jam, <600/menit).
+- **Lisensi Kode Sumber Server:** GNU Affero General Public License v3 (`AGPLv3` or any later version). **Sesuai AGENTS.md Aturan 11, kode sumber server Open-Meteo DILARANG disalin ke repositori ini; proyek hanya memanggil API data publiknya.**
+- **Kutipan atribusi wajib (verbatim dari halaman Licence):**
+  > API data are offered under Attribution 4.0 International (CC BY 4.0)
+  >
+  > You must include a link next to any location Open-Meteo data are displayed, for example:
+  > `<a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>`
+- **Sifat penggunaan:** Sumber data vektor angin prakiraan dan arsip ($u, v$ 10 m) untuk rancangan *Smoke-to-Source* (`docs/DESAIN_TITIK_PANAS_HULU.md`, `web/src/components/FooterBar.tsx`).
+- **Status:** **TEVERIFIKASI** (halaman Licence dan Terms dibuka 2026-11-30).
+
+---
+
 ## Catatan umum
 
 - Semua kutipan lisensi di atas diambil dari sumber yang dibuka langsung pada 2026-11-22 melalui URL yang tercantum; tidak ada klaim yang diperoleh dari ingatan.
