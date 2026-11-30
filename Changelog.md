@@ -11,6 +11,8 @@ Keputusan penting diberi awalan `KEPUTUSAN:`. Jam diambil dari jam sistem.
 
 ## Entri
 
+v0.106 | 2026-11-30 19:04 WIB (12:04 UTC) | Dokumentasi / QA (laptop-1) | P5 (Penyempurnaan Panduan Belajar) | Penulisan ulang lengkap docs/Pelajari.md: 11 bagian (Bab A fundamental citra/satelit, B algoritma deep learning, C evaluasi, D dasbor web 14 komponen React, E tabel fungsi publik pipeline/eval/pilot + API eksternal + kontrak data SmokeFrame, F alur E2E Mermaid, G keterbatasan), angka contoh terukur program, label [Terukur] baru, tes konsistensi eval/test_pelajari_konsistensi.py (148 tes lolos total) | docs/Pelajari.md, eval/test_pelajari_konsistensi.py, Changelog.md | Tidak ada
+
 v0.105 | 2026-11-30 08:51 WIB (01:51 UTC) | Model / QA (laptop-1) | P3 (Pencatatan Kurva Belajar Pilot) | Penambahan opsi pencatatan kurva belajar (bawaan mati, catat_kurva=False) per k langkah (bawaan k=10) pada pilot/latih.py (loss_latih, iou_latih skenario ii, iou_uji_i, iou_uji_ii ke kurva_<run_id>.json), skrip plot grid 3-fold pilot/plot_kurva.py, catatan metodologi diagnostik wajib di docstring dan docs/KURVA_BELAJAR.md, serta uji unit pilot/test_kurva_belajar.py | pilot/latih.py, pilot/plot_kurva.py, pilot/test_kurva_belajar.py, docs/KURVA_BELAJAR.md, Changelog.md | Belum menjalankan pelatihan Colab dengan pencatatan aktif
 
 v0.104 | 2026-11-30 07:35 WIB (00:35 UTC) | Koordinator / Lingkungan (laptop-1) | P5 (Pencabutan Pelacakan .codebase-memory) | Pencabutan pelacakan .codebase-memory/ dari indeks git (git rm -r --cached .codebase-memory) dan pengaktifan aturan abaikan .codebase-memory/ pada .gitignore baris 38 setelah pencadangan berkas indeks ke luar repositori | .gitignore, Changelog.md | Menunggu review dan merge PR ke main
