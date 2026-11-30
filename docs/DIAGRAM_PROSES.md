@@ -21,7 +21,7 @@ flowchart TD
   LP --> HK["Histogram per kelas"]:::selesai
   L4 --> L5["Reviu independen, G2"]:::selesai
   HK --> L5
-  N1["Tambah adegan, 22 kandidat"]:::belum --> L6
+  N1["Tambah adegan, 22 kandidat"]:::jalan --> L6
   L5 --> L6["Label pilot terkunci"]:::selesai
   L6 --> M1["Pilot Colab: dari nol, pralatih, zero-shot"]:::selesai
   S2 --> M1
@@ -50,7 +50,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-24 11:05 WIB | commit 1867c0a
+Terakhir diperbarui: 2026-11-29 23:35 WIB | commit 967d04e
 
 ---
 
@@ -112,3 +112,6 @@ Fase eksploratori penyelidikan dampak pembesaran anggaran langkah gradien (100 d
 
 ### WMod: Tampilan hasil model terlatih di dasbor web (?mode=model) (`jalan`)
 Pengembangan mode inspeksi hasil model terlatih pada antarmuka web Upwind (`?mode=model` atau tab utama "Hasil Model (data nyata, adegan historis)"). Menampilkan hasil inferensi 18 run model pilot U-Net ResNet18 (skenario A dan B, 3 adegan LOEO Kalteng, 3 seed) pada kisi mosaik kanonikal $460 \times 640$ dengan verifikasi gerbang reproduksi IoU ($|\Delta \text{IoU}| \le 1\times 10^{-3}$), 4 lapisan overlay interaktif, kartu metrik komparatif baseline univariat, spanduk permanen kewaspadaan, serta penambahan bagian baru Galeri Anotasi dan Prediksi (panel 6 citra per adegan berskala sama dan grid 18 patch lengkap p00-p05). Status diubah menjadi `jalan` (kuning) selama tahap penyempurnaan fitur dan evaluasi reviu pengguna berlangsung.
+
+### N1: Tambah adegan, 22 kandidat (`jalan`)
+Tahap seleksi 6 adegan baru (3 Kalimantan Tengah: `kalteng_2023-10-02`, `kalteng_2019-10-04`, `kalteng_2019-10-18`; 3 Riau: `riau_2019-08-12`, `riau_2019-08-10`, `riau_2019-01-17`) dari 22 kandidat pada `docs/kandidat_hari_asap.md` telah dilaporkan dalam `docs/laporan/seleksi_adegan_baru.md` beserta verifikasi listing/HEAD AWS S3 dan perhitungan SZA terprogram. Belum dilakukan pengunduhan berkas maupun pembuatan dataset/anotasi (menunggu persetujuan pemilik dan inspeksi Worldview).
