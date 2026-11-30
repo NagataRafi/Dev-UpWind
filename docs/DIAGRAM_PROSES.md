@@ -27,7 +27,7 @@ flowchart TD
   S2 --> M1
   D3 --> M1
   M1 --> M1b["Fase 1b: eksplorasi anggaran dan BN"]:::selesai --> M2["Model: ambang, RF, U-Net"]:::belum
-  M1 --> WMod["Tampilan hasil model terlatih di dasbor web (?mode=model)"]:::jalan
+  M1 --> WMod["Tampilan hasil model terlatih di dasbor web (mode=model)"]:::selesai
   M2 --> M3["Evaluasi leave-one-event-out"]:::belum
   H1["Hotspot FIRMS"]:::belum --> H3
   H2["Angin ERA5 atau Open-Meteo"]:::belum --> H3
@@ -50,7 +50,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-30 00:09 WIB | commit 967d04e
+Terakhir diperbarui: 2026-11-30 07:30 WIB | commit 5574bb9
 
 ---
 
@@ -110,8 +110,8 @@ Eksperimen pilot pelatihan segmentasi U-Net ResNet18 pada Google Colab GPU (Tesl
 ### M1b: Fase 1b: eksplorasi anggaran dan BN (`selesai`)
 Fase eksploratori penyelidikan dampak pembesaran anggaran langkah gradien (100 dan 300 langkah) serta investigasi pengaruh statistik lapisan BatchNorm (rekalibrasi tanpa pembaruan bobot dan pertukaran buffer). Selesai dieksekusi di Colab T4 dan dianalisis secara terprogram di [`eval/analisis_fase1b.py`](file:///C:/Users/ADMIN/fase1b_analisis/eval/analisis_fase1b.py) dengan laporan di [`docs/laporan/2026-11-19_fase1b-hasil.md`](file:///C:/Users/ADMIN/fase1b_analisis/docs/laporan/2026-11-19_fase1b-hasil.md). Status: selesai (19 Nov 2026).
 
-### WMod: Tampilan hasil model terlatih di dasbor web (?mode=model) (`jalan`)
-Pengembangan mode inspeksi hasil model terlatih pada antarmuka web Upwind (`?mode=model` atau tab utama "Hasil Model (data nyata, adegan historis)"). Menampilkan hasil inferensi 18 run model pilot U-Net ResNet18 (skenario A dan B, 3 adegan LOEO Kalteng, 3 seed) pada kisi mosaik kanonikal $460 \times 640$ dengan verifikasi gerbang reproduksi IoU ($|\Delta \text{IoU}| \le 1\times 10^{-3}$), 4 lapisan overlay interaktif, kartu metrik komparatif baseline univariat, spanduk permanen kewaspadaan, serta penambahan bagian baru Galeri Anotasi dan Prediksi (panel 6 citra per adegan berskala sama dan grid 18 patch lengkap p00-p05). Status diubah menjadi `jalan` (kuning) selama tahap penyempurnaan fitur dan evaluasi reviu pengguna berlangsung.
+### WMod: Tampilan hasil model terlatih di dasbor web (?mode=model) (`selesai`)
+Pengembangan mode inspeksi hasil model terlatih pada antarmuka web Upwind (`?mode=model` atau tab utama "Hasil Model (data nyata, adegan historis)"). Menampilkan hasil inferensi 18 run model pilot U-Net ResNet18 (skenario A dan B, 3 adegan LOEO Kalteng, 3 seed) pada kisi mosaik kanonikal $460 \times 640$ dengan verifikasi gerbang reproduksi IoU ($|\Delta \text{IoU}| \le 1\times 10^{-3}$), 4 lapisan overlay interaktif, kartu metrik komparatif baseline univariat, spanduk permanen kewaspadaan, serta penambahan bagian baru Galeri Anotasi dan Prediksi (panel 6 citra per adegan berskala sama dan grid 18 patch lengkap p00-p05). Status diubah menjadi `selesai` (hijau) pasca-merge PR #40 dan PR #41.
 
 ### H3: Peringkat titik panas hulu asap (`jalan`)
 Rancangan spesifikasi teknis dan metodologi pemeringkatan titik panas hulu asap (*smoke-to-source*) telah disusun dalam dokumen desain [`docs/DESAIN_TITIK_PANAS_HULU.md`](file:///c:/Users/ADMIN/upwind_desain_titik_panas_wt/docs/DESAIN_TITIK_PANAS_HULU.md). Dokumen mencakup penetapan pengguna sasaran dan batasan klaim (bukan prediksi penjalaran api), spesifikasi sumber masukan (NASA FIRMS VIIRS/MODIS NRT, Open-Meteo CC BY 4.0, ERA5/ERA5-Land reanalisis, mask model Himawari), konversi konvensi vektor angin meteorologi ke gerak kisi, formula skor heuristik dan tabel parameter belum terkalibrasi, rencana evaluasi jujur 3 adegan pilot Kalteng terhadap dua baseline pembanding, keterbatasan operasional, serta pemetaan antarmuka kontrak data `RankedSource`/`Hotspot`/`WindSample` di `web/src/types.ts`. Status diubah menjadi `jalan` (kuning) untuk menandai fase perancangan aktif sebelum implementasi algoritma heuristik pada Fase P4.
