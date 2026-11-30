@@ -35,7 +35,7 @@
 #__pycache__/
 #
 ## Codebase Memory MCP database dan artifacts lokal
-#.codebase-memory/
+.codebase-memory/
 #
 # Mengabaikan folder data besar dan cache python
 data/

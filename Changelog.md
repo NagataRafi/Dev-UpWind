@@ -11,6 +11,8 @@ Keputusan penting diberi awalan `KEPUTUSAN:`. Jam diambil dari jam sistem.
 
 ## Entri
 
+v0.104 | 2026-11-30 07:35 WIB (00:35 UTC) | Koordinator / Lingkungan (laptop-1) | P5 (Pencabutan Pelacakan .codebase-memory) | Pencabutan pelacakan .codebase-memory/ dari indeks git (git rm -r --cached .codebase-memory) dan pengaktifan aturan abaikan .codebase-memory/ pada .gitignore baris 38 setelah pencadangan berkas indeks ke luar repositori | .gitignore, Changelog.md | Menunggu review dan merge PR ke main
+
 v0.103 | 2026-11-30 07:30 WIB (00:30 UTC) | Dokumentasi / QA (laptop-1) | P5 (Penyempurnaan Diagram Proses) | Penyelarasan subjudul WMod pada bagian 3 docs/DIAGRAM_PROSES.md menjadi selesai agar konsisten dengan node Mermaid WMod:::selesai, verifikasi konsistensi seluruh 25 node, dan pembaruan baris Terakhir diperbarui | docs/DIAGRAM_PROSES.md, Changelog.md | tidak ada
 
 v0.102 |2026-11-30 06:02 WIB (2026-11-29 23:02 UTC) | Dokumentasi / QA (laptop-1) | P5 (Penyempurnaan Diagram Proses) | Pembaruan status node WMod tampilan hasil model terlatih di dasbor web menjadi selesai di docs/DIAGRAM_PROSES.md pasca-merge PR #40 | docs/DIAGRAM_PROSES.md, Changelog.md | tidak ada
