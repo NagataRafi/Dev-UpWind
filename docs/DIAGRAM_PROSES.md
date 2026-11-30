@@ -21,7 +21,7 @@ flowchart TD
   LP --> HK["Histogram per kelas"]:::selesai
   L4 --> L5["Reviu independen, G2"]:::selesai
   HK --> L5
-  N1["Tambah adegan, 22 kandidat"]:::belum --> L6
+  N1["Tambah adegan, 22 kandidat"]:::jalan --> L6
   L5 --> L6["Label pilot terkunci"]:::selesai
   L6 --> M1["Pilot Colab: dari nol, pralatih, zero-shot"]:::selesai
   S2 --> M1
@@ -115,3 +115,6 @@ Pengembangan mode inspeksi hasil model terlatih pada antarmuka web Upwind (`?mod
 
 ### H3: Peringkat titik panas hulu asap (`jalan`)
 Rancangan spesifikasi teknis dan metodologi pemeringkatan titik panas hulu asap (*smoke-to-source*) telah disusun dalam dokumen desain [`docs/DESAIN_TITIK_PANAS_HULU.md`](file:///c:/Users/ADMIN/upwind_desain_titik_panas_wt/docs/DESAIN_TITIK_PANAS_HULU.md). Dokumen mencakup penetapan pengguna sasaran dan batasan klaim (bukan prediksi penjalaran api), spesifikasi sumber masukan (NASA FIRMS VIIRS/MODIS NRT, Open-Meteo CC BY 4.0, ERA5/ERA5-Land reanalisis, mask model Himawari), konversi konvensi vektor angin meteorologi ke gerak kisi, formula skor heuristik dan tabel parameter belum terkalibrasi, rencana evaluasi jujur 3 adegan pilot Kalteng terhadap dua baseline pembanding, keterbatasan operasional, serta pemetaan antarmuka kontrak data `RankedSource`/`Hotspot`/`WindSample` di `web/src/types.ts`. Status diubah menjadi `jalan` (kuning) untuk menandai fase perancangan aktif sebelum implementasi algoritma heuristik pada Fase P4.
+
+### N1: Tambah adegan, 22 kandidat (`jalan`)
+Tahap seleksi 6 adegan baru (3 Kalimantan Tengah: `kalteng_2023-10-02`, `kalteng_2019-10-04`, `kalteng_2019-10-18`; 3 Riau: `riau_2019-08-12`, `riau_2019-08-10`, `riau_2019-01-17`) dari 22 kandidat pada `docs/kandidat_hari_asap.md` telah dilaporkan dalam `docs/laporan/seleksi_adegan_baru.md` beserta verifikasi listing/HEAD AWS S3 dan perhitungan SZA terprogram. Belum dilakukan pengunduhan berkas maupun pembuatan dataset/anotasi (menunggu persetujuan pemilik dan inspeksi Worldview).

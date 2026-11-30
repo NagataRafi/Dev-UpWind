@@ -21,7 +21,7 @@ Sistem melayani dua kelompok pengguna utama (sesuai `Tujuan.md` Bagian 3):
 ### 1.3 Batasan Klaim (Hal yang Tidak Diklaim)
 Untuk menjaga kejujuran ilmiah (`Tujuan.md` Bagian 5 & 6, `PRD.md` Bagian 12):
 - **Sistem TIDAK memprediksi arah penjalaran api (*fire spread prediction*).** Penentuan hulu asap adalah analisis retrospektif/real-time posisi asal asap, bukan simulasi dinamika kebakaran hutan di masa depan. **[Usulan desain]**
-- **Sistem TIDAK menjamin 100% kebenaran koordinat titik api.** Deteksi hotspot satelit memiliki ketidakpastian spasial (validasi BRIN menunjukkan akurasi 51,33% dalam radius 2 km di Kalteng) dan asap dapat terbawa angin puluhan kilometer. Seluruh keluaran berlabel *"perkiraan, bukan jaminan"*. **[Literatur]**
+- **Sistem TIDAK menjamin 100% kebenaran koordinat titik api.** Deteksi hotspot satelit memiliki ketidakpastian spasial (klaim validasi BRIN 51,33% dalam radius 2 km di Kalteng belum diverifikasi sumber verbatimnya) dan asap dapat terbawa angin puluhan kilometer. Seluruh keluaran berlabel *"perkiraan, bukan jaminan"*. **[Asumsi]**
 
 ---
 
@@ -114,7 +114,7 @@ Sesuai `ARSITEKTUR.md` Bagian 4 dan `PRD.md` FR-S5, skor heuristik **wajib diban
 ## 5. Keterbatasan dan Risiko Operasional
 
 1. **Risiko Tutupan Awan Tebal (`cloud_cover_fraction > 0,7`):** Awan kumulonimbus tebal menutupi pantulan spektral asap dan menghalangi deteksi sensor inframerah FIRMS. **[Literatur]**
-2. **Deteksi Hotspot Bukan Mutlak Sumber Asap:** Deteksi panas FIRMS dapat dipicu oleh pembakaran sampah, cerobong industri, atau permukaan tanah panas (*false alarm*), serta memiliki variasi pergeseran posisi (BRIN: 51,33% dalam radius 2 km). **[Literatur]**
+2. **Deteksi Hotspot Bukan Mutlak Sumber Asap:** Deteksi panas FIRMS dapat dipicu oleh pembakaran sampah, cerobong industri, atau permukaan tanah panas (*false alarm*), serta memiliki variasi pergeseran posisi (klaim BRIN 51,33% dalam radius 2 km belum diverifikasi sumber verbatimnya). **[Asumsi]**
 3. **Disparitas Angin Permukaan (10 m) vs Lapisan Asap (*Plume Elevation*):** Angin permukaan 10 m dari ERA5/Open-Meteo bisa memiliki arah dan kecepatan yang berbeda dibanding angin di lapisan perbatasan atmosfer (850 hPa ~ 1,5 km) tempat gumpalan asap tebal membumbung. **[Asumsi]**
 4. **Celah Waktu Satelit Polar vs Geostasioner:** Citra Himawari diperbarui setiap 10 menit (khusus siang hari, SZA $< 85^\circ$), sedangkan lintasan satelit polar VIIRS/MODIS hanya terjadi 2–4 kali sehari, menciptakan celah waktu antara deteksi titik panas dan pembentukan asap terbaru. **[Literatur]**
 
