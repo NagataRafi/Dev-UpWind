@@ -453,6 +453,7 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `pipeline/galeri_hasil_dasbor.py` | `buat_overlay_biner(mask_arr, warna_rgba)` | `ndarray`, `tuple` | `ndarray` RGBA | Tidak ada |
 | `pipeline/galeri_hasil_dasbor.py` | `buat_overlay_selisih(pred_arr, label_arr)` | `ndarray`, `ndarray` | `ndarray` RGBA | Tidak ada |
 | `pipeline/galeri_hasil_dasbor.py` | `hasilkan_galeri_semua(out_base)` | `Path` | `dict` indeks galeri | Menulis PNG & `index_galeri.json` |
+| `pipeline/gelombang2.py` | `siapkan_paket_anotasi_wilayah(sc, out_root)`, `jalankan_gelombang2()`, `main()` | `dict`, `Path` | `dict` / `Path` | Unduh 4 adegan, bangun `dataset_p3b_fisik_v1` & paket QGIS A/B |
 
 #### Modul `eval/`
 
