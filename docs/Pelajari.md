@@ -160,6 +160,83 @@ Parameter dicari dengan *Normalized Cross-Correlation* (NCC) sub-piksel pada jen
 
 ## 4. Bab B — Algoritma dan Pembelajaran Mendalam
 
+### B.0 Arsitektur U-Net (Penjelasan Didaktik)
+
+#### 1. Konsep Encoder–Decoder dan *Skip Connection*
+Bayangkan Anda ingin menandai setiap piksel asap pada foto satelit berukuran $256 \times 256$:
+- **Encoder (Jalur Turun / Konteks):** Memperkecil ukuran gambar secara bertahap ($256 \to 128 \to 64 \to 32 \to 16 \to 8$) sambil memperbanyak jumlah kanal fitur ($3 \to 64 \to 128 \to 256 \to 512$). Tujuannya agar jaringan saraf memahami **konteks global** ("apakah gumpalan ini berbentuk kepulan asap karhutla yang luas atau sekadar derau lokal?").
+- **Decoder (Jalur Naik / Lokalisasi):** Memperbesar kembali peta fitur dari $8 \times 8$ hingga kembali $256 \times 256$ agar model bisa menentukan **letak piksel per piksel** batas asap.
+- ***Skip Connection* (Sambungan Pintas):** Jika *decoder* hanya mengandalkan fitur $8 \times 8$ yang sangat terkompresi, tepi batas asap akan menjadi kabur. *Skip connection* menyambungkan langsung peta fitur beresolusi tinggi dari *encoder* ke tahap *decoder* yang seukuran (*concatenation*), sehingga informasi detail tepi tetap terjaga. **[Literatur: Ronneberger et al., 2015]**
+
+```mermaid
+flowchart TB
+  IN["Masukan: 1x3x256x256"] --> STEM["Encoder Stem: conv1+bn1+relu<br/>1x64x128x128"]
+  STEM --> S1["Stage 1: maxpool + layer1<br/>1x64x64x64"]
+  S1 --> S2["Stage 2: layer2<br/>1x128x32x32"]
+  S2 --> S3["Stage 3: layer3<br/>1x256x16x16"]
+  S3 --> S4["Stage 4 / Bottleneck: layer4<br/>1x512x8x8"]
+
+  S4 --> D0["Decoder Block 0<br/>1x256x16x16"]
+  S3 -. "Skip" .-> D0
+  D0 --> D1["Decoder Block 1<br/>1x128x32x32"]
+  S2 -. "Skip" .-> D1
+  D1 --> D2["Decoder Block 2<br/>1x64x64x64"]
+  S1 -. "Skip" .-> D2
+  D2 --> D3["Decoder Block 3<br/>1x32x128x128"]
+  STEM -. "Skip" .-> D3
+  D3 --> D4["Decoder Block 4 (tanpa skip)<br/>1x16x256x256"]
+  D4 --> HEAD["Segmentation Head (Conv2d 3x3)<br/>1x1x256x256"]
+```
+
+#### 2. Ukuran Tensor per Tahap dan Jumlah Parameter Nyata (`pilot/model.py`)
+Seluruh angka di bawah dihasilkan langsung menggunakan *forward hook* dan `sum(p.numel())` pada model `smp.Unet(encoder_name="resnet18", encoder_weights=None, in_channels=3, classes=1)` dari `pilot/model.py::get_unet_model` melalui skrip reprodusibel `pilot/cetak_tabel_unet.py` (`python -m pilot.cetak_tabel_unet`): **[Terukur]**
+
+| Tahap Jaringan | Lapisan / Operasi | Bentuk Tensor Keluaran | Keterangan |
+| :--- | :--- | :---: | :--- |
+| **Masukan** | Citra RGB ternormalisasi | `(1, 3, 256, 256)` | Batch=1, 3 kanal, $256 \times 256$ |
+| **Encoder Stem** | `conv1 (7×7, stride 2) + bn1 + relu` | `(1, 64, 128, 128)` | Resolusi turun $\frac{1}{2}$; jadi *skip* ke Decoder Block 3 |
+| **Encoder Stage 1** | `maxpool (stride 2) + layer1` (2× `BasicBlock`) | `(1, 64, 64, 64)` | Resolusi $\frac{1}{4}$; jadi *skip* ke Decoder Block 2 |
+| **Encoder Stage 2** | `layer2` (2× `BasicBlock`, stride 2) | `(1, 128, 32, 32)` | Resolusi $\frac{1}{8}$; jadi *skip* ke Decoder Block 1 |
+| **Encoder Stage 3** | `layer3` (2× `BasicBlock`, stride 2) | `(1, 256, 16, 16)` | Resolusi $\frac{1}{16}$; jadi *skip* ke Decoder Block 0 |
+| **Encoder Stage 4** | `layer4` (2× `BasicBlock`, stride 2) | `(1, 512, 8, 8)` | *Bottleneck* (resolusi $\frac{1}{32}$) |
+| **Decoder Block 0** | *Upsample* 2× + *skip* Stage 3 + 2× `Conv3×3` | `(1, 256, 16, 16)` | Menggabung konteks 512 ch & detail 256 ch |
+| **Decoder Block 1** | *Upsample* 2× + *skip* Stage 2 + 2× `Conv3×3` | `(1, 128, 32, 32)` | Resolusi kembali $\frac{1}{8}$ |
+| **Decoder Block 2** | *Upsample* 2× + *skip* Stage 1 + 2× `Conv3×3` | `(1, 64, 64, 64)` | Resolusi kembali $\frac{1}{4}$ |
+| **Decoder Block 3** | *Upsample* 2× + *skip* Stem + 2× `Conv3×3` | `(1, 32, 128, 128)` | Resolusi kembali $\frac{1}{2}$ |
+| **Decoder Block 4** | *Upsample* 2× (tanpa *skip*) + 2× `Conv3×3` | `(1, 16, 256, 256)` | Kembali ke resolusi penuh $256 \times 256$ |
+| **Segmentation Head** | `Conv2d(16, 1, kernel_size=3, padding=1)` | `(1, 1, 256, 256)` | Logit biner per piksel (145 parameter) |
+
+- **Rincian Jumlah Parameter (`in_channels=3`):** **[Terukur]**
+  - **Encoder (`resnet18`):** `11.176.512`
+  - **Decoder (`UnetDecoder`):** `3.151.552`
+  - **Segmentation Head (`Conv2d 3×3`, `16→1`):** `145` (catatan: pada *fallback* lokal `SimpleUNet`, kepala keluarannya memakai `Conv2d 1×1`)
+  - **Total Parameter:** **`14.328.209`**
+
+#### 3. Isi Satu Blok ResNet18 (`BasicBlock`) dan Peran Batch Normalization
+Inspeksi langsung `encoder.layer1[0]` menghasilkan struktur berikut:
+```text
+BasicBlock(
+  (conv1): Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+  (bn1): BatchNorm2d(64, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+  (relu): ReLU(inplace=True)
+  (conv2): Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+  (bn2): BatchNorm2d(64, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+)
+```
+Di dalamnya juga terdapat jalur pintas residual ($y = F(x) + x$) agar gradien tidak menghilang saat pelatihan. **[Literatur: He et al., 2016]**
+- **Peran Batch Normalization (`bn1`, `bn2`):** Menormalkan keluaran konvolusi per kanal menggunakan rata-rata dan variansi *mini-batch* saat latihan (`track_running_stats=True`), lalu memakai `running_mean` dan `running_var` saat inferensi (`eval()`). **[Literatur: Ioffe & Szegedy, 2015]** Karena itu `bias=False` pada `Conv2d` sebelum BN. Pada proyek ini, penyangga statistik BN terbukti sangat sensitif terhadap pergeseran distribusi antar-sensor GOES-16 vs Himawari-8/9 (lihat temuan E2–E3 di Bab B.5).
+
+#### 4. Dampak Mengubah Masukan ke 15 Kanal dan Alasan `encoder_weights=None`
+- **Jika `in_channels` diubah dari `3` menjadi `15`:** Hanya lapisan konvolusi paling pertama (`encoder.conv1.weight`) yang berubah bentuk dari `(64, 3, 7, 7)` (`9.408` parameter) menjadi `(64, 15, 7, 7)` (`47.040` parameter). Seluruh *decoder* (`3.151.552`) dan *head* (`145`) tetap sama persis, sehingga total parameter bertambah tepat `+37.632` menjadi `14.365.841` parameter. **[Terukur]**
+- **Mengapa `encoder_weights=None`:** Seperti didokumentasikan pada `pilot/model.py` baris 86–88, bobot ImageNet sengaja tidak dipakai agar Skenario A benar-benar dilatih dari nol (*from scratch*), sehingga selisih performa A vs B murni mengukur transfer representasi dari pralatih SmokeViz (bukan bantuan bobot ImageNet).
+
+#### 5. Keterbatasan Membedakan Awan dan Asap pada Pilot Satu Bingkai
+Model pilot saat ini (`in_channels=3`) hanya menerima komposit RGB pada satu waktu $t_0$. Secara arsitektural ia **tidak memiliki**:
+1. **Kanal inframerah termal ($B13$, $10{,}4\ \mu\text{m}$)** untuk membedakan awan tinggi yang dingin ($T_{B13} < 265\ \text{K}$) dari asap permukaan tropis yang hangat;
+2. **Kanal SWIR ($B07$, $3{,}9\ \mu\text{m}$)** yang peka terhadap ukuran partikel/panas;
+3. **Konteks temporal ($t_{-10}, t_{-30}, t_{-40}$)** untuk melihat apakah gumpalan mengalir mengikuti angin dari sumber api atau bergerak/berkembang seperti awan.
+Karena itu, rancangan lanjutan menggunakan tumpukan **15 kanal multi-temporal** (`dataset_p3a_fisik_v3`). **[Usulan desain untuk V2 15 kanal]**
+
 ### B.1 Segmentasi Semantik dan Konvolusi 2D
 **Segmentasi semantik** adalah tugas klasifikasi di tingkat piksel: model menerima citra masukan berukuran $(C, H, W)$ dan mengeluarkan peta probabilitas berukuran $(1, H, W)$ yang menyatakan peluang tiap piksel termasuk kelas asap. **[Literatur]** Operasi dasar **konvolusi 2D** menggeser kernel bobot berukuran $k \times k$ (pada `pilot/model.py::DoubleConv`, $k=3$, `padding=1`) melintasi peta fitur untuk mengekstrak pola tekstur lokal dan tepi gumpalan asap.
 
@@ -464,6 +541,7 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `pilot/dataset.py` | `get_smokeviz_temporal_split(samples, train_ratio=0.8)` | `list`, `float` | `(train_samples, val_samples)` | Tidak ada |
 | `pilot/dataset.py` | `class SmokeVizDataset` | `shard_paths`, `max_zero_frac=0.05`, `...` | `dict` (`image`, `mask`) | Membaca shard `.tar.gz` |
 | `pilot/model.py` | `class DoubleConv`, `class SimpleUNet`, `get_unet_model(encoder_name="resnet18", in_channels=3, classes=1, encoder_weights=None, force_simple=False)` | `str`, 2×`int`, `str\|None`, `bool` | `nn.Module` | Tidak ada |
+| `pilot/cetak_tabel_unet.py` | `cetak_tabel_arsitektur_unet(in_channels=3)`, `main()` | `int` | `dict` ringkasan bentuk & parameter | Mencetak tabel ke stdout |
 | `pilot/metrik.py` | `hitung_metrik_biner(pred_biner, target_biner, valid_mask)` | 3×`ndarray` | `dict` (IoU, Dice, P, R, TP/FP/FN/TN) | Tidak ada |
 | `pilot/metrik.py` | `rakit_mosaik_prediksi_460x640(patch_probs, slices)` | `list[ndarray]`, `list[tuple]` | `ndarray` `(460, 640)` | Tidak ada |
 | `pilot/metrik.py` | `rakit_mosaik_label_460x640(patch_labels, patch_luar_bingkai, slices)` | 2×`list[ndarray]`, `list[tuple]` | `(lbl_mosaic, lb_mosaic)` | Tidak ada |
