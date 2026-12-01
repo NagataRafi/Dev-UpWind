@@ -26,6 +26,7 @@ Label klaim yang digunakan di seluruh dokumen:
 - [12. Model dan Algoritma yang Direncanakan (Peta P3–P4 Penuh)](#12-model-dan-algoritma-yang-direncanakan-peta-p3p4-penuh)
 - [13. Urutan Belajar yang Disarankan dan Soal Latihan](#13-urutan-belajar-yang-disarankan-dan-soal-latihan)
 - [14. Daftar Hal yang Belum Diverifikasi atau Masih Terbuka](#14-daftar-hal-yang-belum-diverifikasi-atau-masih-terbuka)
+- [15. Glosarium: Istilah Penting untuk Pemula Telekomunikasi](#15-glosarium-istilah-penting-untuk-pemula-telekomunikasi)
 
 ---
 
@@ -248,6 +249,13 @@ Diambil langsung dari `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`:
 ### C.4 Label Konsensus $A \cap B$ dan Kesepakatan Antar-Penganotasi
 - **Konsensus (`eval/konsensus.py`):** Piksel menjadi `1` (pasti) bila ditandai oleh A dan B ($A \cap B$) tanpa tanda ragu, `0` bila di luar keduanya, dan `255` (ragu) pada beda simetris $A \triangle B$.
 - **Kesepakatan A vs B (`eval/kesepakatan.py`, `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`):** IoU antar-penganotasi untuk `05-Sep`, `14-Sep`, dan `23-Okt` berturut-turut adalah **0,3354**, **0,4685**, dan **0,6557** (rata-rata **0,4865**, Dice **0,6441**), dengan penganotasi B konsisten lebih luas $+26{,}55\%$ hingga $+84{,}46\%$. **[Terukur]**
+
+### C.5 Menjalankan Pengujian Otomatis
+Seluruh rangkaian uji unit dan konsistensi dijalankan dari akar repositori dengan perintah:
+```bash
+python -m pytest eval/ pilot/ -q
+```
+> **Catatan teknis:** Gunakan `python -m pytest` (bukan `pytest` telanjang) agar direktori kerja repositori masuk ke `sys.path`; berkas `eval/test_analisis_e4.py` mengimpor `from eval.analisis_e4 import ...`, yang akan gagal dengan `ModuleNotFoundError` jika dijalankan tanpa `-m`.
 
 ---
 
@@ -850,3 +858,30 @@ Pelajari berkas proyek secara bertahap dengan tiga pertanyaan latihan mandiri di
    Audit langsung pada sampel SmokeViz (NeurIPS 2025) membuktikan: (a) hanya RGB 3-kanal tanpa kanal termal/temporal, (b) tanpa georeferensi EPSG, (c) label poligon 3 kelas (*Heavy, Medium, Light*) pada vegetasi Amerika Utara (GOES-16 ABI), dan (d) nilai piksel sudah mengalami *per-patch min-max stretch*. Hasil Fase 1b E2–E3 mengonfirmasi adanya *domain shift* kuat pada statistik Batch Normalization antar-sensor. **[Terukur]**
 6. **Kalibrasi Ambang Batas Topeng Awan Dingin Tropis:**
    Ambang $T_{B13} < 265\ \text{K}$ adalah aturan awal; awan sirus tipis tropis yang bertemperatur relatif hangat ($265\text{–}273\ \text{K}$) namun menyerupai asap tipis belum dievaluasi toleransinya secara kuantitatif. **[Usulan desain]**
+
+---
+
+## 15. Glosarium: Istilah Penting untuk Pemula Telekomunikasi
+
+1. **Reflektansi (Albedo):**
+   Rasio perbandingan antara intensitas radiasi matahari yang dipantulkan oleh permukaan bumi kembali ke sensor satelit terhadap total radiasi matahari yang datang. Nilainya dinormalisasi antara 0,0 (menyerap seluruh cahaya / gelap sempurna) hingga 1,0 (memantulkan seluruh cahaya / putih cemerlang). Pada kanal optik (B01–B04), asap karhutla memiliki reflektansi sedang, sedangkan awan tebal memiliki reflektansi sangat tinggi. **[Literatur]**
+2. **Brightness Temperature (Suhu Kecerahan - TB):**
+   Temperatur ekuivalen suatu benda hitam sempurna (*blackbody*) dalam satuan Kelvin ($K$) yang akan memancarkan jumlah radiasi termal yang sama pada panjang gelombang tertentu, dihitung menggunakan pembalikan persamaan Planck:
+   $$T_B = \frac{h \cdot c}{k \cdot \lambda \cdot \ln\left(\frac{2 \cdot h \cdot c^2}{\lambda^5 \cdot L_\lambda} + 1\right)}$$
+   Di mana $L_\lambda$ adalah radiansi spektral yang diukur satelit. Kanal B13 (10,4 µm) mengukur suhu puncak awan atau permukaan bumi. **[Literatur]**
+3. **Topeng Awan Dingin (TB13 < 265 K):**
+   Aturan penyaringan fisis yang menetapkan bahwa setiap piksel dengan suhu kecerahan inframerah termal kanal 13 di bawah 265 K (sekitar -8,15°C) dipastikan merupakan awan konvektif tinggi atau lapisan es puncak troposfer, bukan asap gambut dekat permukaan tanah tropis yang bersuhu hangat (>275 K). **[Usulan desain]**
+4. **Resampling Bilinear vs Area-Averaging:**
+   - *Bilinear Interpolation:* Mengestimasi nilai piksel baru berdasarkan interpolasi rata-rata terbobot jarak dari 4 piksel tetangga terdekat. Sangat cocok untuk memperhalus atau memperbesar citra dari resolusi kasar (2 km) ke resolusi target (1 km).
+   - *Area-Averaging (Box Aggregation):* Menghitung nilai piksel baru berdasarkan rata-rata murni seluruh piksel asal yang berada di dalam luasan kotak target. Wajib digunakan saat memperkecil (*downsampling*) pita resolusi tajam (misal B03 0,5 km ke 1 km) agar energi pantulan radiometrik tetap lestari tanpa menghasilkan artefak interferensi (*aliasing*). **[Literatur]**
+5. **Intersection over Union (IoU) / Jaccard Index:**
+   Metrik evaluasi standar untuk segmentasi citra yang mengukur rasio antara luas area perpotongan (*irisan*) prediksi dan label asli terhadap luas area gabungan (*union*) keduanya:
+   $$\text{IoU} = \frac{|A \cap B|}{|A \cup B|} = \frac{\text{TP}}{\text{TP} + \text{FP} + \text{FN}}$$
+6. **Presisi (Precision), Recall, dan F1-Score:**
+   - *Presisi (Precision):* Dari seluruh piksel yang diprediksi model sebagai asap, berapa persen yang benar-benar asap asli? $\text{Presisi} = \frac{\text{TP}}{\text{TP} + \text{FP}}$.
+   - *Recall (Sensitivitas):* Dari seluruh piksel asap asli yang ada di lapangan, berapa persen yang berhasil ditemukan oleh model? $\text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}$.
+   - *F1-Score (Dice Coefficient):* Nilai rata-rata harmonik antara Presisi dan Recall: $\text{F1} = 2 \cdot \frac{\text{Presisi} \cdot \text{Recall}}{\text{Presisi} + \text{Recall}}$.
+7. **Pembagian per Hari (Split by Day) dan Bahaya Kebocoran Data (*Data Leakage*):**
+   Aturan bahwa seluruh potongan adegan yang diambil pada **tanggal kalender yang sama** wajib diletakkan pada kelompok yang sama (semua masuk set latih ATAU semua masuk set uji; di `eval/test_split_integrity.py` diperkuat menjadi pengelompokan per kejadian dengan jarak $\le 3$ hari kalender). Bila potongan pada jam 03:00 UTC dimasukkan ke set latih dan potongan pada jam 04:00 UTC pada hari yang sama dimasukkan ke set uji, model akan "menyontek" pola cuaca, awan, dan bentuk gumpalan asap yang hampir identik. Ini disebut kebocoran data (*data leakage*), yang menyebabkan metrik evaluasi tampak tinggi di atas kertas namun gagal total saat diuji pada hari baru di dunia nyata. **[Literatur]**
+8. **Seed (Bilangan Pengacak Awal) dan Reproduksibilitas:**
+   Nilai angka awal yang diberikan kepada pembangkit bilangan acak komputer (*pseudo-random number generator*) saat menginisialisasi bobot jaringan saraf tiruan atau mengocok urutan data. Dengan menetapkan nilai *seed* yang sama (misal *seed* 42), seluruh hasil eksperimen, bobot, dan kurva pelatihan dapat diulang (*reproduced*) secara identik oleh peneliti lain. Standar proyek Upwind mewajibkan pelaporan hasil sebagai rata-rata dan simpangan baku dari minimal tiga seed berbeda (misal seed 0, 1, 2 pada pilot). **[Usulan desain]**

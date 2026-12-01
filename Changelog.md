@@ -11,6 +11,8 @@ Keputusan penting diberi awalan `KEPUTUSAN:`. Jam diambil dari jam sistem.
 
 ## Entri
 
+v0.108 | 2026-12-01 07:33 WIB (00:33 UTC) | Dokumentasi / QA (laptop-1) | P5 (Tindak Lanjut Audit PR #47) | Pemulihan subbab terpusat Bab 15 Glosarium (8 istilah asli dari origin/main) dan penambahan catatan perintah uji python -m pytest eval/ pilot/ -q (Bab C.5) di docs/Pelajari.md; verifikasi 148 tes lolos | docs/Pelajari.md, Changelog.md | Tidak ada
+
 v0.107 | 2026-12-01 07:24 WIB (00:24 UTC) | Dokumentasi / QA (laptop-1) | P5 (Audit PR #47 Pelajari.md) | Pemulihan isi lama docs/Pelajari.md yang terpotong dari origin/main (peringatan salinan GDrive, Tabel Berkas Kunci, asimetri B03 H8 vs H9, paragraf penjelasan & jebakan Bab 11 rumus abstrak, Bab 12 rencana model B1-M3, Bab 13 urutan belajar & 18 soal latihan, Bab 14 hal belum terverifikasi) serta perincian baris optimizer/lr/scheduler/weight_decay dari pilot/latih.py pada Bab B.4; verifikasi 148 tes lolos (python -m pytest eval/ pilot/ -q) | docs/Pelajari.md, Changelog.md | Tidak ada
 
 v0.106 | 2026-11-30 19:04 WIB (12:04 UTC) | Dokumentasi / QA (laptop-1) | P5 (Penyempurnaan Panduan Belajar) | Penulisan ulang lengkap docs/Pelajari.md: 11 bagian (Bab A fundamental citra/satelit, B algoritma deep learning, C evaluasi, D dasbor web 14 komponen React, E tabel fungsi publik pipeline/eval/pilot + API eksternal + kontrak data SmokeFrame, F alur E2E Mermaid, G keterbatasan), angka contoh terukur program, label [Terukur] baru, tes konsistensi eval/test_pelajari_konsistensi.py (148 tes lolos total) | docs/Pelajari.md, eval/test_pelajari_konsistensi.py, Changelog.md | Tidak ada
