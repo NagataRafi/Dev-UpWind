@@ -1,206 +1,870 @@
-# Panduan Belajar Proyek Upwind (Pelajari.md)
+# Panduan Belajar dan Referensi Sidang Proyek Upwind (`Pelajari.md`)
 
-Panduan ini disusun untuk mahasiswa D4 Jaringan Telekomunikasi Digital yang sedang mempelajari pengolahan citra satelit dan *deep learning* melalui proyek Upwind (*Pemantau Asap Karhutla dan Titik Panas Hulu Asap*). Dokumen ini menyajikan peta kode nyata, alur data fisis, konsep teoretis penting, status terkini proyek, dan urutan belajar bertahap.
+Panduan ini disusun sebagai referensi belajar komprehensif dan bahan pertahanan sidang untuk proyek **Upwind** (*Pemantau Asap Karhutla dan Titik Panas Hulu Asap*). Seluruh klaim tentang kode diverifikasi langsung dari berkas sumber di repositori ini; angka terukur dikutip dari keluaran JSON resmi atau dihitung langsung oleh program.
 
 Label klaim yang digunakan di seluruh dokumen:
 - **[Literatur]**: bersumber dari makalah, dokumentasi teknis resmi, atau standar operasional yang dapat ditautkan.
+- **[Terukur]**: hasil pengukuran program, eksperimen, atau keluaran JSON resmi pada repositori.
 - **[Asumsi]**: premis kerja yang masuk akal namun belum dibuktikan secara empiris dalam data proyek.
 - **[Usulan desain]**: rancangan arsitektural dan spesifikasi rekayasa yang dipilih untuk sistem Upwind.
 
 ---
 
+## Daftar Isi
+
+- [1. Peta Folder dan Berkas Penting](#1-peta-folder-dan-berkas-penting)
+- [2. Status Pekerjaan Proyek](#2-status-pekerjaan-proyek)
+- [3. Bab A — Fundamental Citra dan Satelit](#3-bab-a--fundamental-citra-dan-satelit)
+- [4. Bab B — Algoritma dan Pembelajaran Mendalam](#4-bab-b--algoritma-dan-pembelajaran-mendalam)
+- [5. Bab C — Evaluasi dan Protokol Eksperimen](#5-bab-c--evaluasi-dan-protokol-eksperimen)
+- [6. Bab D — Dasbor Web (`web/`)](#6-bab-d--dasbor-web-web)
+- [7. Bab E — Fungsi Publik, API Eksternal, dan Kontrak Data](#7-bab-e--fungsi-publik-api-eksternal-dan-kontrak-data)
+- [8. Bab F — Alur Masukan–Keluaran Ujung ke Ujung](#8-bab-f--alur-masukankeluaran-ujung-ke-ujung)
+- [9. Bab G — Keterbatasan dan Hal yang Sengaja Belum Dikerjakan](#9-bab-g--keterbatasan-dan-hal-yang-sengaja-belum-dikerjakan)
+- [10. Pelajaran Penting: Bahaya Normalisasi per Potongan](#10-pelajaran-penting-bahaya-normalisasi-per-potongan)
+- [11. Rumus Abstrak Upwind (Bahan Belajar)](#11-rumus-abstrak-upwind-bahan-belajar)
+- [12. Model dan Algoritma yang Direncanakan (Peta P3–P4 Penuh)](#12-model-dan-algoritma-yang-direncanakan-peta-p3p4-penuh)
+- [13. Urutan Belajar yang Disarankan dan Soal Latihan](#13-urutan-belajar-yang-disarankan-dan-soal-latihan)
+- [14. Daftar Hal yang Belum Diverifikasi atau Masih Terbuka](#14-daftar-hal-yang-belum-diverifikasi-atau-masih-terbuka)
+- [15. Glosarium: Istilah Penting untuk Pemula Telekomunikasi](#15-glosarium-istilah-penting-untuk-pemula-telekomunikasi)
+
+---
+
 ## 1. Peta Folder dan Berkas Penting
 
-Semua lintasan (*path*) di bawah ini telah diverifikasi langsung terhadap sistem berkas pada repositori `C:\Users\ADMIN\upwind_proj` dan media penyimpanan eksternal terkait.
+Seluruh pekerjaan resmi berada di repositori lokal `upwind_proj` (dan *worktree* terkait), sedangkan data mentah satelit berukuran besar disimpan di `DATA_ROOT` (bawaan `D:\upwind_data` di `pipeline/config.py`, dapat diubah lewat `.env`).
 
 > [!WARNING]
 > Folder Google Drive di `G:\My Drive\github\projects\Upwind` adalah **salinan cadangan lama**. Folder tersebut tidak boleh digunakan untuk kompilasi kode atau eksekusi *pipeline* karena perbedaan penanganan tautan simbolik (*symlink/junction*) pada Windows serta risiko konflik sinkronisasi. Seluruh pekerjaan resmi berada di partisi lokal `C:\Users\ADMIN\upwind_proj`.
 
-### Tabel Struktur Folder Utama
-
-| Jalur Direktori | Fungsi Utama (Satu Kalimat) | Status |
+| Jalur Direktori | Fungsi Utama | Status |
 | :--- | :--- | :---: |
-| `pipeline/` | Berisi seluruh skrip pengunduhan data satelit, pembacaan biner HSD, kalibrasi radiometrik, pembuatan dataset, dan perenderan visual adegan. | **ADA** |
-| `eval/` | Berisi skrip pengujian integritas pemisahan data latih/uji dan pengujian verifikasi spesifikasi dataset P3a. | **ADA** |
-| `model/` | Folder khusus arsitektur model AI, skrip pelatihan, skrip evaluasi metrik, dan penyimpanan bobot model (*weights*). | **KOSONG** |
-| `api/` | Tempat penyajian layanan antarmuka pemrograman aplikasi (API backend) jika disajikan secara dinamis. | **KOSONG** |
-| `web/` | Aplikasi antarmuka web dasbor interaktif berbasis React 18, Vite, TypeScript, Tailwind CSS, dan Leaflet. | **ADA** |
-| `data_real/` | Berkas keluaran data asli (Himawari-9) berformat GeoJSON/JSON dan overlay PNG yang mematuhi kontrak data (`is_mock: false`). | **ADA** |
-| `mock/` | Skrip generator data tiruan (`generate_mock_data.py`) untuk mensimulasikan dasbor web sebelum model AI dan data asli lengkap. | **ADA** |
-| `docs/` | Dokumentasi arsitektur, kontrak data, protokol anotasi, ringkasan operasional, panduan belajar, serta komposit visual adegan. | **ADA** |
-| `data/` | Data tiruan JSON, lapisan overlay PNG tiruan untuk dasbor, data geospasial garis pantai Natural Earth, dan titik tautan (*junction*). | **ADA** |
-| `D:\upwind_data` *(di luar repo C:)* | Lokasi penyimpanan data besar di partisi D:, mencakup direktori berkas mentah satelit Himawari-8/9 dan berkas log unduhan. | **ADA** |
-| `D:\upwind_data\dataset_p3a` *(di luar repo C:)* | Tempat penyimpanan 112 berkas patch `.npz` (15 kanal, 256×256 piksel) beserta berkas katalog indeks `dataset_index.json`. | **ADA** |
-
----
+| `pipeline/` | Pengunduhan data satelit & FIRMS, pembacaan biner HSD, kalibrasi radiometrik, pembuatan dataset `.npz`, perenderan adegan, inferensi & galeri dasbor. | **ADA** |
+| `eval/` | Uji integritas *split*, validasi anotasi QGIS, kesepakatan A vs B, konsensus, registrasi affine, histogram kelas & Otsu, analisis Fase 1b/E4, sensitivitas rasterisasi R0/R1, ringkasan laporan. | **ADA** |
+| `pilot/` | Kode pelatihan & evaluasi pilot U-Net ResNet18 Colab (`dataset.py`, `model.py`, `latih.py`, `metrik.py`, `fase1b.py`, `plot_kurva.py`, `statistik_domain.py`, pembuat notebook). | **ADA** |
+| `model/` | Direktori target untuk model produksi multi-frame/SegFormer/baseline P3 penuh (saat ini pelatihan pilot berada di `pilot/`). | **KOSONG** |
+| `api/` | Direktori cadangan layanan API dinamis bila diperlukan di luar berkas statis. | **KOSONG** |
+| `web/` | Aplikasi web dasbor interaktif React 18 + TypeScript + Vite + Tailwind CSS + Leaflet. | **ADA** |
+| `mock/` | Generator data contoh (`generate_mock_data.py`) untuk mode rancangan operasional (`is_mock: true`). | **ADA** |
+| `docs/` | Dokumen arsitektur, kontrak data, protokol anotasi, desain *smoke-to-source*, diagram proses, kurva belajar, laporan hasil, dan panduan ini. | **ADA** |
+| `data/` | Data contoh JSON/PNG untuk mode operasional (`is_mock: true`) dan data batas pantai Natural Earth. | **ADA** |
+| `data_real/` | Keluaran pemrosesan frame Himawari-9 awal (`is_mock: false`). | **ADA** |
+| `D:\upwind_data` *(di luar repo)* | Penyimpanan data mentah HSD, `dataset_p3a_fisik_v3`, `dataset_p3a_label_v1`, `dasbor_hasil`, `pilot_hasil`, `firms_cache`, `histogram_kelas`. | **ADA** |
 
 ### Tabel Berkas Kunci dan Status Ketersediaannya
 
 | Jalur Berkas | Fungsi Teknis | Status |
 | :--- | :--- | :---: |
-| [`pipeline/config.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/config.py) | Membaca konfigurasi `.env` dan menentukan variabel `DATA_ROOT` secara terpusat tanpa membocorkan kunci rahasia. | **ADA** |
-| [`pipeline/hsd_header.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/hsd_header.py) | Mengurai struktur biner blok header Himawari Standard Data (HSD) sesuai panduan teknis resmi JMA. **[Literatur]** | **ADA** |
-| [`pipeline/olah_himawari_fm1.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/olah_himawari_fm1.py) | Melakukan kalibrasi reflektansi optik, konversi suhu kecerahan (TB) radiasi termal Planck, dan transformasi koordinat piksel. | **ADA** |
-| [`pipeline/kotak_fm1.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/kotak_fm1.py) | Memotong citra wilayah geografis Riau dan Kalimantan Tengah serta menambahkan kisi koordinat dan batas pantai 10 m. | **ADA** |
-| [`pipeline/pembuat_dataset.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/pembuat_dataset.py) | Memproses data mentah menjadi tumpukan 15 kanal temporal grid 1 km dan memotongnya menjadi petak 256×256 (`.npz`). | **ADA** |
-| [`pipeline/pipeline_h9.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/pipeline_h9.py) | Eksekusi otomatis Komponen A (unduh segmen AWS S3) dan Komponen B (pengolahan frame terkini Himawari-9). | **ADA** |
-| [`pipeline/render_adegan.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/render_adegan.py) | Merender komposit RGB visual untuk 8 adegan pilot ke direktori `docs/adegan/` untuk verifikasi pengguna. | **ADA** |
-| [`pipeline/siapkan_anotasi.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/siapkan_anotasi.py) | Menghasilkan GeoTIFF 4-band georeferensi dan template GeoJSON untuk keperluan digitasi poligon asap di QGIS. | **ADA** |
-| [`pipeline/unduh_himawari_fm1.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/unduh_himawari_fm1.py) | Skrip pengunduh berkas uji kelayakan asap FM-1 dari repositori AWS Open Data. | **ADA** |
-| [`pipeline/unduh_hotspot_firms.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/unduh_hotspot_firms.py) | Mengunduh data titik panas sensor VIIRS dari NASA FIRMS API dan memetakan ke skema kontrak data Upwind. | **ADA** |
-| [`pipeline/unduh_pilot_8_adegan.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/unduh_pilot_8_adegan.py) | Mengunduh 135 berkas data Himawari-8 & Himawari-9 untuk 8 adegan pilot dengan multithreading dan resume unduhan. | **ADA** |
+| `pipeline/config.py` | Membaca konfigurasi `.env` dan menentukan `DATA_ROOT` secara terpusat tanpa membocorkan kunci rahasia. | **ADA** |
+| `pipeline/hsd_header.py` | Mengurai struktur biner blok header Himawari Standard Data (HSD) sesuai panduan teknis resmi JMA. **[Literatur]** | **ADA** |
+| `pipeline/olah_himawari_fm1.py` | Kalibrasi reflektansi optik, konversi suhu kecerahan (TB) radiasi termal Planck, dan transformasi koordinat piksel. | **ADA** |
+| `pipeline/kotak_fm1.py` | Memotong citra wilayah geografis Riau dan Kalimantan Tengah serta menambahkan kisi koordinat dan batas pantai 10 m. | **ADA** |
+| `pipeline/pembuat_dataset.py` | Memproses data mentah menjadi tumpukan 15 kanal temporal grid 1 km dan memotongnya menjadi petak 256×256 (`.npz`). | **ADA** |
+| `pipeline/pipeline_h9.py` | Eksekusi otomatis Komponen A (unduh segmen AWS S3) dan Komponen B (pengolahan frame terkini Himawari-9). | **ADA** |
+| `pipeline/render_adegan.py` | Merender komposit RGB visual untuk 8 adegan pilot ke direktori `docs/adegan/` untuk verifikasi pengguna. | **ADA** |
+| `pipeline/siapkan_anotasi.py` | Menghasilkan GeoTIFF 4-band georeferensi dan template GeoJSON untuk keperluan digitasi poligon asap di QGIS. | **ADA** |
+| `pipeline/unduh_himawari_fm1.py` | Skrip pengunduh berkas uji kelayakan asap FM-1 dari repositori AWS Open Data. | **ADA** |
+| `pipeline/unduh_hotspot_firms.py` | Mengunduh data titik panas sensor VIIRS dari NASA FIRMS API dan memetakan ke skema kontrak data Upwind. | **ADA** |
+| `pipeline/unduh_pilot_8_adegan.py` | Mengunduh 135 berkas data Himawari-8 & Himawari-9 untuk 8 adegan pilot dengan multithreading dan resume unduhan. | **ADA** |
 | `pipeline/smoke_to_source.py` | Modul estimasi vektor gerak asap, proyeksi kerucut hulu, dan perangkingan titik panas pemicu asap (FR-S). | **BELUM ADA** |
-| [`eval/test_split_integrity.py`](file:///C:/Users/ADMIN/upwind_proj/eval/test_split_integrity.py) | Menguji aturan bahwa pembagian set latih dan set uji wajib dipisah per hari kalender untuk mencegah kebocoran data. | **ADA** |
-| [`eval/uji_dataset_p3a.py`](file:///C:/Users/ADMIN/upwind_proj/eval/uji_dataset_p3a.py) | Memvalidasi kesetaraan dimensi tumpukan fitur (15, 256, 256), tipe data float32, dan statistik awan pada dataset P3a. | **ADA** |
-| `model/baseline_threshold.py` | Model acuan dasar (B1) berbasis aturan ambang logika spektral per piksel. | **BELUM ADA** |
+| `eval/test_split_integrity.py` | Menguji aturan bahwa pembagian set latih dan set uji wajib dipisah per kejadian ($\le 3$ hari) untuk mencegah kebocoran data. | **ADA** |
+| `eval/uji_dataset_p3a.py` | Memvalidasi dimensi tumpukan fitur (15, 256, 256), tipe data `float32`, dan statistik awan pada dataset P3a. | **ADA** |
+| `pilot/latih.py`, `pilot/model.py`, `pilot/dataset.py` | Pelatihan & evaluasi pilot U-Net ResNet18 3-kanal RGB (Skenario A/B/C, 3 fold LOEO × 3 seed). | **ADA** |
+| `model/baseline_threshold.py` | Model acuan dasar (B1) berbasis aturan ambang logika spektral per piksel (Otsu sudah ada di `eval/histogram_kelas.py`). | **BELUM ADA** |
 | `model/baseline_rf.py` | Model acuan dasar (B2) Random Forest per piksel menggunakan nilai 15 kanal fitur. | **BELUM ADA** |
-| `model/unet_single.py` | Model segmentasi deep learning U-Net satu bingkai waktu ($t_0$). | **BELUM ADA** |
-| `model/unet_multi.py` | Model segmentasi deep learning U-Net multi-bingkai temporal (15 kanal masukan $t_0, t-10, t-30, t-40$). | **BELUM ADA** |
+| `model/unet_single.py` | Model segmentasi deep learning U-Net satu bingkai waktu ($t_0$) produksi di `model/`. | **BELUM ADA** |
+| `model/unet_multi.py` | Model segmentasi deep learning U-Net multi-bingkai temporal (15 kanal masukan $t_0, t_{-10}, t_{-30}, t_{-40}$). | **BELUM ADA** |
 | `model/segformer.py` | Model segmentasi Vision Transformer kecil sebagai pembanding terhadap U-Net. | **BELUM ADA** |
-| [`mock/generate_mock_data.py`](file:///C:/Users/ADMIN/upwind_proj/mock/generate_mock_data.py) | Generator data simulasi JSON dan PNG mask sesuai spesifikasi kontrak data untuk skenario normal, stale, dan malam. | **ADA** |
-| [`docs/KONTRAK_DATA.md`](file:///C:/Users/ADMIN/upwind_proj/docs/KONTRAK_DATA.md) | Spesifikasi formal kontrak data antarmuka antara lapisan pengolahan/model dengan lapisan web. | **ADA** |
-| [`docs/PROTOKOL_ANOTASI.md`](file:///C:/Users/ADMIN/upwind_proj/docs/PROTOKOL_ANOTASI.md) | Panduan standar operasional anotasi poligon asap di QGIS dan aturan kesepakatan dua penganotasi. | **ADA** |
+| `mock/generate_mock_data.py` | Generator data simulasi JSON dan PNG mask sesuai spesifikasi kontrak data untuk skenario normal, stale, dan malam. | **ADA** |
+| `docs/KONTRAK_DATA.md` | Spesifikasi formal kontrak data antarmuka antara lapisan pengolahan/model dengan lapisan web. | **ADA** |
+| `docs/PROTOKOL_ANOTASI.md` | Panduan standar operasional anotasi poligon asap di QGIS dan aturan kesepakatan dua penganotasi. | **ADA** |
 
 ---
 
-## 2. Alur Data dari Awal sampai Akhir
+## 2. Status Pekerjaan Proyek
 
-Alur pemrosesan data Upwind dirancang mengikuti prinsip modularitas: lapisan pengolahan data mentah menghasilkan tumpukan matriks numerik, lapisan model memprediksi probabilitas biner, lapisan heuristik melacak hulu, dan lapisan web menyajikan hasil ke pengguna akhir. **[Usulan desain]**
+Ringkasan capaian terverifikasi dari `Changelog.md`, `docs/DIAGRAM_PROSES.md`, dan `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`:
 
-```
-[1. Satelit Himawari-8/9 (AWS S3)]
-               │
-               ▼  (pipeline/unduh_pilot_8_adegan.py / pipeline_h9.py)
-[2. Berkas Mentah HSD (.DAT.bz2)]
-               │
-               ▼  (pipeline/hsd_header.py & pipeline/olah_himawari_fm1.py)
-[3. Dekode Radiansi, Albedo (B01-B04), dan TB Kelvin (B07, B13)]
-               │
-               ▼  (pipeline/pembuat_dataset.py)
-[4. Penyetaraan ke Grid Bersama 1 km (Bilinear & Area-Averaging)]
-               │
-               ▼  (pipeline/pembuat_dataset.py)
-[5. Tumpukan Temporal 15 Kanal + Topeng Awan Dingin (TB13 < 265 K)]
-               │
-               ▼  (D:\upwind_data\dataset_p3a\*.npz)
-[6. Pemotongan Patch Spasial 256×256 Piksel]
-               │
-               ├──────────────────────────────────────────┐
-               ▼ (Fase P3 - BELUM ADA)                    │
-[7. Prediksi Model AI (U-Net / Baseline)]                 │ (pipeline/render_adegan.py)
-               │ (Menghasilkan mask_prob & unc)           ▼
-               ▼ (Fase P4 - BELUM ADA)          [Verifikasi Visual Ahli /
-[8. Heuristik Smoke-to-Source + Angin + FIRMS]    NASA Worldview (docs/adegan/)]
-               │ (Menghasilkan ranked_sources)            ▲
-               ▼                                          │
-[9. Ekspor JSON & PNG Sesuai Kontrak Data (data_real/)] ──┘
-               │
-               ▼
-[10. Antarmuka Web Dasbor Interaktif (web/)]
-```
-
-### Tahapan Teknis Pemrosesan:
-1. **Pengunduhan Data Mentah (Komponen A)**:
-   - Data mentah diunduh dari *bucket* publik AWS S3 `noaa-himawari8` (arsip 2019) dan `noaa-himawari9` (operasional 2026). Formatnya adalah biner terkompresi *Himawari Standard Data* (`.DAT.bz2`).
-   - Kode pelaksana: [`pipeline/unduh_pilot_8_adegan.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/unduh_pilot_8_adegan.py) untuk data latih pilot dan [`pipeline/pipeline_h9.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/pipeline_h9.py) untuk data operasional terkini.
-2. **Kalibrasi Radiometrik Fisis dan Normalisasi**:
-   - Nilai pada berkas HSD diubah menjadi besaran yang dinormalisasi:
-     - Kanal optik tampak/inframerah dekat (B01, B02, B03, B04) **tidak disimpan sebagai nilai mentah (*raw digital counts*)** dan **tidak menggunakan kalibrasi albedo fluks surya fisik**. Nilai mentah dinormalisasi menggunakan peregangan persentil 2%–98% (`selip`) ke rentang $[0.0, 1.0]$:
-       $$\text{selip}(x) = \text{clip}\left(\frac{x - P_2(x)}{P_{98}(x) - P_2(x) + 10^{-9}}, 0, 1\right)$$
-       di mana $P_2(x)$ dan $P_{98}(x)$ adalah persentil ke-2 dan ke-98 dari larik piksel wilayah tersebut.
-     - Kanal inframerah termal (B07 3,9 µm dan B13 10,4 µm) dikalibrasi radiansi lalu dikonversi menjadi **Brightness Temperature (TB)** dalam satuan Kelvin menggunakan inversi persamaan radiasi Planck.
-   - Kode pelaksana: [`pipeline/hsd_header.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/hsd_header.py) dan [`pipeline/olah_himawari_fm1.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/olah_himawari_fm1.py).
-3. **Penyetaraan Geometri ke Grid Bersama 1 km dan Risiko Resolusi B03**:
-   - Resolusi asli instrumen AHI (*Advanced Himawari Imager*) berbeda-beda per kanal: B03 H9 beresolusi 0,5 km (R05), B01/B02/B04 beresolusi 1 km (R10), dan B07/B13 beresolusi 2 km (R20). **[Literatur]**
-   - Agar dapat disusun menjadi satu larik tensor, seluruh kanal disetarakan ke grid seragam 0,01 derajat (~1 km):
-     - Kanal resolusi kasar 2 km diinterpolasi menggunakan metode **Bilinear**.
-     - Kanal resolusi tajam 0,5 km (B03 H9) diperkecil skalanya menggunakan metode **Area-Averaging** (agregasi kotak rata-rata / BOX) guna menjaga integritas energi pantulan dan mencegah distorsi aliasing. **[Usulan desain]**
-   - **Perbedaan perlakuan B03 H8 vs H9:**
-     - Pada Himawari-9 (2026), seluruh bingkai B03 diambil dari R05 (0,5 km) dan di-*downsample* ke 1 km dengan Area-Averaging.
-     - Pada Himawari-8 (2019), bingkai konteks historis ($t-10, t-30, t-40$) diunduh dalam resolusi kasar R20 (2 km) dan di-*upsample* ke 1 km dengan Bilinear, sedangkan bingkai utama ($t_0$) diambil dari R10 (1 km) atau R20 (2 km).
-     - *Risiko ketidaksetaraan:* Terjadi asimetri resolusi spasial; fitur riwayat temporal B03 pada H8 lebih kabur (*blurry*) dibanding H9 yang tajam.
-   - Kode pelaksana: [`pipeline/pembuat_dataset.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/pembuat_dataset.py).
-4. **Penyusunan Tumpukan 15 Kanal Fitur Temporal**:
-   - Asap kebakaran hutan memiliki sifat dinamis (bergerak dan memudar seiring waktu), berbeda dengan daratan yang statis atau awan konvektif yang bergerak cepat. Oleh karena itu, model dirancang menerima informasi multi-temporal dari 4 cuplikan waktu: **[Usulan desain]**
-     - $t_0$ (waktu observasi utama, 6 kanal): B01 (Biru 0,47 µm), B02 (Hijau 0,51 µm), B03 (Merah 0,64 µm), B04 (NIR 0,86 µm), B07 (SWIR 3,9 µm / TB), B13 (TIR 10,4 µm / TB).
-     - $t-10$ menit (3 kanal): B03, B04, B13.
-     - $t-30$ menit (3 kanal): B03, B04, B13.
-     - $t-40$ menit (3 kanal): B03, B04, B13.
-     *(Catatan: slot $t-20$ sengaja tidak digunakan karena slot waktu tersebut merupakan jendela kalibrasi rutin/housekeeping internal satelit JMA yang sering kosong).*
-   - Total dimensi masukan: $(15, H, W)$.
-5. **Pembuatan Topeng Awan Dingin (Cold Cloud Mask)**:
-   - Dibuat dari kanal termal B13 pada waktu $t_0$: semua piksel dengan TB13 < 265 K ditandai sebagai awan es/awan tebal tinggi bertemperatur sangat dingin.
-   - Topeng ini bertindak sebagai filter biner keras: piksel awan dingin otomatis dieksklusi dari pendeteksian asap.
-6. **Pemotongan Ukuran Standar 256×256 (Tumpang Tindih / Overlap, Bukan Padding)**:
-   - Pemotongan grid ke ukuran seragam 256×256 menggunakan strategi **tumpang tindih (*overlap*)**, **bukan padding**:
-     - Wilayah Kalimantan Tengah (grid 460×640) dibagi menjadi 6 potongan: 2 baris (indeks baris 0..256 dan 204..460, tumpang tindih 52 piksel) × 3 kolom (indeks kolom 0..256, 192..448, 384..640, tumpang tindih 64 piksel).
-     - Wilayah Riau (grid 500×900) dibagi menjadi 8 potongan: 2 baris (indeks baris 0..256 dan 244..500, tumpang tindih 12 piksel) × 4 kolom (indeks kolom 0..256, 214..470, 428..684, 644..900, tumpang tindih 42 piksel).
-   - Seluruh piksel pada setiap potongan berukuran 256×256 adalah piksel koordinat bumi yang valid (100% valid, tanpa nilai nol tiruan/padding), sehingga tidak diperlukan topeng piksel valid tambahan.
-   - Menghasilkan 14 petak per adegan (total 112 petak untuk 8 adegan pilot), disimpan dalam format `.npz` float32 pada `D:\upwind_data\dataset_p3a`.
-   - Kolom `daylight` dihitung berdasarkan **Sudut Zenit Matahari (Solar Zenith Angle / SZA)** pada titik pusat koordinat tiap potongan (SZA < 85° menandakan siang hari), bukan nilai konstanta True.
-7. **Rencana Inferensi Model AI (Fase P3 - BELUM ADA)**:
-   - File patch diproses oleh model segmentasi AI untuk menghasilkan peta probabilitas keberadaan asap $[0.0, 1.0]$ dan peta estimasi ketidakpastian (*uncertainty*).
-8. **Rencana Algoritma Smoke-to-Source (Fase P4 - BELUM ADA)**:
-   - Menghitung vektor kecepatan dan arah gerak asap dari selisih posisi massa asap antara bingkai waktu, memadukan arah angin 10 m, memproyeksikan kerucut sektor hulu, dan mencocokkannya dengan titik panas VIIRS dari NASA FIRMS.
-9. **Penyajian Dasbor Web (Fase P1/P5)**:
-   - Hasil disimpan ke berkas JSON dan PNG transparan di folder `data_real/` sesuai [`docs/KONTRAK_DATA.md`](file:///C:/Users/ADMIN/upwind_proj/docs/KONTRAK_DATA.md).
-   - Antarmuka web ([`web/`](file:///C:/Users/ADMIN/upwind_proj/web/)) membaca berkas statis tersebut dan menyajikannya secara interaktif di peramban pengguna.
+- **P0 (Fondasi):** Dokumen `Tujuan.md`, `ARSITEKTUR.md`, `PRD.md`, `Agents.md`, `docs/KONTRAK_DATA.md`, dan `THIRD_PARTY_NOTICES.md` terkunci.
+- **P1 (Dasbor Mock):** Antarmuka web responsif dengan generator data contoh (`mock/generate_mock_data.py`) untuk skenario normal, data basi, dan malam hari.
+- **P2 (Pipeline Data Asli):** Pembacaan biner HSD (`pipeline/hsd_header.py`), kalibrasi radiometrik (`pipeline/olah_himawari_fm1.py`), pengunduhan 8 adegan pilot (`pipeline/unduh_pilot_8_adegan.py`), pembuatan dataset fisik murni 15 kanal `dataset_p3a_fisik_v3` (`pipeline/pembuat_dataset.py`), dan verifikasi NASA FIRMS (`pipeline/unduh_hotspot_firms.py`).
+- **P3a–P3b (Anotasi, Konsensus, & Registrasi):** Anotasi A dan B pada 3 adegan Kalimantan Tengah, pengukuran kesepakatan (`eval/kesepakatan.py`), label konsensus 4-kelas (`eval/konsensus.py`), registrasi affine (`eval/registrasi_label.py`), histogram & baseline Otsu (`eval/histogram_kelas.py`), serta analisis sensitivitas rasterisasi R0 vs R1 (`eval/analisis_rasterisasi.py`). Label pilot dikunci via reviu independen G2.
+- **Pilot Fase 1 & Fase 1b (`pilot/`):** Pelatihan dan evaluasi U-Net ResNet18 (`encoder_weights=None`) pada 3 lipatan LOEO × 3 seed (Skenario A, B, C), eksperimen eksploratori E0–E4 (`pilot/fase1b.py`), serta pencatatan & visualisasi kurva belajar (`pilot/plot_kurva.py`, `docs/KURVA_BELAJAR.md`).
+- **P4 (Desain Smoke-to-Source):** Spesifikasi teknis dan metodologi pemeringkatan hulu asap selesai dirancang di `docs/DESAIN_TITIK_PANAS_HULU.md` (implementasi kode `pipeline/smoke_to_source.py` belum dikerjakan).
+- **P5 (Mode Hasil Model di Web):** Dasbor mode `?mode=model` (`web/src/`) menampilkan 18 run model pilot (`pipeline/inferensi_hasil_dasbor.py`) dan Galeri Anotasi & Prediksi (`pipeline/galeri_hasil_dasbor.py`) tanpa bergantung CDN eksternal untuk CSS/JS Leaflet & Tailwind.
 
 ---
 
-## 3. Model dan Algoritma yang Direncanakan
+## 3. Bab A — Fundamental Citra dan Satelit
+
+### A.1 Piksel, Kanal, Reflektansi vs Suhu Kecerahan
+- **Piksel dan Kanal:** Citra satelit direpresentasikan sebagai larik numerik 3 dimensi $(C, H, W)$, di mana $H$ dan $W$ adalah jumlah baris dan kolom piksel spasial, sedangkan $C$ adalah jumlah kanal (*band*) spektral. Pada `pipeline/pembuat_dataset.py`, setiap berkas `.npz` menyimpan tensor `features` bertipe `float32` berukuran $(15, 256, 256)$ yang menggabungkan kanal optik dan kanal inframerah termal lintas waktu.
+- **Reflektansi (Albedo) pada Kanal Optik (B01–B04):** Mengukur fraksi radiasi matahari yang dipantulkan bumi kembali ke sensor (tak berdimensi, umumnya $[0, 1]$). Di `pipeline/olah_himawari_fm1.py` (`baca_hsd`) dan `pipeline/pembuat_dataset.py`, nilai hitungan digital (*digital count*) diubah menggunakan koefisien kalibrasi blok header HSD:
+  $$\rho = c' \cdot (\text{Count} \cdot g + o)$$
+  dengan $\text{Count}$ adalah hitungan digital piksel, $g$ adalah `gain_count2rad_conversion`, $o$ adalah `offset_count2rad_conversion`, dan $c'$ adalah koefisien konversi radiansi ke albedo (`coeff_rad2albedo`) dari blok `VISCAL` di `pipeline/hsd_header.py`. **[Literatur]**
+  > *Koreksi atas dokumen versi sebelumnya:* Dataset `dataset_p3a_fisik_v3` menyimpan nilai **albedo fisik murni** tanpa peregangan persentil `selip`. Fungsi `selip` (peregangan 2%–98%) di `pipeline/olah_himawari_fm1.py` hanya dipakai saat merender gambar RGB visual.
+- **Suhu Kecerahan (*Brightness Temperature* / TB) pada Kanal Termal (B07, B13):** Mengukur suhu ekuivalen benda hitam yang memancarkan radiansi spektral $L_\lambda$ pada panjang gelombang pusat $\lambda$ menggunakan inversi hukum Planck (`tb_ir` di `pipeline/olah_himawari_fm1.py`): **[Literatur]**
+  $$T_B = \frac{h \cdot c}{k \cdot \lambda \cdot \ln\left(\frac{2 h c^2}{\lambda^5 L_\lambda} + 1\right)}$$
+  dengan $h = 6{,}62607015 \times 10^{-34}\ \text{J}\cdot\text{s}$, $c = 2{,}99792458 \times 10^8\ \text{m/s}$, $k = 1{,}380649 \times 10^{-23}\ \text{J/K}$.
+  - *Contoh angka terhitung program:* Untuk kanal B13 ($\lambda = 10{,}4\ \mu\text{m} = 10{,}4 \times 10^{-6}\ \text{m}$) dengan radiansi $L_\lambda = 8{,}0\ \text{W}/(\text{m}^2\cdot\text{sr}\cdot\mu\text{m}) = 8{,}0 \times 10^6\ \text{W}/(\text{m}^3\cdot\text{sr})$, diperoleh $T_B = 287{,}31\ \text{K}$ ($14{,}16^\circ\text{C}$). **[Terukur]**
+
+### A.2 Himawari-8/9 AHI dan Jeda JMA 02:40 UTC
+Instrumen *Advanced Himawari Imager* (AHI) pada satelit geostasioner Himawari-8 (arsip 2019) dan Himawari-9 (operasional 2026) memindai penuh cakram bumi setiap 10 menit. **[Literatur]** Kanal yang dipakai pada `pipeline/pembuat_dataset.py` dan `pipeline/render_adegan.py`:
+
+| Band | Panjang Gelombang Pusat | Jenis | Resolusi Asli AHI | Peran di Upwind |
+| :---: | :---: | :--- | :---: | :--- |
+| **B01** | $0{,}47\ \mu\text{m}$ | Tampak (Biru) | 1 km (`R10`) | Hamburan asap halus & komposit RGB; baseline Otsu B01. |
+| **B02** | $0{,}51\ \mu\text{m}$ | Tampak (Hijau) | 1 km (`R10`) | Komposit RGB (*true color* pendekatan). |
+| **B03** | $0{,}64\ \mu\text{m}$ | Tampak (Merah) | 0,5 km (`R05`, H9) / 1–2 km (`R10`/`R20`, H8) | Komposit RGB, konteks temporal $t_{-10}, t_{-30}, t_{-40}$, baseline Otsu B03. |
+| **B04** | $0{,}86\ \mu\text{m}$ | Inframerah Dekat (NIR) | 1 km (`R10`) | Membedakan vegetasi, air, dan asap; konteks temporal. |
+| **B07** | $3{,}9\ \mu\text{m}$ | Inframerah Gelombang Pendek (SWIR) | 2 km (`R20`) | Sensitif titik api/panas ekstrem (siang hari tercampur pantulan surya). |
+| **B13** | $10{,}4\ \mu\text{m}$ | Inframerah Termal (TIR) | 2 km (`R20`) | Topeng awan dingin ($T_{B13} < 265\ \text{K}$) & konteks temporal. |
+
+- **Jeda *Housekeeping* JMA 02:40 UTC:** Setiap hari pada pukul `02:40 UTC` (09:40 WIB), JMA menjalankan kalibrasi/perawatan instrumen rutin sehingga segmen pemindaian bumi pada slot waktu tersebut tidak tersedia (`HTTP 404` pada uji unduhan `docs/laporan/seleksi_adegan_baru.md` dan dicatat di `pipeline/unduh_pilot_8_adegan.py`). Karena itu, `pipeline/pembuat_dataset.py` menyusun 15 kanal menggunakan 4 waktu pengamatan yang menghindari slot `02:40 UTC` (pada adegan `03:00 UTC`, slot $t_{-20}$ jatuh tepat di `02:40 UTC`), yaitu:
+  - $t_0$ (6 kanal): B01, B02, B03, B04, B07, B13
+  - $t_{-10}, t_{-30}, t_{-40}$ (masing-masing 3 kanal): B03, B04, B13. **[Usulan desain]**
+
+### A.3 Grid 0,01 Derajat, Resampling, dan Patch 256×256
+- **Grid Bersama $0{,}01^\circ$:** Didefinisikan di `KOTAK_GRID` (`pipeline/pembuat_dataset.py`):
+  - **Kalimantan Tengah (`kalteng`):** batas $(\text{latN}=-0{,}2,\ \text{latS}=-4{,}8,\ \text{lonW}=109{,}8,\ \text{lonE}=116{,}2)$, ukuran grid $(460, 640)$ piksel.
+  - **Riau (`riau`):** batas $(\text{latN}=2{,}4,\ \text{latS}=-2{,}6,\ \text{lonW}=97{,}5,\ \text{lonE}=106{,}5)$, ukuran grid $(500, 900)$ piksel.
+  - Pada ekuator, $0{,}01^\circ \approx 1{,}11\ \text{km}$ ($\text{luas piksel} \approx 1{,}11 \times 1{,}11 \times \cos(\text{lat})\ \text{km}^2$).
+- **Resampling ke Grid 1 km:** Kanal 2 km (`R20`) dan 1 km (`R10`) diinterpolasi dengan `Image.BILINEAR`, sedangkan kanal 0,5 km (`R05`, B03 Himawari-9) diperkecil dengan `Image.BOX` (*area-averaging*) agar energi pantulan tetap terjaga tanpa aliasing (`pipeline/pembuat_dataset.py` baris 282–285). **[Usulan desain]**
+- **Asimetri Perlakuan B03 Himawari-8 vs Himawari-9:**
+  - Pada **Himawari-9 (2026)**, seluruh bingkai B03 diambil dari `R05` (0,5 km) dan di-*downsample* ke 1 km dengan `Image.BOX`.
+  - Pada **Himawari-8 (2019)**, bingkai konteks historis ($t_{-10}, t_{-30}, t_{-40}$) diunduh dalam resolusi kasar `R20` (2 km) dan di-*upsample* ke 1 km dengan `Image.BILINEAR`, sedangkan bingkai utama ($t_0$) diambil dari `R10` (1 km) atau `R20` (2 km).
+  - *Risiko ketidaksetaraan:* Fitur riwayat temporal B03 pada H8 lebih kabur (*blurry*) dibanding H9 yang tajam; `pipeline/pembuat_dataset.py` baris 273–280 menyediakan opsi `b03_efektif="r20_ekuivalen"` untuk menyamakan resolusi efektif ke 2 km bila diperlukan.
+- **Patch $256 \times 256$ Sistem *Overlap* (Tanpa Padding):**
+  - Kalteng $(460 \times 640)$ diiris menjadi $2 \times 3 = 6$ patch (`SLICES_KALTENG` di `pilot/dataset.py` dan `pipeline/pembuat_dataset.py`) dengan *overlap* 52 piksel vertikal dan 64 piksel horizontal.
+  - Riau $(500 \times 900)$ diiris menjadi $2 \times 4 = 8$ patch dengan *overlap* 12 piksel vertikal dan 40–42 piksel horizontal.
+  - Seluruh piksel pada setiap patch adalah koordinat bumi valid tanpa *zero-padding*.
+
+### A.4 Komposit RGB dan Koreksi Gamma / `max_ref`
+Pada `pilot/dataset.py::render_himawari_rgb(features, max_ref=0.75, gamma=1.2)`, tiga kanal optik fisik (indeks `2` = B03 Merah, `1` = B02 Hijau, `0` = B01 Biru) dipetakan ke $[0, 1]$ secara tetap (bukan min-max per patch):
+$$\text{RGB}_c = \operatorname{clip}\left(\frac{x_c}{\text{max\_ref}},\ 0,\ 1\right)^{1 / \gamma}$$
+dengan $\text{max\_ref} = 0{,}75$ dan $\gamma = 1{,}2$. **[Usulan desain]**
+- *Contoh angka terhitung program:* Untuk piksel dengan albedo $x_c = 0{,}30$, diperoleh $\operatorname{clip}(0{,}30 / 0{,}75, 0, 1)^{1/1{,}2} = 0{,}40^{0{,}8333} = 0{,}4660$. **[Terukur]**
+
+### A.5 Registrasi Affine
+Citra `rgb.png` lama yang dianotasi di QGIS ($P$) memiliki sedikit perbedaan skala dan geseran terhadap grid render baru ($N$) akibat perubahan cara proyeksi/krop. Di `eval/registrasi_label.py::estimasi_transformasi_P_ke_N`, hubungan koordinat dimodelkan dengan transformasi affine 4-parameter:
+$$c_P = s_x \cdot c_N + t_x, \qquad r_P = s_y \cdot r_N + t_y$$
+Parameter dicari dengan *Normalized Cross-Correlation* (NCC) sub-piksel pada jendela fitur dan dievaluasi dengan korelasi Pearson global ($\rho$ naik dari $0{,}62$–$0{,}90$ pada translasi saja menjadi $0{,}993$–$0{,}998$ setelah affine). Label di-*warp* dengan interpolasi *nearest neighbor* (`warp_affine_nearest`) dan pembulatan `np.round`.
+- *Contoh angka terhitung program:* Dengan $s_x=0{,}980, t_x=0{,}95, s_y=1{,}022, t_y=1{,}83$ pada $(r_N, c_N) = (448, 100)$:
+  $r_P = \operatorname{round}(1{,}022 \times 448 + 1{,}83) = \operatorname{round}(459{,}686) = 460$ (keluar dari indeks baris $[0, 459]$ sehingga menjadi baris luar bingkai), dan $c_P = \operatorname{round}(0{,}980 \times 100 + 0{,}95) = 99$. **[Terukur]**
+
+### A.6 Geolokasi dan Sudut Zenit Surya (SZA)
+- **Geolokasi Geostasioner:** `pipeline/olah_himawari_fm1.py` menyediakan `buat_px` dan `inv_px` (proyeksi CGMS/geostasioner dari parameter `PROJ` & `NAV` blok header HSD) serta `potong_lalo` untuk memotong kotak lintang–bujur. `pipeline/penjaga_kotak.py` (`latlon_dari_header`, `penjaga_kotak`) memverifikasi bahwa sudut grid hasil potongan tidak melenceng melebihi ambang derajat dari kotak target.
+- **Sudut Zenit Surya (SZA):** `pipeline/pembuat_dataset.py::hitung_sudut_zenit_surya(dt_utc, lat, lon)` menghitung SZA berbasis algoritma NOAA/Spencer (1971). Kondisi siang hari (`daylight`) ditetapkan benar apabila $\text{SZA} < 85^\circ$. **[Literatur]**
+
+---
+
+## 4. Bab B — Algoritma dan Pembelajaran Mendalam
+
+### B.1 Segmentasi Semantik dan Konvolusi 2D
+**Segmentasi semantik** adalah tugas klasifikasi di tingkat piksel: model menerima citra masukan berukuran $(C, H, W)$ dan mengeluarkan peta probabilitas berukuran $(1, H, W)$ yang menyatakan peluang tiap piksel termasuk kelas asap. **[Literatur]** Operasi dasar **konvolusi 2D** menggeser kernel bobot berukuran $k \times k$ (pada `pilot/model.py::DoubleConv`, $k=3$, `padding=1`) melintasi peta fitur untuk mengekstrak pola tekstur lokal dan tepi gumpalan asap.
+
+### B.2 Arsitektur U-Net, Encoder ResNet18, dan *Skip Connection*
+Pada `pilot/model.py::get_unet_model`, model utama menggunakan `segmentation_models_pytorch.Unet` (`smp.Unet`) dengan konfigurasi:
+- `encoder_name = "resnet18"` (tulang punggung ResNet18 yang memperkecil resolusi spasial secara bertahap melalui blok residual untuk menangkap konteks global).
+- `encoder_weights = None` (**wajib tanpa bobot ImageNet** di semua skenario A, B, C agar perbandingan transfer murni mengukur kontribusi pralatih SmokeViz, bukan ImageNet).
+- `in_channels = 3` (komposit RGB 3-kanal pada pilot), `classes = 1` (keluaran *logit* biner per piksel).
+- *Fallback lokal:* `SimpleUNet` (`pilot/model.py`) dengan blok `DoubleConv` (`Conv2d -> BatchNorm2d -> ReLU` dua kali) dan `ConvTranspose2d`.
+- ***Skip Connection*:** Menghubungkan peta fitur beresolusi tinggi dari *encoder* langsung ke *decoder* pada skala yang bersesuaian (pada `SimpleUNet`: `torch.cat([x3, x], dim=1)`, dst.) agar batas tepi asap tidak hilang akibat *downsampling*. **[Literatur]**
+
+### B.3 Fungsi Loss Gabungan (`BCEDiceLoss`)
+Didefinisikan di `pilot/latih.py::BCEDiceLoss(ignore_index=255, bce_weight=0.5, smooth=1.0)`:
+$$\mathcal{L}_{\text{total}} = w_{\text{bce}} \cdot \mathcal{L}_{\text{BCE}} + (1 - w_{\text{bce}}) \cdot \mathcal{L}_{\text{Dice}}$$
+dengan piksel bertanda `target == 255` (`ignore_index`) disaring keluar terlebih dahulu (`valid_mask = targets != 255`):
+1. **Binary Cross-Entropy with Logits:**
+   $$\mathcal{L}_{\text{BCE}} = -\frac{1}{N_v} \sum_{i \in V} \Big[ y_i \ln \sigma(z_i) + (1 - y_i) \ln(1 - \sigma(z_i)) \Big]$$
+2. **Soft Dice Loss:** dengan $p_i = \sigma(z_i) = \frac{1}{1 + e^{-z_i}}$ dan $s = \text{smooth} = 1{,}0$:
+   $$\mathcal{L}_{\text{Dice}} = 1 - \frac{2 \sum_{i \in V} p_i y_i + s}{\sum_{i \in V} p_i + \sum_{i \in V} y_i + s}$$
+   dengan $z_i$ = logit, $y_i \in \{0, 1\}$ = label valid, $V$ = himpunan $N_v$ piksel valid. **[Literatur]**
+- *Contoh angka terhitung program (`BCEDiceLoss` PyTorch):* Untuk `logits = [2.0, -1.0, 1.0, -2.0, 0.5]` dan `targets = [1, 0, 0, 0, 255]`, piksel ke-5 diabaikan. Pada 4 piksel valid: $p = [0{,}8808, 0{,}2689, 0{,}7311, 0{,}1192]$, $\mathcal{L}_{\text{BCE}} = 0{,}4701$, $\mathcal{L}_{\text{Dice}} = 0{,}3096$, sehingga $\mathcal{L}_{\text{total}} = 0{,}5(0{,}4701) + 0{,}5(0{,}3096) = 0{,}3898$. **[Terukur]**
+
+### B.4 Optimizer, Laju Belajar, Scheduler, dan Weight Decay
+Berdasarkan pembacaan langsung `pilot/latih.py` (dan `pilot/fase1b.py`):
+- **Jenis Optimizer:** `torch.optim.Adam(model.parameters(), lr=...)` tanpa argumen tambahan:
+  - `jalankan_uji_asap` (`pilot/latih.py` baris 552): `torch.optim.Adam(model.parameters(), lr=1e-3)`
+  - `jalankan_pralatih_smokeviz` (`pilot/latih.py` baris 611 & 646): `lr = config.get("lr_scratch", 1e-3)`, `torch.optim.Adam(model.parameters(), lr=lr)`
+  - `jalankan_skenario_a` (`pilot/latih.py` baris 721 & 762): `lr = config.get("lr_scratch", 1e-3)`, `torch.optim.Adam(model.parameters(), lr=lr)`
+  - `jalankan_finetune_b` (`pilot/latih.py` baris 866 & 919): `lr = config.get("lr_finetune", 1e-4)`, `torch.optim.Adam(model.parameters(), lr=lr)`
+  - `jalankan_evaluasi_c_zeroshot`: tidak ada pelatihan / tidak ada optimizer (evaluasi *zero-shot*).
+  - `latih_himawari_langkah` (`pilot/fase1b.py` baris 483, 500, 505): memakai `lr_scratch` (`1e-3`) untuk Skenario A dan `lr_finetune` (`1e-4`) untuk Skenario B dengan `torch.optim.Adam(model.parameters(), lr=lr)`.
+- **Learning Rate Scheduler:** **Tidak ada** (*none*) yang diinisialisasi atau dipanggil selama pelatihan di `pilot/latih.py` maupun `pilot/fase1b.py` (fungsi `load_checkpoint` pada `pilot/latih.py` baris 108, 119–120 hanya menyediakan parameter opsional `scheduler=None`, tetapi tidak pernah diisi oleh fungsi pelatihan mana pun).
+- **Weight Decay:** **Tidak disetel secara eksplisit**, sehingga memakai nilai bawaan PyTorch `torch.optim.Adam`, yaitu `weight_decay = 0`.
+- **Hiperparameter Batch & Epoch:** `batch_size = 16`, `num_epochs = 20` (atau berbasis target langkah gradien `20`, `100`, `300` pada `pilot/fase1b.py`).
+
+### B.5 Batch Normalization dan Temuan Fase 1b (E2, E3, E4)
+Lapisan **Batch Normalization (BN)** menormalkan aktivasi per kanal menggunakan rata-rata dan variansi *mini-batch* saat pelatihan, serta menyimpan statistik berjalan (`running_mean`, `running_var`) untuk mode evaluasi (`model.eval()`). **[Literatur]**
+Temuan eksperimental Fase 1b di `pilot/fase1b.py`, `eval/analisis_fase1b.py`, dan `eval/analisis_e4.py`:
+- **E2a & E2b (`rekalibrasi_batchnorm`):** Memperbarui hanya `running_mean` dan `running_var` menggunakan data Himawari tanpa label (tanpa mengubah satu pun bobot konvolusi) menaikkan performa *zero-shot* Skenario C pada Lipatan 1 (14-Sep) seed 0 dari $\text{IoU}_{(i)} = 0{,}2131$ menjadi $0{,}5040$ (E2a, data latih) dan $0{,}4642$ (E2b transduktif, data uji). **[Terukur]**
+- **E3 (`tukar_buffer_batchnorm`):** Mengembalikan penyangga statistik BN model *fine-tune* Skenario B ke penyangga asli GOES-16 membuat performa Lipatan 1 seed 0 runtuh dari $0{,}5752$ menjadi $0{,}2160$ (prediksi positif berlebih $98{,}68\%$). Hal ini menunjukkan bahwa pergeseran distribusi antar-sensor (*domain shift*) sangat sensitif pada statistik BN. **[Terukur]**
+- **E4 (Reproduksi Mandiri 20 Langkah):** 17 dari 18 run (94,4%) lolos toleransi $\Delta \le 0{,}05$ terhadap pilot awal; Skenario B Lipatan 1 tereproduksi hingga $\Delta \le 0{,}000026$, sedangkan satu-satunya run di luar toleransi adalah Skenario A Lipatan 1 seed 2 ($\Delta = 0{,}0786$, mencerminkan ketidakstabilan stokastik saat dilatih dari nol pada 12 patch). **[Terukur]**
+
+### B.6 Transfer Learning: Skenario A, B, dan C
+Diimplementasikan pada `pilot/latih.py`:
+- **Skenario A (`jalankan_skenario_a`):** Model `Unet(resnet18, encoder_weights=None)` dilatih dari bobot acak (*from scratch*) langsung pada 12 patch latih Himawari.
+- **Skenario B (`jalankan_pralatih_smokeviz` + `jalankan_finetune_b`):** Model dilatih awal pada dataset SmokeViz GOES-16 ABI selama 20 epoch (`lr=1e-3`), lalu di-*fine-tune* pada data Himawari (`lr=1e-4`).
+- **Skenario C (`jalankan_evaluasi_c_zeroshot`):** Model pralatih SmokeViz dievaluasi langsung (*zero-shot*) pada Himawari tanpa pembaruan bobot.
+
+### B.7 Thresholding Otsu
+Metode Otsu mencari ambang intensitas $t^*$ yang memaksimalkan variansi antar-kelas $\sigma_B^2(t)$ dari histogram citra (`eval/histogram_kelas.py::hitung_ambang_otsu`, rumus dan verifikasi plato ada di [Bagian 11.7](#117-ambang-otsu-literatur-otsu-1979)). **[Literatur]**
+
+### B.8 Overfitting vs Underfitting dan Kurva Belajar
+- **Underfitting:** `loss_latih` tetap tinggi dan `iou_latih` maupun `iou_uji` sama-sama rendah (model gagal mempelajari pola data latih).
+- **Overfitting:** `loss_latih` terus turun dan `iou_latih` naik tinggi, sementara `iou_uji` berhenti naik atau justru turun (seperti pada Eksperimen E1 ketika langkah gradien dinaikkan ke 100 dan 300 langkah pada 12 patch latih, sehingga $\text{IoU}_{(i)}$ Skenario B Lipatan 1 turun dari $0{,}5885$ menjadi $\sim 0{,}096$). **[Terukur]**
+- **Pencatatan dan Visualisasi Kurva (`pilot/latih.py`, `pilot/plot_kurva.py`, `docs/KURVA_BELAJAR.md`):**
+  - Jika `catat_kurva=True` (bawaan `False`), `pilot/latih.py` mencatat `langkah`, `loss_latih`, `iou_latih` (skenario ii), `iou_uji_i`, dan `iou_uji_ii` tiap `kurva_interval` langkah ke `kurva_<run_id>.json`.
+  - `pilot/plot_kurva.py` menggambar grid 3 fold (garis latih `--`, garis uji `-`, pita $\pm 1\ \text{SD}$).
+  - **Larangan Wajib (`docs/KURVA_BELAJAR.md` & `pilot/latih.py`):** Kurva `iou_uji_i` dan `iou_uji_ii` hanya bersifat **diagnostik** dan **dilarang keras** dipakai untuk memilih *checkpoint* terbaik atau melakukan *early stopping*, karena tindakan tersebut adalah kebocoran data uji (*test set leakage*).
+
+---
+
+## 5. Bab C — Evaluasi dan Protokol Eksperimen
+
+### C.1 Metrik IoU, Dice, Presisi, Recall, dan Dua Skenario
+Dihitung pada mozaik penuh $460 \times 640$ (`pilot/metrik.py::evaluasi_mosaik_dua_skenario` dan `eval/metrik.py::hitung_metrik_biner`) dengan ambang probabilitas tetap $0{,}5$:
+$$\text{IoU} = \frac{\text{TP}}{\text{TP} + \text{FP} + \text{FN}}, \quad \text{Presisi} = \frac{\text{TP}}{\text{TP} + \text{FP}}, \quad \text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}, \quad \text{Dice (F1)} = \frac{2\,\text{TP}}{2\,\text{TP} + \text{FP} + \text{FN}}$$
+- **Skenario (i) (*ragu = bukan asap*):** Piksel kelas `1` (pasti) = positif, kelas `0` dan `255` (ragu) = negatif; `luar_bingkai` selalu diabaikan.
+- **Skenario (ii) (*ragu diabaikan*):** Piksel kelas `255` (ragu) dan `luar_bingkai` dikeluarkan dari perhitungan. Karena itu $\text{IoU}_{(ii)} \ge \text{IoU}_{(i)}$ selalu berlaku.
+- *Contoh angka terhitung program:* Misal pada 6 piksel valid bingkai: prediksi $P = [1, 1, 0, 1, 0, 0]$ dan label $L = [1, 0, 1, 255, 0, 255]$.
+  - Skenario (i): $\text{TP}=1, \text{FP}=2, \text{FN}=1 \implies \text{IoU}_{(i)} = 1/4 = 0{,}2500$, $\text{Presisi} = 1/3 = 0{,}3333$, $\text{Recall} = 1/2 = 0{,}5000$, $\text{F1} = 0{,}4000$.
+  - Skenario (ii): piksel berlabel `255` diabaikan, sehingga $\text{TP}=1, \text{FP}=1, \text{FN}=1 \implies \text{IoU}_{(ii)} = 1/3 = 0{,}3333$. **[Terukur]**
+
+### C.2 LOEO, Aturan Pengelompokan $\le 3$ Hari, dan 3 Seed
+- **LOEO (*Leave-One-Event-Out*):** Pada `pilot/dataset.py::get_loeo_folds`, 3 adegan Kalteng (`asap_2019-09-05`, `asap_2019-09-14`, `terkini_2026-10-23`) dibagi menjadi 3 lipatan: setiap lipatan menguji 1 kejadian utuh (6 patch) dan melatih 2 kejadian lainnya (12 patch).
+- **Aturan Pengelompokan $\le 3$ Hari (`eval/test_split_integrity.py::kelompokkan_kejadian`):** Tanggal pengamatan yang berjarak $\le 3$ hari kalender wajib digabungkan ke dalam satu kejadian yang sama agar tidak terbelah antara set latih dan set uji (mencegah *data leakage* akibat korelasi asap dan cuaca antar-hari berdekatan).
+- **3 Seed:** Setiap konfigurasi dijalankan dengan 3 seed (`0, 1, 2`) dan dilaporkan sebagai $\text{rata-rata} \pm \text{simpangan baku}$.
+
+### C.3 Baseline Otsu, Konstan, dan Ringkasan Hasil Utama
+Diambil langsung dari `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`:
+
+| Lipatan Uji | Skenario A IoU(i) | Skenario B IoU(i) | Skenario C IoU(i) | Otsu B01 IoU(i) | Otsu B03 IoU(i) | Konstan Semua-1 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Fold 0 (`05-Sep`, asap tipis 2,78%) | $0{,}0348 \pm 0{,}0107$ | $0{,}0510 \pm 0{,}0085$ | $0{,}0261 \pm 0{,}0042$ | **$0{,}0770$** | $0{,}0498$ | $0{,}0286$ |
+| Fold 1 (`14-Sep`, masif 20,79%) | $0{,}0916 \pm 0{,}1572$ | **$0{,}5885 \pm 0{,}0116$** | $0{,}3066 \pm 0{,}1620$ | $0{,}4802$ | $0{,}3842$ | $0{,}2131$ |
+| Fold 2 (`23-Okt`, gumpalan 23,85%) | $0{,}2845 \pm 0{,}0394$ | $0{,}2406 \pm 0{,}0074$ | $0{,}2628 \pm 0{,}0324$ | $0{,}4082$ | **$0{,}4718$** | $0{,}2441$ |
+
+### C.4 Label Konsensus $A \cap B$ dan Kesepakatan Antar-Penganotasi
+- **Konsensus (`eval/konsensus.py`):** Piksel menjadi `1` (pasti) bila ditandai oleh A dan B ($A \cap B$) tanpa tanda ragu, `0` bila di luar keduanya, dan `255` (ragu) pada beda simetris $A \triangle B$.
+- **Kesepakatan A vs B (`eval/kesepakatan.py`, `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`):** IoU antar-penganotasi untuk `05-Sep`, `14-Sep`, dan `23-Okt` berturut-turut adalah **0,3354**, **0,4685**, dan **0,6557** (rata-rata **0,4865**, Dice **0,6441**), dengan penganotasi B konsisten lebih luas $+26{,}55\%$ hingga $+84{,}46\%$. **[Terukur]**
+
+### C.5 Menjalankan Pengujian Otomatis
+Seluruh rangkaian uji unit dan konsistensi dijalankan dari akar repositori dengan perintah:
+```bash
+python -m pytest eval/ pilot/ -q
+```
+> **Catatan teknis:** Gunakan `python -m pytest` (bukan `pytest` telanjang) agar direktori kerja repositori masuk ke `sys.path`; berkas `eval/test_analisis_e4.py` mengimpor `from eval.analisis_e4 import ...`, yang akan gagal dengan `ModuleNotFoundError` jika dijalankan tanpa `-m`.
+
+---
+
+## 6. Bab D — Dasbor Web (`web/`)
+
+Dasbor web (`web/src/App.tsx`) memiliki dua mode utama yang dipilih melalui tab di `Header.tsx` atau parameter URL (`?mode=model` sebagai bawaan, dan `?mode=mock` untuk rancangan operasional).
+
+### D.1 Daftar Lengkap Fitur dan Elemen UI
+
+| Fitur / Elemen UI | Apa yang Tampil | Asal Data (Berkas / Kontrak) | Komponen React & Berkas |
+| :--- | :--- | :--- | :--- |
+| **Tab Pemilihan Mode** | Dua tab: `Hasil Model (data nyata, adegan historis)` (bawaan) dan `Rancangan Operasional (data contoh)` (`?mode=mock`). | State `dashboardMode` & `window.location.search` | `Header` (`web/src/components/Header.tsx`), `App` (`web/src/App.tsx`) |
+| **Spanduk Data Contoh (FR-W10)** | Spanduk oranye permanen `DATA CONTOH, BUKAN DATA ASLI (FR-W10)` tanpa tombol tutup (saat `is_mock=true` di mode operasional). | `SystemStatus.is_mock` (`/data/status.json`) | `Header` (`web/src/components/Header.tsx`) |
+| **Spanduk Mode Hasil Model** | Spanduk ungu permanen `HASIL MODEL EKSPLORATIF PADA ADEGAN HISTORIS (UJI DI LUAR SAMPEL), BUKAN PEMANTAUAN REAL-TIME`. | Aktif otomatis saat `dashboardMode === 'model'` | `Header` (`web/src/components/Header.tsx`) |
+| **Kontrol Eksperimen Model** | Pemilih `Adegan` (Fold 0/1/2), `Model` (`A (Dari Nol)` / `B (Pralatih SmokeViz)`), `Seed` (`0, 1, 2`), serta `run_id` aktif. | `ModelIndex` (`/hasil-model/index.json`) | `ModelControlBar` (`web/src/components/ModelControlBar.tsx`) |
+| **Kartu Metrik Model** | 4 kartu (`IoU (i)`, `IoU (ii)`, `Presisi & Recall` + `F1`, `Luas Terdeteksi` koreksi `cos(lat)`) + kotak `Pembanding Baseline Kanonikal` (Otsu B01/B03, Konstan). | `ModelFrameBundle.frame.evaluasi` & `ModelRunMeta` (`/hasil-model/<bundle_file>`) | `ModelMetricCards` (`web/src/components/ModelMetricCards.tsx`) |
+| **Peta Hasil Model & Lapisan** | Peta Leaflet `fitBounds` Kalteng dengan 4 overlay PNG $640 \times 460$: `Prediksi Biner`, `Probabilitas`, `Label Konsensus`, dan `Selisih (TP/FP/FN)` (bawaan aktif: hanya `Selisih`), masing-masing dengan slider opasitas & keterangan warna. | `ModelFrameBundle.frame` & `/hasil-model/overlays/<run_id>/*.png` | `ModelMapView` (`web/src/components/ModelMapView.tsx`), `ModelLayerControl` (`web/src/components/ModelLayerControl.tsx`) |
+| **Tombol `Bandingkan`** | Mode *swipe* geser kiri–kanan pada peta untuk membandingkan `Prediksi Biner` vs `Label Konsensus` secara interaktif. | Overlay `pred_biner.png` & `label_konsensus.png` | `ModelLayerControl` & `ModelMapView` |
+| **Tombol `Tanpa peta dasar`** | Menyembunyikan/menampilkan *tile* OpenStreetMap untuk inspeksi *offline* di atas latar polos. | State `hideModelBasemap` / `hideMockBasemap` | `ModelLayerControl`, `ModelMapView`, `LayerControl`, `MapView` |
+| **Galeri Anotasi dan Prediksi** | Sub-tab `Tampilan Adegan (6 Panel)` (citra RGB, anotasi A, B, konsensus, prediksi, selisih) dan `Grid 18 Patch` (`p00–p05`) beserta IoU per patch. | `/hasil-model/galeri/index_galeri.json` & PNG galeri | `ModelGallery` (`web/src/components/ModelGallery.tsx`) |
+| **Pemilih Wilayah (FR-W1)** | Tombol `Riau` / `Kalteng` pada mode operasional (`?mode=mock`). | `RegionId` & `/data/<regionId>/index.json` | `Header` (`web/src/components/Header.tsx`) |
+| **Spanduk Status Data (FR-W7, W11, W12)** | Penanda malam hari, awan tebal (`>70%`), gerak asap tak terhitung, data basi (`>60` menit), waktu WIB, usia data, dan status sumber. | `SystemStatus` & `SmokeFrame` (`/data/<region>/<ts>.json`) | `StatusBanner` (`web/src/components/StatusBanner.tsx`) |
+| **Kartu Ringkasan Operasional (FR-W8)** | 4 kartu: `Luas Asap`, `Titik Panas (Hotspot)` (dengan hitungan di gambut), `Arah Gerak Asap`, dan `Zona Desa Terdampak` (`Data belum tersedia`). | `FrameBundle.frame` & `FrameBundle.hotspots` | `SummaryCards` (`web/src/components/SummaryCards.tsx`) |
+| **Peta & Kontrol Lapisan Operasional** | Peta Leaflet dengan lapisan `Mask Asap`, `Probabilitas`, `Ketidakpastian`, `Titik Panas`, `Angin`, `Panah Gerak Asap`, dan `Tanpa peta dasar`. | `FrameBundle` (`mask_overlay`, `hotspots`, `wind`, `motion`) | `MapView` (`web/src/components/MapView.tsx`), `LayerControl` (`web/src/components/LayerControl.tsx`) |
+| **Panel Titik Panas Hulu Asap (FR-W6)** | Daftar peringkat kandidat sumber asap (skor, jarak, selisih sudut, FRP, penjelasan); klik baris menyorot titik di peta; *bottom sheet* di ponsel. | `FrameBundle.ranked_sources` & `FrameBundle.hotspots` | `UpwindPanel` (`web/src/components/UpwindPanel.tsx`) |
+| **Slider Waktu 24 Jam (FR-W9)** | Tombol Putar/Jeda, Sebelumnya/Berikutnya, dan *slider* linimasa 24 jam dengan penanda bingkai malam. | `FrameIndexItem[]` (`/data/<regionId>/index.json`) | `TimeSlider` (`web/src/components/TimeSlider.tsx`) |
+| **Modal Tentang & Keterbatasan (FR-W13/W14)** | Penjelasan prinsip "perkiraan, bukan jaminan", validasi BRIN, batas sensor malam/awan, dan atribusi sumber data. | Teks statis & `AboutModal` | `AboutModal` (`web/src/components/AboutModal.tsx`) |
+| **Kaki Halaman Atribusi (FR-W14)** | Baris atribusi sumber data sesuai mode (`model` vs `mock`) dan tautan ke modal Tentang. | `SystemStatus.is_mock` & `mode` | `FooterBar` (`web/src/components/FooterBar.tsx`) |
+
+---
+
+## 7. Bab E — Fungsi Publik, API Eksternal, dan Kontrak Data
+
+### E.1 Daftar Fungsi Publik di `pipeline/`, `eval/`, dan `pilot/`
+
+Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dari berkas kode sumber.
+
+#### Modul `pipeline/`
+
+| Berkas | Fungsi / Kelas Publik & Parameter | Masukan | Keluaran | Efek Samping |
+| :--- | :--- | :--- | :--- | :--- |
+| `pipeline/config.py` | `get_firms_map_key()` | - | `str` (nilai `FIRMS_MAP_KEY`) | Membaca `.env` / env |
+| `pipeline/hsd_header.py` | `parse_header_full(b, upto=7)` | `bytes`, `int` | `dict` (blok header 1–7 HSD) | Tidak ada |
+| `pipeline/hsd_header.py` | `fetch_head(url, nbytes=16384)` | `str`, `int` | `bytes` | Permintaan HTTP Range |
+| `pipeline/olah_himawari_fm1.py` | `baca_hsd(path)` | `str \| Path` | `(dict info, np.ndarray)` | Membaca `.DAT.bz2` |
+| `pipeline/olah_himawari_fm1.py` | `buat_px(info)` | `dict` | `(ndarray line, ndarray col)` | Tidak ada |
+| `pipeline/olah_himawari_fm1.py` | `box_potong(info, px)` | `dict`, `tuple` | `tuple` batas indeks | Tidak ada |
+| `pipeline/olah_himawari_fm1.py` | `potong(info, plane)` | `dict`, `ndarray` | `ndarray` terpotong | Tidak ada |
+| `pipeline/olah_himawari_fm1.py` | `buat_grid(info, px, box)` | `dict`, `tuple`, `tuple` | `ndarray` grid koordinat | Tidak ada |
+| `pipeline/olah_himawari_fm1.py` | `tb_ir(info, plane)` | `dict`, `ndarray` | `ndarray` suhu Kelvin | Tidak ada |
+| `pipeline/olah_himawari_fm1.py` | `selip(a)` | `ndarray` | `ndarray` `[0, 1]` | Tidak ada |
+| `pipeline/olah_himawari_fm1.py` | `render_kasus(label, folder)` | `str`, `str` | `None` | Menulis PNG render |
+| `pipeline/olah_himawari_fm1.py` | `inv_px(info, la, lo)` | `dict`, `float/ndarray`, `float/ndarray` | `(line, col)` | Tidak ada |
+| `pipeline/olah_himawari_fm1.py` | `potong_lalo(info, plane, ltu, lsl, loB, loT)` | `dict`, `ndarray`, 4×`float` | `(ndarray, box)` | Tidak ada |
+| `pipeline/kotak_fm1.py` | `muat_pantai(path)` | `str` | `list` poligon | Membaca shapefile/GeoJSON |
+| `pipeline/kotak_fm1.py` | `gambar_kisi_lay(info, box, pw2, ph2, scale, kotak)` | `dict`, `tuple`, `int`, `int`, `float`, `tuple` | `Image` | Tidak ada |
+| `pipeline/kotak_fm1.py` | `render_kotak(label, folder, nm_kotak)` | `str`, `str`, `str` | `None` | Menulis PNG kotak |
+| `pipeline/penjaga_kotak.py` | `latlon_dari_header(info, line_abs, col)` | `dict`, `float`, `float` | `(lat, lon)` | Tidak ada |
+| `pipeline/penjaga_kotak.py` | `sudut_grid(info, box, grid_shape, kotak)` | `dict`, `tuple`, `tuple`, `tuple` | `dict` koordinat sudut | Tidak ada |
+| `pipeline/penjaga_kotak.py` | `penjaga_kotak(info, box, grid_shape, kotak, ambang_deg=0.05, label="")` | `dict`, `tuple`, `tuple`, `tuple`, `float`, `str` | `dict` hasil cek | `ValueError` jika meleset |
+| `pipeline/penjaga_kotak.py` | `cek_dataset(dataset_dir, scene_id, bands, kotak_grid)` | `str`, `str`, `list`, `dict` | `dict` laporan | Membaca `.npz` |
+| `pipeline/pembuat_dataset.py` | `hitung_sudut_zenit_surya(dt_utc, lat, lon)` | `datetime`, `float`, `float` | `(float sza, bool daylight)` | Tidak ada |
+| `pipeline/pembuat_dataset.py` | `muat_satu_berkas_band(arg)` | `tuple` | `(band_key, info, plane)` | Membaca `.DAT.bz2` |
+| `pipeline/pembuat_dataset.py` | `saring_sentinel(info, counts)` | `dict`, `ndarray` | `ndarray` bertipe float | Tidak ada |
+| `pipeline/pembuat_dataset.py` | `proses_satu_adegan(sc, out_dir, b03_efektif="native")` | `dict`, `str`, `str` | `list` metadata patch | Menulis `.npz` |
+| `pipeline/pembuat_dataset.py` | `buat_seluruh_dataset(out_dir=DATASET_DIR, b03_efektif="native")` | `str`, `str` | `dict` indeks | Menulis `.npz` & `dataset_index.json` |
+| `pipeline/pipeline_h9.py` | `unduh_h9_segmen(dt_utc, band_list, seg_list, raw_dir)` | `datetime`, `list`, `list`, `str` | `list` path | Mengunduh dari AWS S3 |
+| `pipeline/pipeline_h9.py` | `cek_daylight(dt_utc)` | `datetime` | `bool` | Tidak ada |
+| `pipeline/pipeline_h9.py` | `baca_segmen_hsd(path)` | `str` | `(info, counts)` | Membaca berkas HSD |
+| `pipeline/pipeline_h9.py` | `gabung_segmen(seg_list)` | `list` | `(info, array)` | Tidak ada |
+| `pipeline/pipeline_h9.py` | `buat_png_transparan(arr_mask, warna_rgba)` | `ndarray`, `tuple` | `bytes` / `Image` | Tidak ada |
+| `pipeline/pipeline_h9.py` | `proses_frame_terkini(folder_h9, out_dir, timestamp_str)` | `str`, `str`, `str` | `dict` SmokeFrame | Menulis JSON & PNG ke `data_real/` |
+| `pipeline/unduh_himawari_fm1.py` | `s3list(bkt, pfx, delim="/")` | `str`, `str`, `str` | `list` kunci S3 | Permintaan HTTP S3 |
+| `pipeline/unduh_himawari_fm1.py` | `download(url, dest)` | `str`, `str` | `Path` | Mengunduh berkas ke disk |
+| `pipeline/unduh_himawari_fm1.py` | `pilih(nama, tanggal2019)` | `str`, `str` | `list` | Mengunduh berkas FM-1 |
+| `pipeline/unduh_pilot_8_adegan.py` | `catat_log(pesan, juga_ke_layar=True)` | `str`, `bool` | `None` | Menulis log unduhan |
+| `pipeline/unduh_pilot_8_adegan.py` | `buat_daftar_unduhan()` | - | `list` item unduhan | Tidak ada |
+| `pipeline/unduh_pilot_8_adegan.py` | `ambil_ukuran_server_head(url)` | `str` | `int \| None` | HTTP HEAD ke S3 |
+| `pipeline/unduh_pilot_8_adegan.py` | `muat_atau_ambil_cache_head(items)` | `list` | `dict` ukuran | Membaca/menulis cache JSON |
+| `pipeline/unduh_pilot_8_adegan.py` | `unduh_dan_verifikasi_satu(item, server_size, index, total)` | `dict`, `int`, `int`, `int` | `bool` | Mengunduh `.DAT.bz2` |
+| `pipeline/unduh_pilot_8_adegan.py` | `jalankan_unduhan()` | - | `None` | Unduhan multithread 135 berkas |
+| `pipeline/unduh_pilot_8_adegan.py` | `mode_simulasi()` | - | `None` | Cetak rencana tanpa mengunduh |
+| `pipeline/unduh_hotspot_firms.py` | `unduh_hotspot_firms(region_id, date_str, source=None, days=1, out_dir=None)` | `str`, `str`, `str\|None`, `int`, `str\|None` | `list[dict]` Hotspot | HTTP GET ke FIRMS API, opsional tulis JSON |
+| `pipeline/analisis_kandidat_hari.py` | `fetch_firms_cached(region, source, date_str, days=5)` | `str`, `str`, `str`, `int` | `list[dict]` | HTTP GET FIRMS & cache CSV |
+| `pipeline/analisis_kandidat_hari.py` | `main()` | - | `None` | Cetak ringkasan kandidat |
+| `pipeline/render_adegan.py` | `muat_pantai_regional()` | - | `list` poligon | Membaca data pantai |
+| `pipeline/render_adegan.py` | `buat_layer_kisi(info, box, pw2, ph2, scale, kotak)` | `dict`, `tuple`, `int`, `int`, `float`, `tuple` | `Image` | Tidak ada |
+| `pipeline/render_adegan.py` | `proses_satu_adegan(sc, no_adegan)` | `dict`, `int` | `None` | Menulis PNG ke `docs/adegan/` |
+| `pipeline/render_adegan.py` | `render_semua()` | - | `None` | Render seluruh 8 adegan |
+| `pipeline/siapkan_anotasi.py` | `buat_layer_garis_pantai()` | - | `Image` | Membaca shapefile pantai |
+| `pipeline/siapkan_anotasi.py` | `muat_band_adegan(folder, kt, band)` | `str`, `tuple`, `str` | `(info, plane)` | Membaca HSD |
+| `pipeline/siapkan_anotasi.py` | `siapkan_paket_adegan(sid, sat, kt, img_pantai)` | `str`, `str`, `tuple`, `Image` | `None` | Menulis GeoTIFF & GeoJSON |
+| `pipeline/siapkan_anotasi.py` | `main()` | - | `None` | Menyiapkan paket anotasi |
+| `pipeline/bungkus_smokeviz.py` | `parse_filename_meta(rel_path)` | `str` | `dict` metadata | Tidak ada |
+| `pipeline/bungkus_smokeviz.py` | `read_uncompressed_tiff_float64(fpath)` | `Path` | `ndarray` float64 | Membaca TIFF |
+| `pipeline/bungkus_smokeviz.py` | `read_uncompressed_tiff_int32(fpath)` | `Path` | `ndarray` int32 | Membaca TIFF |
+| `pipeline/bungkus_smokeviz.py` | `quantize_channel_rational(ch_float, tol)` | `ndarray`, `float` | `(k_arr, d_arr)` | Tidak ada |
+| `pipeline/bungkus_smokeviz.py` | `pack_truth_bitmask(truth_arr)` | `ndarray` | `ndarray` uint8 | Tidak ada |
+| `pipeline/bungkus_smokeviz.py` | `unpack_truth_bitmask(bitmask)` | `ndarray` | `ndarray` int32 | Tidak ada |
+| `pipeline/bungkus_smokeviz.py` | `reconstruct_data_float(k_arr, d_arr)` | `ndarray`, `ndarray` | `ndarray` float64 | Tidak ada |
+| `pipeline/bungkus_smokeviz.py` | `compute_sha256(filepath)` | `Path` | `str` hex | Membaca berkas |
+| `pipeline/bungkus_smokeviz.py` | `do_pack(data_dir, truth_dir, out_dir, shard_size=500)` | `Path`, `Path`, `Path`, `int` | `dict` ringkasan | Menulis shard `.tar.gz` |
+| `pipeline/bungkus_smokeviz.py` | `do_verify(data_dir, truth_dir, pack_dir)` | `Path`, `Path`, `Path` | `dict` hasil verifikasi | Membaca shard & TIFF |
+| `pipeline/bungkus_smokeviz.py` | `do_purge(verif_res, data_dir, truth_dir, ref_dir, manifest_dir)` | `dict`, 4×`Path` | `None` | Menghapus berkas terverifikasi |
+| `pipeline/inferensi_hasil_dasbor.py` | `hitung_sha256(path)` | `Path` | `str` | Membaca berkas |
+| `pipeline/inferensi_hasil_dasbor.py` | `hitung_luas_km2_mosaik(mask_biner)` | `ndarray` | `float` | Tidak ada |
+| `pipeline/inferensi_hasil_dasbor.py` | `simpan_png_rgba(width, height, rgba_array, out_path)` | `int`, `int`, `ndarray`, `Path` | `None` | Menulis PNG RGBA |
+| `pipeline/inferensi_hasil_dasbor.py` | `buat_overlay_pred_biner(pred_biner)` | `ndarray` | `ndarray` RGBA | Tidak ada |
+| `pipeline/inferensi_hasil_dasbor.py` | `buat_overlay_probabilitas(prob_mosaic)` | `ndarray` | `ndarray` RGBA | Tidak ada |
+| `pipeline/inferensi_hasil_dasbor.py` | `buat_overlay_label_konsensus(lbl_mosaic)` | `ndarray` | `ndarray` RGBA | Tidak ada |
+| `pipeline/inferensi_hasil_dasbor.py` | `buat_overlay_selisih(pred_biner, lbl_mosaic, lb_mosaic)` | `ndarray`, `ndarray`, `ndarray` | `ndarray` RGBA | Tidak ada |
+| `pipeline/inferensi_hasil_dasbor.py` | `muat_baseline_eksternal(scene_id, dir_hist)` | `str`, `Path` | `dict` | Membaca JSON histogram |
+| `pipeline/inferensi_hasil_dasbor.py` | `jalankan_evaluasi_dan_gerbang(dir_fisik, dir_label, dir_ckpt, dir_man, toleransi=1e-3)` | 4×`Path`, `float` | `list` hasil 18 run | Inferensi PyTorch |
+| `pipeline/inferensi_hasil_dasbor.py` | `terbitkan_artefak_dasbor(hasil_runs, out_dir, dir_hist)` | `list`, `Path`, `Path` | `None` | Menulis JSON & 72 PNG |
+| `pipeline/inferensi_hasil_dasbor.py` | `main()` | - | `None` | Menjalankan penerbitan dasbor |
+| `pipeline/galeri_hasil_dasbor.py` | `simpan_gambar_rgba(array_rgba, path)` | `ndarray`, `Path` | `None` | Menulis PNG |
+| `pipeline/galeri_hasil_dasbor.py` | `buat_overlay_konsensus(label_arr, luar_bingkai_arr=None)` | `ndarray`, `ndarray\|None` | `ndarray` RGBA | Tidak ada |
+| `pipeline/galeri_hasil_dasbor.py` | `buat_overlay_biner(mask_arr, warna_rgba)` | `ndarray`, `tuple` | `ndarray` RGBA | Tidak ada |
+| `pipeline/galeri_hasil_dasbor.py` | `buat_overlay_selisih(pred_arr, label_arr)` | `ndarray`, `ndarray` | `ndarray` RGBA | Tidak ada |
+| `pipeline/galeri_hasil_dasbor.py` | `hasilkan_galeri_semua(out_base)` | `Path` | `dict` indeks galeri | Menulis PNG & `index_galeri.json` |
+
+#### Modul `eval/`
+
+| Berkas | Fungsi Publik & Parameter | Masukan | Keluaran | Efek Samping |
+| :--- | :--- | :--- | :--- | :--- |
+| `eval/validasi_anotasi.py` | `baca_kelas_protokol(path_md)` | `Path` | `dict` pemetaan kelas | Membaca MD |
+| `eval/validasi_anotasi.py` | `baca_pgw(path_pgw)` | `Path` | `tuple` 6 float | Membaca `.pgw` |
+| `eval/validasi_anotasi.py` | `geometri_valid(geom)` | `dict` GeoJSON | `(bool, str)` | Tidak ada |
+| `eval/validasi_anotasi.py` | `batas_adengan(pgw, lebar, tinggi)` | `tuple`, `int`, `int` | `tuple` bbox | Tidak ada |
+| `eval/validasi_anotasi.py` | `geometri_dalam_batas(geom, batas)` | `dict`, `tuple` | `bool` | Tidak ada |
+| `eval/validasi_anotasi.py` | `geo_ke_px(lon, lat, pgw)` | `float`, `float`, `tuple` | `(float, float)` | Tidak ada |
+| `eval/validasi_anotasi.py` | `raster_geometri(geom, pgw, lebar, tinggi)` | `dict`, `tuple`, `int`, `int` | `ndarray` bool | Tidak ada |
+| `eval/validasi_anotasi.py` | `muat_mask_png(path_png)` | `Path` | `ndarray` | Membaca PNG |
+| `eval/validasi_anotasi.py` | `analisis_adengan(folder, kelas_map, geojson_paths)` | `Path`, `dict`, `list` | `dict` statistik | Membaca GeoJSON/PNG |
+| `eval/validasi_anotasi.py` | `hitung_iou_mask(mask1, mask2)` | 2×`ndarray` | `float` | Tidak ada |
+| `eval/validasi_anotasi.py` | `periksa_kemiripan_geometri_adegan(daftar_analisis, ambang_iou=0.45)` | `list`, `float` | `list` peringatan | Tidak ada |
+| `eval/validasi_anotasi.py` | `tulis_laporan(daftar_adengan, kelas_map, path_md, properti_asumsi)` | `list`, `dict`, `Path`, `list` | `None` | Menulis laporan MD |
+| `eval/validasi_anotasi.py` | `main()` | - | `None` | Menjalankan validasi |
+| `eval/kesepakatan.py` | `muat_mask_geojson(geojson_path, pgw, lebar, tinggi, filter_id=None, abaikan_ragu=False)` | `Path`, `tuple`, `int`, `int`, `Any`, `bool` | `ndarray` bool | Membaca GeoJSON |
+| `eval/kesepakatan.py` | `hitung_metrik_kesepakatan(mask_a, mask_b)` | 2×`ndarray` | `dict` metrik | Tidak ada |
+| `eval/kesepakatan.py` | `geser_mask(mask, dx, dy)` | `ndarray`, `int`, `int` | `ndarray` | Tidak ada |
+| `eval/kesepakatan.py` | `cari_geseran_terbaik(mask_a, mask_b, rentang=12)` | 2×`ndarray`, `int` | `dict` hasil geser | Tidak ada |
+| `eval/kesepakatan.py` | `hitung_sensitivitas_toleransi(mask_a, mask_b, filter_size=3)` | 2×`ndarray`, `int` | `dict` | Tidak ada |
+| `eval/kesepakatan.py` | `buat_peta_ketidaksepakatan(mask_a, mask_b, out_png_path)` | 2×`ndarray`, `Path` | `None` | Menulis PNG |
+| `eval/kesepakatan.py` | `analisis_kesepakatan(path_a, path_b, path_pgw, out_png_path, label)` | 4×`Path`, `str` | `dict` | Menulis PNG |
+| `eval/kesepakatan.py` | `main()` | - | `None` | Menulis laporan |
+| `eval/konsensus.py` | `baca_pgw_fleksibel(pgw_input)` | `Path \| str` | `tuple` 6 float | Membaca `.pgw` |
+| `eval/konsensus.py` | `muat_mask_pasti_dan_ragu(geojson_path, pgw, lebar, tinggi)` | `Path`, `tuple`, `int`, `int` | `(ndarray pasti, ndarray ragu)` | Membaca GeoJSON |
+| `eval/konsensus.py` | `bangun_label_konsensus(path_a, path_b, path_pgw, lebar, tinggi)` | 3×`Path`, `int`, `int` | `dict` (`label`, statistik) | Tidak ada |
+| `eval/konsensus.py` | `simpan_label_png(label_array, out_png_path)` | `ndarray`, `Path` | `None` | Menulis PNG |
+| `eval/konsensus.py` | `jalankan_konsensus_adegan(adegan_dir, out_dir)` | 2×`Path` | `dict` | Menulis PNG & JSON |
+| `eval/konsensus.py` | `main()` | - | `None` | Menjalankan semua adegan |
+| `eval/registrasi_label.py` | `warp_affine_nearest(arr_source, sx, tx, sy, ty, H, W, cval=255)` | `ndarray`, 4×`float`, 2×`int`, `int` | `(ndarray, ndarray luar)` | Tidak ada |
+| `eval/registrasi_label.py` | `warp_affine_bilinear(arr_source, sx, tx, sy, ty, H, W)` | `ndarray`, 4×`float`, 2×`int` | `ndarray` | Tidak ada |
+| `eval/registrasi_label.py` | `muat_citra_P_dari_git(scene_id, commit="5064f3c")` | `str`, `str` | `ndarray` | Menjalankan `git show` |
+| `eval/registrasi_label.py` | `muat_citra_N(scene_id, render_dir)` | `str`, `Path` | `ndarray` | Membaca PNG |
+| `eval/registrasi_label.py` | `rakit_citra_D_dari_dataset_v3(scene_id, dataset_dir)` | `str`, `Path` | `ndarray` | Membaca `.npz` |
+| `eval/registrasi_label.py` | `evaluasi_4a_N_vs_D(scene_id)` | `str` | `dict` korelasi | Membaca citra |
+| `eval/registrasi_label.py` | `ncc_window(T, C)` | 2×`ndarray` | `ndarray` | Tidak ada |
+| `eval/registrasi_label.py` | `cari_subpixel_ncc(arr_N, arr_P, xc, yc, hw=24, search_r=15)` | 2×`ndarray`, 4×`int` | `(dx, dy, skor)` | Tidak ada |
+| `eval/registrasi_label.py` | `estimasi_transformasi_P_ke_N(arr_N, arr_P, hw=24, search_r=15)` | 2×`ndarray`, 2×`int` | `dict` parameter affine | Tidak ada |
+| `eval/registrasi_label.py` | `uji_sintetis_4c()` | - | `dict` | Uji internal |
+| `eval/registrasi_label.py` | `warp_mask_dan_bentuk_konsensus(scene_id, aff_params, out_png_dir)` | `str`, `dict`, `Path` | `dict` | Menulis PNG |
+| `eval/registrasi_label.py` | `potong_ke_patch_dataset(scene_id, lbl_warp, mask_a_warp, mask_b_warp, luar_bingkai, out_dir)` | `str`, 4×`ndarray`, `Path` | `list` patch | Menulis `.npz` label |
+| `eval/registrasi_label.py` | `buat_outline_2px(mask_biner)` | `ndarray` | `ndarray` | Tidak ada |
+| `eval/registrasi_label.py` | `buat_gambar_registrasi_3_kolom(scene_id, aff_params, out_dir)` | `str`, `dict`, `Path` | `None` | Menulis PNG |
+| `eval/registrasi_label.py` | `buat_gambar_patch_cek_2x3(scene_id, out_dir)` | `str`, `Path` | `None` | Menulis PNG |
+| `eval/registrasi_label.py` | `jalankan_seluruh_alur()` | - | `dict` | Eksekusi registrasi penuh |
+| `eval/histogram_kelas.py` | `hitung_ambang_otsu(data, nbins=256, rtol=1e-9, atol=0.0)` | `ndarray`, `int`, 2×`float` | `(float ambang, dict)` | Tidak ada |
+| `eval/histogram_kelas.py` | `hitung_wasserstein(u, v)` | 2×`ndarray` | `float` | Tidak ada |
+| `eval/histogram_kelas.py` | `hitung_bhattacharyya(p, q)` | 2×`ndarray` | `(float bc, float db, float h)` | Tidak ada |
+| `eval/histogram_kelas.py` | `hitung_histogram_bin_tetap(data, jenis_kanal)` | `ndarray`, `str` | `(counts, edges)` | Tidak ada |
+| `eval/histogram_kelas.py` | `muat_dan_rekonstruksi_mozaik(scene_id, label_dir, fisik_dir)` | `str`, 2×`Path` | `dict` mozaik | Membaca `.npz` |
+| `eval/histogram_kelas.py` | `proses_adegan_dan_kanal(mozaik, out_dir)` | `dict`, `Path` | `dict` | Menulis CSV & JSON |
+| `eval/histogram_kelas.py` | `buat_panel_png(...)` | mozaik & stats | `None` | Menulis PNG |
+| `eval/histogram_kelas.py` | `hitung_rincian_hanya_b_awan_dingin_per_patch(scene_id, label_dir, fisik_dir)` | `str`, 2×`Path` | `dict` | Membaca `.npz` |
+| `eval/histogram_kelas.py` | `buat_overlay_hanya_b_awan_dingin(mozaik, out_dir)` | `dict`, `Path` | `None` | Menulis PNG |
+| `eval/histogram_kelas.py` | `jalankan_seluruh_analisis()` | - | `None` | Eksekusi penuh |
+| `eval/metrik.py` | `hitung_metrik_biner(y_pred, y_true, threshold=0.5, ragu_mask=None, valid_mask=None)` | `ndarray`, `ndarray`, `float`, 2×`ndarray\|None` | `dict` metrik | Tidak ada |
+| `eval/metrik.py` | `rakit_mosaik_adegan(patch_list, scene_shape, default_fill=0.0)` | `list`, `tuple`, `float` | `ndarray` | Tidak ada |
+| `eval/metrik.py` | `rekap_metrik_per_seed(hasil_per_seed)` | `list[dict]` | `dict` mean±std | Tidak ada |
+| `eval/metrik.py` | `rekap_metrik_per_kejadian(hasil_per_kejadian)` | `list[dict]` | `dict` | Tidak ada |
+| `eval/analisis_rasterisasi.py` | `raster_geometri_r1(geom, pgw, lebar, tinggi)` | `dict`, `tuple`, 2×`int` | `ndarray` bool | Tidak ada |
+| `eval/analisis_rasterisasi.py` | `muat_mask_geojson_varian(geojson_path, pgw, lebar, tinggi, varian)` | `Path`, `tuple`, 2×`int`, `str` | `ndarray` | Membaca GeoJSON |
+| `eval/analisis_rasterisasi.py` | `muat_mask_pasti_dan_ragu_varian(geojson_path, pgw, lebar, tinggi, varian)` | `Path`, `tuple`, 2×`int`, `str` | `(pasti, ragu)` | Membaca GeoJSON |
+| `eval/analisis_rasterisasi.py` | `bangun_label_konsensus_varian(path_a, path_b, path_pgw, lebar, tinggi, varian)` | 3×`Path`, 2×`int`, `str` | `dict` | Tidak ada |
+| `eval/analisis_rasterisasi.py` | `verifikasi_sintetis()`, `hitung_piksel_per_adegan(...)`, `hitung_iou_ab(...)`, `hitung_konsensus_per_adegan(...)`, `hitung_iou_r0_vs_r1_pasti(...)`, `hitung_baseline_deterministik_r1(...)`, `terapkan_kriteria_material(...)`, `tabel_piksel_mask`, `tabel_konsensus`, `tabel_iou_ab`, `tabel_iou_r0_r1_pasti`, `tabel_baseline`, `tabel_temuan_material`, `jalankan_analisis()`, `main()` | parameter sesuai analisis R0 vs R1 | `dict` / `str` / `None` | Menulis laporan R0 vs R1 |
+| `eval/analisis_fase1b.py` | `hitung_mean_std(values, ddof=1)`, `muat_data_fase1b(folder_hasil)`, `verifikasi_konsistensi_iou(runs_dict)`, `buat_tabel_e0`, `buat_tabel_e1_agregat`, `buat_tabel_e1_detail`, `buat_tabel_pembanding_pilot_fase1b`, `buat_tabel_e2`, `buat_tabel_e3`, `buat_tabel_durasi`, `main()` | `list`, `Path`, `dict` | `tuple` / `dict` / `str` | Membaca JSON Fase 1b |
+| `eval/analisis_e4.py` | `hitung_sha256`, `hitung_mean_std`, `verifikasi_keutuhan_pra_e4`, `muat_data_pilot`, `tentukan_status_fraksi`, `analisis_18_run_e4`, `buat_tabel_18_run`, `buat_tabel_ringkasan_per_fold`, `buat_tabel_fraksi_prediksi`, `buat_tabel_perbandingan_fraksi`, `buat_tabel_pembanding_baseline`, `buat_tabel_e4_vs_e1_b_fold1`, `main()` | parameter manifest E4 & pilot | `dict` / `str` / `None` | Verifikasi integritas & tulis tabel |
+| `eval/ringkasan_fase1_1b.py` | `hitung_mean_std`, `muat_data_lengkap`, `buat_tabel_hasil_utama`, `buat_tabel_e0`, `buat_tabel_e1`, `buat_tabel_e2`, `buat_tabel_e3`, `buat_tabel_e4`, `buat_tabel_kesepakatan`, `buat_tabel_sensitivitas_rasterisasi`, `buat_tabel_pernyataan`, `buat_dokumen_lengkap`, `simpan_laporan`, `main()` | `Path` dir pilot & fase1b | `str` / `None` | Menulis laporan ringkasan |
+| `eval/analisis_flagged.py` | `check_flagged()` | - | `None` | Audit berkas flagged |
+| `eval/cari_kosong.py` | `cari_potongan_kosong()` | - | `None` | Cek patch kosong |
+| `eval/siapkan_purge.py` | `siapkan_referensi_dan_manifest()` | - | `None` | Menulis manifest purge |
+| `eval/hapus_sesuai_manifest.py` | `eksekusi_penghapusan()` | - | `None` | Menghapus sesuai manifest |
+| `eval/verifikasi_post_purge.py` | `verifikasi_paket_post_purge()` | - | `None` | Verifikasi pasca-hapus |
+| `eval/tabel_statistik_p3a.py` | `laut_mask`, `tabel_dari_dataset`, `tulis_md`, `main()` | `Path`, `dict` | `ndarray` / `list` / `None` | Menulis statistik P3a |
+
+#### Modul `pilot/`
+
+| Berkas | Fungsi / Kelas Publik & Parameter | Masukan | Keluaran | Efek Samping |
+| :--- | :--- | :--- | :--- | :--- |
+| `pilot/dataset.py` | `render_himawari_rgb(features, max_ref=0.75, gamma=1.2)` | `ndarray`, 2×`float` | `ndarray` `(3, H, W)` float32 | Tidak ada |
+| `pilot/dataset.py` | `get_loeo_folds(scenes=None)` | `list[str] \| None` | `list[dict]` 3 lipatan | Tidak ada |
+| `pilot/dataset.py` | `class HimawariPilotDataset` | `patch_list`, `label_dir`, `fisik_dir`, `scenario`, `augment`, `synthetic_data` | `dict` (`image`, `mask`, `luar_bingkai`, `patch_id`, `scene_id`) | Membaca `.npz` |
+| `pilot/dataset.py` | `hitung_fraksi_nol_penuh(img_uint8)` | `ndarray` | `float` | Tidak ada |
+| `pilot/dataset.py` | `get_smokeviz_temporal_split(samples, train_ratio=0.8)` | `list`, `float` | `(train_samples, val_samples)` | Tidak ada |
+| `pilot/dataset.py` | `class SmokeVizDataset` | `shard_paths`, `max_zero_frac=0.05`, `...` | `dict` (`image`, `mask`) | Membaca shard `.tar.gz` |
+| `pilot/model.py` | `class DoubleConv`, `class SimpleUNet`, `get_unet_model(encoder_name="resnet18", in_channels=3, classes=1, encoder_weights=None, force_simple=False)` | `str`, 2×`int`, `str\|None`, `bool` | `nn.Module` | Tidak ada |
+| `pilot/metrik.py` | `hitung_metrik_biner(pred_biner, target_biner, valid_mask)` | 3×`ndarray` | `dict` (IoU, Dice, P, R, TP/FP/FN/TN) | Tidak ada |
+| `pilot/metrik.py` | `rakit_mosaik_prediksi_460x640(patch_probs, slices)` | `list[ndarray]`, `list[tuple]` | `ndarray` `(460, 640)` | Tidak ada |
+| `pilot/metrik.py` | `rakit_mosaik_label_460x640(patch_labels, patch_luar_bingkai, slices)` | 2×`list[ndarray]`, `list[tuple]` | `(lbl_mosaic, lb_mosaic)` | Tidak ada |
+| `pilot/metrik.py` | `evaluasi_mosaik_dua_skenario(pred_prob_mosaic, lbl_mosaic, luar_bingkai_mosaic, threshold=0.5)` | 3×`ndarray`, `float` | `dict` skenario (i) & (ii) | Tidak ada |
+| `pilot/latih.py` | `class BCEDiceLoss(ignore_index=255, bce_weight=0.5, smooth=1.0)` | `logits`, `targets` | `Tensor` skalar | Tidak ada |
+| `pilot/latih.py` | `save_checkpoint(state, checkpoint_dir, filename, is_best=False)` | `dict`, `Path`, `str`, `bool` | `Path` | Menulis `.pth` |
+| `pilot/latih.py` | `load_checkpoint(checkpoint_path, model, optimizer=None, scheduler=None)` | `Path`, `Module`, ... | `int` epoch | Memuat `.pth` |
+| `pilot/latih.py` | `generate_run_manifest(...)` | metadata run & metrik | `Path` | Menulis JSON manifest |
+| `pilot/latih.py` | `catat_log_csv(log_path, baris)` | `Path`, `dict` | `None` | Menulis/append CSV |
+| `pilot/latih.py` | `latih_satu_epoch(model, dataloader, optimizer, criterion, device)` | `Module`, `DataLoader`, ... | `float` loss rata-rata | Pembaruan bobot |
+| `pilot/latih.py` | `evaluasi_loss(model, dataloader, criterion, device)` | `Module`, `DataLoader`, ... | `float` loss | Tidak ada |
+| `pilot/latih.py` | `evaluasi_mosaik_adegan(...)` | `Module`, `patch_list`, `scene_id`, ... | `dict` metrik | Inferensi mozaik |
+| `pilot/latih.py` | `evaluasi_iou_latih(...)` | `Module`, `train_patches`, ... | `float` IoU latih | Inferensi patch latih |
+| `pilot/latih.py` | `simpan_kurva_json(kurva_data, run_id, kurva_dir)` | `list`, `str`, `Path` | `Path` | Menulis `kurva_<run_id>.json` |
+| `pilot/latih.py` | `jalankan_uji_asap`, `jalankan_pralatih_smokeviz`, `jalankan_skenario_a`, `jalankan_finetune_b`, `jalankan_evaluasi_c_zeroshot`, `agregasi_dan_simpan_evaluasi_mosaik`, `periksa_kelengkapan_hasil` | `config`, `device`, direktori data | `dict` / `bool` | Melatih & simpan bobot/manifest |
+| `pilot/fase1b.py` | `get_waktu_utc_iso()`, `get_git_commit_hash()`, `get_hardware_info(device)`, `hitung_sha256_berkas(file_path, normalisasi_crlf=True)`, `verifikasi_integritas_modul(pilot_dir, expected_hashes)`, `verifikasi_evaluator_ragu_255(evaluator_func)` | `device`, `Path`, `dict` | `str` / `dict` / `bool` | Verifikasi integritas |
+| `pilot/fase1b.py` | `evaluasi_val_smokeviz`, `rekalibrasi_batchnorm`, `tukar_buffer_batchnorm`, `catat_log_loss_epoch`, `latih_himawari_langkah` | model/ckpt, dataloader, config | `dict` metrik | Update BN / latih langkah |
+| `pilot/plot_kurva.py` | `muat_semua_kurva(kurva_dir)`, `agregasi_kurva_per_fold_skenario(records)`, `plot_kurva_grid(kurva_dir, out_png, metrik_uji)`, `main(argv=None)` | `Path`, `list[dict]`, `str` | `list` / `dict` / `Path` | Menulis PNG grid kurva |
+| `pilot/statistik_domain.py` | `hitung_statistik_larik`, `hitung_fraksi_kelas`, `hitung_wasserstein`, `ekstrak_piksel_himawari`, `ekstrak_piksel_smokeviz`, `rakit_dan_simpan_panel`, `main()` | `ndarray`, `Path`, `int` | `dict` / `float` / `None` | Menulis panel statistik |
+| `pilot/siapkan_paket_drive.py` | `hitung_sha256`, `inventarisasi_direktori`, `siapkan_manifest_paket`, `main()` | `Path`, `str` | `str` / `list` / `dict` | Menulis manifest paket Drive |
+| `pilot/make_notebook.py`, `pilot/make_fase1b_notebook.py` | `generate_colab_notebook(output_path)`, `main()`, `generate_fase1b_notebook(output_path)` | `Path` | `Path` | Menulis `.ipynb` |
+
+---
+
+### E.2 API Eksternal yang Dipakai
+
+Sumber lisensi dan atribusi dikutip dari `THIRD_PARTY_NOTICES.md` dan `docs/DESAIN_TITIK_PANAS_HULU.md`. **Berkas `.env` tidak pernah dibaca atau disalin; hanya nama variabel dari `.env.example` dan `pipeline/config.py` yang disebut.**
+
+| Layanan | Endpoint / Bucket | Parameter Penting | Bentuk Respons | Autentikasi | Lisensi & Atribusi (`THIRD_PARTY_NOTICES.md`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **AWS S3 Himawari** (`pipeline/unduh_pilot_8_adegan.py`, `pipeline/pipeline_h9.py`) | `https://noaa-himawari8.s3.amazonaws.com/` & `https://noaa-himawari9.s3.amazonaws.com/` | `AHI-L1b-FLDK/YYYY/MM/DD/HHMM/HS_H08\|H09_YYYYMMDD_HHMM_Bxx_FLDK_Rxx_Sxxxx.DAT.bz2` | Biner HSD terkompresi bzip2 (`.DAT.bz2`); listing XML S3 | Tanpa akun (publik) | JMA/NOAA Open Data: wajib atribusi JMA/NOAA, dilarang menyatakan endorsement, data olahan tidak boleh disebut asli. |
+| **NASA FIRMS** (`pipeline/unduh_hotspot_firms.py`) | `https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/{source}/{area}/{days}/{date_str}` | `source` (`VIIRS_SNPP_SP` / `VIIRS_SNPP_NRT`), `area` (`min_lon,min_lat,max_lon,max_lat`), `days`, `date_str` | CSV baris deteksi (`latitude`, `longitude`, `acq_date`, `acq_time`, `confidence`, `frp`, `satellite`) | Variabel lingkungan `FIRMS_MAP_KEY` (dari `.env` / `.env.example`) | NASA Full & Open Data Policy; wajib atribusi NASA FIRMS / LANCE / ESDIS. |
+| **Open-Meteo** (`docs/DESAIN_TITIK_PANAS_HULU.md`) | `https://api.open-meteo.com/v1/forecast` & `https://archive-api.open-meteo.com/v1/archive` | `latitude`, `longitude`, `hourly=wind_speed_10m,wind_direction_10m` | JSON deret waktu per jam | Tanpa kunci API (rate limit berlaku) | **CC BY 4.0** untuk data API; kode server `AGPLv3` **dilarang disalin** ke repo. |
+| **Copernicus CDS ERA5 / ERA5-Land** (`docs/DESAIN_TITIK_PANAS_HULU.md`) | Copernicus Climate Data Store API (`reanalysis-era5-single-levels`, `reanalysis-era5-land`) | Variabel angin 10 m (`u10`, `v10`), tanggal, jam UTC, bounding box | GRIB / NetCDF | Kunci/akun CDS (`~/.cdsapirc`) | **Copernicus License (CC BY 4.0)** dengan atribusi Copernicus C3S & DOI dataset. |
+| **Bucket SmokeViz** (`THIRD_PARTY_NOTICES.md`, `pipeline/bungkus_smokeviz.py`) | `https://noaa-gsl-experimental-pds.s3.amazonaws.com/?prefix=SmokeViz/&delimiter=/` | Subprefiks `SmokeViz/data/` dan `SmokeViz/truth/` (tahun 2018–2023) | Pasangan TIFF tanpa kompresi (float64 & int32) | Tanpa akun (publik) | **Tidak ada lisensi tertulis; diperlakukan sebagai *All Rights Reserved*** milik penulis SmokeViz. Hanya internal akademik; dilarang mendistribusikan data/shard/bobot turunan. |
+
+---
+
+### E.3 Kontrak Data `SmokeFrame` dan Entitas Terkait
+
+Sumber: `web/src/types.ts` dan `ARSITEKTUR.md` Bagian 3.
+
+| Entitas | Field | Tipe TypeScript | Arti & Asal Data |
+| :--- | :--- | :--- | :--- |
+| **`SmokeFrame`** | `timestamp_utc` | `string` | Waktu observasi citra terbaru (ISO 8601 UTC). |
+| | `processed_utc` | `string` | Waktu hasil selesai dibuat (ISO 8601 UTC). |
+| | `region_id` | `'riau' \| 'kalteng'` | Pengenal wilayah studi. |
+| | `bbox` | `[number, number, number, number]` | Batas geografis `[min_lon, min_lat, max_lon, max_lat]`. |
+| | `mask_overlay` | `string \| null` | URL/jalur PNG transparan mask biner asap. |
+| | `probability_overlay` | `string \| null` | URL/jalur PNG peta probabilitas per piksel. |
+| | `uncertainty_overlay` | `string \| null` | URL/jalur PNG peta ketidakpastian per piksel (opsional `null` di mode model). |
+| | `area_km2` | `number \| null` | Perkiraan luas asap ($\text{km}^2$, koreksi $\cos(\text{lat})$); `null` jika model belum tersedia. |
+| | `motion` | `MotionData \| null` | Objek `{direction_deg, speed_kmh, quality, status_text}` arah gerak asap. |
+| | `source_frames` | `string[]` | Daftar timestamp frame masukan yang dipakai. |
+| | `daylight` | `boolean` | `true` jika siang ($\text{SZA} < 85^\circ$); `false` pada malam hari. |
+| | `cloud_cover_fraction` | `number` | Fraksi tutupan awan dingin pada wilayah ($0{,}0$–$1{,}0$). |
+| | `model_version` | `string` | Versi model/skenario yang menghasilkan prediksi. |
+| | `code_version` | `string` | Versi/commit kode penghasil keluaran. |
+| | `is_mock` | `boolean` | `true` bila data tiruan (`mock/`), `false` bila data/hasil nyata. |
+| **`Hotspot`** | `id`, `time_utc`, `lat`, `lon`, `source`, `confidence`, `frp`, `is_peat`, `is_mock` | `string`, `number`, `boolean` | Titik panas FIRMS VIIRS/MODIS (`pipeline/unduh_hotspot_firms.py`) atau data contoh. |
+| **`WindSample`** | `time_utc`, `lat`, `lon`, `u`, `v`, `height_m`, `source`, `is_mock` | `string`, `number`, `boolean` | Vektor angin zonal ($u$) & meridional ($v$) pada ketinggian `height_m` (10 m). |
+| **`RankedSource`** | `frame_timestamp_utc`, `hotspot_id`, `rank`, `score`, `factors`, `explanation`, `method_version`, `is_mock` | `string`, `number`, `object`, `boolean` | Peringkat kandidat hulu asap (`factors`: `distance_to_upwind_edge_km`, `angle_difference_deg`, `hotspot_confidence`, `peat_factor`). |
+| **`SystemStatus`** | `last_processed_utc`, `latest_frame_utc`, `data_age_minutes`, `sources_status`, `night_no_smoke_update`, `cloud_cover_high`, `is_mock`, `note?` | `string`, `number`, `object`, `boolean` | Status operasional global dasbor (`/data/status.json`). |
+
+---
+
+## 8. Bab F — Alur Masukan–Keluaran Ujung ke Ujung
+
+Diagram berikut merangkum alur data nyata, berkas, dan formatnya dari sumber satelit hingga tampilan dasbor:
+
+```mermaid
+flowchart LR
+  S3["AWS S3 Himawari-8/9"] -->|".DAT.bz2 (HSD)"| P1["pipeline/unduh_pilot_8_adegan.py & pipeline_h9.py"]
+  P1 -->|".DAT.bz2"| P2["pipeline/olah_himawari_fm1.py & hsd_header.py"]
+  P2 -->|"Albedo & TB (K) array"| P3["pipeline/pembuat_dataset.py"]
+  P3 -->|".npz (15, 256, 256) float32 + dataset_index.json"| D3["D:\upwind_data\dataset_p3a_fisik_v3"]
+
+  QGIS["Anotasi QGIS (A & B)"] -->|".geojson + .pgw"| E1["eval/konsensus.py & registrasi_label.py"]
+  E1 -->|".npz (label, mask_a, mask_b, luar_bingkai)"| L1["D:\upwind_data\dataset_p3a_label_v1"]
+
+  SV["Bucket SmokeViz"] -->|".tif float64/int32"| SV2["pipeline/bungkus_smokeviz.py"]
+  SV2 -->|"16 shard .tar.gz (uint8)"| M1["pilot/latih.py & fase1b.py"]
+  D3 -->|"RGB 3-kanal"| M1
+  L1 -->|"Target 4-kelas"| M1
+
+  M1 -->|"checkpoint .pth & manifest .json"| INF["pipeline/inferensi_hasil_dasbor.py"]
+  INF -->|"JSON SmokeFrame + 72 PNG RGBA"| WEB["web/src/ (Mode ?mode=model)"]
+  L1 --> GAL["pipeline/galeri_hasil_dasbor.py"]
+  GAL -->|"index_galeri.json + PNG panel"| WEB
+
+  FIRMS["NASA FIRMS API"] -->|".csv -> Hotspot JSON"| H3["Komponen D (Desain: DESAIN_TITIK_PANAS_HULU.md)"]
+  WIND["Open-Meteo / ERA5"] -->|"JSON / NetCDF (u, v)"| H3
+  MOCK["mock/generate_mock_data.py"] -->|"data/*.json & PNG (is_mock=true)"| WEBM["web/src/ (Mode ?mode=mock)"]
+```
+
+---
+
+## 9. Bab G — Keterbatasan dan Hal yang Sengaja Belum Dikerjakan
+
+1. **Dasbor operasional (`?mode=mock`) masih memakai data contoh (`is_mock: true`):** Lapisan operasional dengan *time slider* 24 jam, titik panas aktif, vektor angin, dan panel peringkat hulu asap belum tersambung ke *pipeline* inferensi waktu nyata.
+2. **Titik panas hulu asap (`smoke-to-source`) baru pada tahap rancangan:** Spesifikasi selesai di `docs/DESAIN_TITIK_PANAS_HULU.md`, namun `pipeline/smoke_to_source.py` dan evaluasi retrospektif `eval/eval_hulu_asap.py` belum diimplementasikan.
+3. **Model pilot masih 1 bingkai 3 kanal RGB:** Eksperimen `pilot/latih.py` hanya memakai komposit RGB pada $t_0$; potensi 15 kanal multi-temporal ($t_0, t_{-10}, t_{-30}, t_{-40}$) serta arsitektur pembanding (`model/baseline_rf.py`, `model/unet_multi.py`, `model/segformer.py`) belum dilatih.
+4. **Hanya 1 dari 3 fold yang mengungguli baseline:** Pada 20 langkah gradien, Skenario B hanya unggul atas Otsu B01 di Fold 1 (`14-Sep`: $0{,}5885$ vs $0{,}4802$), sedangkan pada asap tipis Fold 0 (`05-Sep`: $0{,}0510$ vs $0{,}0770$) dan Fold 2 (`23-Okt`: $0{,}2406$ vs Otsu B03 $0{,}4718$) model neural masih kalah. **[Terukur]**
+5. **Sampel berlabel sangat terbatas (hanya 3 adegan Kalimantan Tengah):** Wilayah Riau belum berlabel dan generalisasi lintas wilayah belum teruji; seleksi 6 adegan baru di `docs/laporan/seleksi_adegan_baru.md` masih menunggu inspeksi visual dan anotasi.
+6. **Kesepakatan penganotasi rendah pada asap tipis dan sensitivitas rasterisasi:** IoU A vs B di `05-Sep` hanya $0{,}3354$ dan pergeseran aturan tepi rasterisasi R0 vs R1 mengubah luas kelas pasti sebesar $-8{,}94\%$ pada adegan tersebut. **[Terukur]**
+7. **Status lisensi SmokeViz:** Tidak ada berkas lisensi tertulis pada bucket SmokeViz, sehingga diperlakukan sebagai *All Rights Reserved* dan bobot turunannya tidak boleh didistribusikan secara publik (`THIRD_PARTY_NOTICES.md`).
+
+---
+
+## 10. Pelajaran Penting: Bahaya Normalisasi per Potongan
+
+*(Dipertahankan dari versi sebelumnya karena merupakan temuan kunci audit SmokeViz dan dataset P3a.)*
+
+1. **Kehilangan Makna Fisis Absolut:** Bila setiap potongan $256 \times 256$ direntangkan independen dengan $\frac{x - \min(x)}{\max(x) - \min(x)}$, potongan laut tenang akan memaksa derau sensor menjadi kontras tinggi, sedangkan potongan asap pekat homogen kehilangan informasi albedo tingginya.
+2. **Artefak Jahitan pada Rekonstruksi Mosaik (*Seamline Artifacts*):** Skala kontras yang berbeda antar-patch menimbulkan garis batas kotak (*checkerboard effect*) saat patch dirakit ulang menjadi mozaik $460 \times 640$. **[Literatur]**
+3. **Prinsip Proyek Upwind:** `dataset_p3a_fisik_v3` menyimpan nilai fisik murni (albedo terkalibrasi dan TB Kelvin), sedangkan normalisasi RGB untuk pilot memakai batas tetap global `max_ref=0.75, gamma=1.2` (`pilot/dataset.py::render_himawari_rgb`). **[Usulan desain]**
+
+---
+
+## 11. Rumus Abstrak Upwind (Bahan Belajar)
+
+Angka Upwind di bawah berasal dari laporan `docs/laporan/` (PR #14, PR #15, dan sudah direviu secara independen pada PR #16 `docs/laporan/2026-11-07_reviu-g1-label-pilot.md`). Semua angka contoh abstrak sudah dicek dengan Python pada 7 Nov 2026.
+
+### 11.0 Notasi
+
+- Grid anotasi Kalimantan Tengah: $H = 460$ baris, $W = 640$ kolom, piksel $p = (r, c)$, himpunan semua piksel $\Omega$.
+- $A$, $B$: himpunan piksel asap menurut penganotasi A dan B. $G$: label acuan. $P$: prediksi (model atau ambang).
+- $|\cdot|$ = jumlah piksel. $\Omega_{sah}$ = piksel yang bukan luar bingkai (dan siang hari). Di Upwind $|\Omega_{sah}| = 294.400 - 7.680 = 286.720$.
+- $x(p)$ = nilai kanal di piksel $p$ (albedo tak berdimensi, atau TB13 dalam kelvin).
+
+### 11.1 Kesepakatan dua himpunan: IoU dan Dice
+
+$$\mathrm{IoU}(A,B) = \frac{|A \cap B|}{|A \cup B|}, \qquad \mathrm{Dice}(A,B) = \frac{2\,|A \cap B|}{|A| + |B|}$$
+
+Hubungan keduanya:
+
+$$\mathrm{Dice} = \frac{2\,\mathrm{IoU}}{1 + \mathrm{IoU}}, \qquad \mathrm{IoU} = \frac{\mathrm{Dice}}{2 - \mathrm{Dice}}$$
+
+Dice selalu $\ge$ IoU, kecuali keduanya 0 atau 1. Contoh dari A vs B: IoU 0,3354 / 0,4685 / 0,6557 berpadanan dengan Dice 0,5023 / 0,6380 / 0,7921.
+
+**Batas atas akibat beda luas.** Bila satu himpunan berada penuh di dalam yang lain, $\mathrm{IoU} = |A|/|B|$. Secara umum:
+
+$$\mathrm{IoU}(A,B) \le \frac{\min(|A|,|B|)}{\max(|A|,|B|)}$$
+
+Bila B lebih luas $+62\%$, $+84\%$, $+27\%$ dari A (tafsiran: $|B|/|A| - 1$ **[Asumsi]**), IoU paling tinggi 0,617 / 0,543 / 0,787. IoU terukur 0,335 / 0,469 / 0,656 berada di bawah batas itu, jadi konsisten. Artinya sebagian ketidaksepakatan berasal dari **luas** (B konsisten lebih lebar), sebagian lagi dari **letak** batas.
+
+**Jebakan:** IoU simetris, jadi tidak memberi tahu siapa yang benar. IoU dua penganotasi bukan akurasi.
+
+### 11.2 Label konsensus dan kelas ragu **[Usulan desain]**
+
+Dua penganotasi menghasilkan empat kelas yang saling lepas pada $\Omega_{sah}$:
+
+| Kelas | Definisi |
+|---|---|
+| pasti (1) | $A \cap B$ |
+| hanya-A | $A \setminus B$ |
+| hanya-B | $B \setminus A$ |
+| 0 | bukan $A$ dan bukan $B$ |
+
+Label akhir: $L(p) = 1$ bila $p \in A \cap B$, $L(p) = 0$ bila $p$ di luar keduanya, dan $L(p) = 255$ (ragu) untuk sisanya. Piksel ragu sejati adalah beda simetris $A \triangle B = (A \setminus B) \cup (B \setminus A)$. Luar bingkai disimpan terpisah. Di `eval/konsensus.py`, kelas 255 juga mencakup piksel yang memuat fitur bertanda ragu, yaitu `(a_ragu irisan mask_b) gabung (b_ragu irisan mask_a)`, sehingga "pasti" adalah irisan A dan B tanpa irisan ragu itu; serta jumlah piksel dengan label 255 yang bukan hanya-A dan bukan hanya-B dan bukan luar bingkai (yaitu 255 akibat fitur ragu di dalam $A \cap B$) adalah tepat 0 piksel pada ketiga adegan pilot (0, 0, 0).
+
+Pemeriksaan partisi: $|1| + |\text{hanya-A}| + |\text{hanya-B}| + |0| = |\Omega_{sah}|$. Contoh 5 Sep: $8.191 + 4.224 + 11.934 + 262.371 = 286.720$. Jumlah ragu sejati $= 4.224 + 11.934 = 16.158$.
+
+**Jebakan:** kelas 0 berarti "kedua penganotasi tidak menandai", bukan "pasti bukan asap". Kelas 0 bisa memuat awan dan asap yang terlewat.
+
+### 11.3 Dua skenario evaluasi
+
+Misalkan $G = \{L = 1\}$ dan $V = \{L \ne 255\}$, sehingga $G \subset V$.
+
+$$\mathrm{IoU}_{(i)} = \frac{|P \cap G|}{|P \cup G|} \ \text{(ragu dianggap bukan asap)}, \qquad \mathrm{IoU}_{(ii)} = \frac{|P \cap G \cap V|}{|(P \cup G) \cap V|} \ \text{(ragu diabaikan)}$$
+
+Karena $G \subset V$, pembilangnya sama dan penyebut (ii) $\le$ penyebut (i). Jadi **$\mathrm{IoU}_{(ii)} \ge \mathrm{IoU}_{(i)}$ selalu** untuk prediksi yang sama. Ini terlihat di semua angka baseline Otsu.
+
+**Jebakan:** $\mathrm{IoU}_{(ii)}$ adalah batas atas $\mathrm{IoU}_{(i)}$ untuk prediksi yang sama. Ia **bukan** batas atas kinerja model. Memakainya sebagai klaim kinerja menyesatkan karena piksel sulit sudah dibuang. Kedua skenario wajib dilaporkan bersama.
+
+### 11.4 Histogram per kelas
+
+Tepi bin $e_k = e_0 + k\Delta$, hitungan, probabilitas, dan densitas untuk kelas $K$:
+
+$$h_k = \bigl|\{p \in K : e_k \le x(p) < e_{k+1}\}\bigr|, \qquad p_k = \frac{h_k}{\sum_j h_j}, \qquad f_k = \frac{p_k}{\Delta}$$
+
+Bin tetap di Upwind **[Usulan desain]**: albedo $\Delta = 0{,}02$ pada $[0, 1)$ (50 bin ditambah satu bin overflow); TB13 $\Delta = 2$ K pada $[200, 330)$ (65 bin). Bin ditetapkan **sebelum** melihat hasil agar tidak disetel mengikuti data.
+
+Histogram dinormalisasi per kelas karena ukuran kelas sangat berbeda (kelas 1 sekitar 2,9% sampai 24% luas, kelas 0 sekitar 55% sampai 92%). Tanpa normalisasi, bentuk kelas kecil tak terlihat.
+
+**Fraksi piksel dingin** per kelas, dengan $\text{dingin} = \{TB_{13} < 265\ \mathrm{K}\}$:
+
+$$f_K^{dingin} = \frac{|K \cap \text{dingin}|}{|K|}$$
+
+Contoh hanya-B 14 Sep: $8.035 / 62.300 = 12{,}90\%$.
+
+### 11.5 Jarak Wasserstein-1 (W1) **[Literatur]**
+
+$$W_1(P,Q) = \inf_{\pi}\ \mathbb{E}_{(X,Y)\sim\pi}\,|X - Y| = \int_{-\infty}^{\infty} \lvert F_P(x) - F_Q(x)\rvert\,dx = \int_0^1 \lvert F_P^{-1}(u) - F_Q^{-1}(u)\rvert\,du$$
+
+Untuk dua sampel berukuran sama $n$ yang diurutkan: $W_1 = \frac{1}{n}\sum_{i=1}^{n} \lvert x_{(i)} - y_{(i)}\rvert$.
+
+Sifat penting:
+- Satuannya sama dengan data (albedo atau kelvin). "W1 TB13 = 4,2 K" berarti kira-kira bergeser 4,2 K.
+- Geser murni: $W_1(P, P+\delta) = |\delta|$. Dicek numerik: geser 0,7 memberi 0,700.
+- $W_1 \ge |\mu_P - \mu_Q|$.
+- Bila dihitung dari piksel mentah, W1 tidak bergantung bin.
+
+**Jebakan:** W1 tidak bertanda, jadi arah geseran harus dilihat dari selisih median atau rerata. W1 mencampur efek asap dengan efek jenis permukaan (lihat bagian 11.9).
+
+### 11.6 Jarak Bhattacharyya dan Hellinger **[Literatur]**
+
+Untuk histogram probabilitas $p$, $q$ pada bin yang sama:
+
+$$BC(p,q) = \sum_k \sqrt{p_k\,q_k}\in[0,1], \qquad D_B = -\ln BC \in [0,\infty), \qquad H = \sqrt{1 - BC}\in[0,1]$$
+
+Contoh: $p = (\tfrac12,\tfrac12,0,0)$, $q = (0,\tfrac12,\tfrac12,0)$ memberi $BC = 0{,}5$, $D_B = 0{,}693$, $H = 0{,}707$. Distribusi identik memberi $BC = 1$ dan $D_B = 0$.
+
+W1 menjawab "seberapa jauh", $D_B$ menjawab "seberapa sedikit tumpang tindih". Keduanya tidak harus searah. Contoh di Upwind: B13 5 Sep punya W1 2,32 K ($D_B = 0{,}256$, $BC \approx 0{,}77$), B13 14 Sep punya W1 4,21 K ($D_B = 0{,}076$, $BC \approx 0{,}93$). Dugaan penyebab: sebaran kelas 14 Sep lebih lebar **[Asumsi, belum diuji]**.
+
+**Jebakan:**
+- $D_B$ bergantung lebar bin. Bin terlalu kasar menaikkan $BC$ (tumpang tindih tampak besar). Bin terlalu halus dengan sampel sedikit menurunkan $BC$ (derau).
+- Bandingkan hanya pada kanal dan bin yang sama.
+- $D_B$ bukan metrik sejati (tidak memenuhi ketaksamaan segitiga). $H$ metrik.
+
+### 11.7 Ambang Otsu **[Literatur: Otsu, 1979]**
+
+Histogram dengan $L$ bin, probabilitas $p_i$, nilai pusat bin $x_i$. Untuk ambang $t$ (kelas bawah $i \le t$):
+
+$$\omega(t) = \sum_{i \le t} p_i, \quad \mu(t) = \sum_{i\le t} p_i x_i, \quad \mu_T = \mu(L)$$
+
+$$\sigma_B^2(t) = \frac{\bigl(\mu_T\,\omega(t) - \mu(t)\bigr)^2}{\omega(t)\,\bigl(1 - \omega(t)\bigr)} = \omega_0\,\omega_1\,(\mu_0 - \mu_1)^2, \qquad t^* = \arg\max_t \sigma_B^2(t)$$
+
+Karena $\sigma_T^2 = \sigma_W^2 + \sigma_B^2$ dan $\sigma_T^2$ tetap, memaksimalkan variansi antar-kelas sama dengan meminimalkan variansi dalam-kelas.
+
+**Plato dan tie-break.** Bila ada bin kosong di antara dua modus, $\omega(t)$ dan $\mu(t)$ tidak berubah di bin kosong itu, sehingga $\sigma_B^2(t)$ **konstan** (plato). `argmax` biasa memilih bin paling kiri. Contoh yang dicek: dua titik massa di 0,1 dan 0,9 dengan 256 bin memberi plato kontigu dari bin 0 sampai 254. Bin pertama memberi ambang 0,102 (tepi kiri); titik tengah plato memberi 0,498, mendekati tengah celah. Aturan titik tengah yang dipakai Upwind (`eval/histogram_kelas.py::hitung_ambang_otsu`):
+
+$$T = \frac{1}{|K_{max}|}\sum_{k\in K_{max}} x_k, \qquad K_{max} = \{k : \sigma_B^2(k) \approx \max_j \sigma_B^2(j)\}$$
+
+Catatan verifikasi data riil Upwind: pada ke-12 kasus (3 adegan $\times$ 4 kanal), $|K_{max}|$ bernilai tepat 1 bin (tidak ada plato ganda atau celah kosong berbobot variansi identik). Oleh karena itu, aturan titik tengah plato tidak pernah aktif pada data riil Upwind dan tidak memengaruhi hasil sama sekali; implementasi ini murni pengaman analitis untuk mencegah bias pemilihan tepi kiri jika ada celah kosong.
+
+**Jebakan:**
+- Rumus rata-rata di atas berfungsi sebagai titik tengah bila $K_{max}$ kontigu. Toleransi numerik yang dipakai adalah toleransi relatif (`rtol=1e-9, atol=0`). Karena $|K_{max}| = 1$ di ke-12 kasus, isu himpunan non-kontigu tidak muncul pada data pilot.
+- Rentang histogram adalah min sampai max adegan. Nilai pencilan atau nilai isian memperlebar rentang dan menurunkan resolusi efektif 256 bin.
+- Otsu bekerja baik bila histogram bimodal dengan dua kelas yang kira-kira sebanding. Bila kelas target kecil (asap 2,9% luas pada 5 Sep), Otsu cenderung memisahkan hal lain, misalnya darat dan laut atau awan terang **[Literatur: sifat umum]**. Hasil 5 Sep (IoU 0,04 sampai 0,09) konsisten dengan itu, tetapi penyebabnya belum diuji **[Asumsi]**.
+
+### 11.8 Registrasi affine label ke patch
+
+Koordinat piksel di PNG anotasi $P$ dan di render baru $N$ (sama dengan patch) dihubungkan oleh:
+
+$$c_P = s_x\,c_N + t_x, \qquad r_P = s_y\,r_N + t_y$$
+
+Parameter $(s_x, t_x, s_y, t_y)$ dicari dengan memaksimalkan kemiripan citra, misalnya korelasi Pearson:
+
+$$\rho = \frac{\sum (a - \bar a)(b - \bar b)}{\sqrt{\sum (a-\bar a)^2\ \sum (b - \bar b)^2}}$$
+
+Di Upwind: skala $s_x \approx 0{,}980$, $s_y \approx 1{,}022$, dan korelasi naik dari 0,62 / 0,81 / 0,90 (hanya translasi) menjadi 0,993 / 0,997 / 0,998 (affine) untuk 5 Sep / 14 Sep / 23 Okt.
+
+**Warp label.** Untuk tiap piksel $(r_N, c_N)$ ambil label dari $L_P(r_P, c_P)$. Karena label itu kategori, pakai tetangga terdekat. Interpolasi bilinear pada label menghasilkan nilai antar-kelas yang tidak bermakna **[Literatur: praktik umum; cek implementasi di `eval/registrasi_label.py`]**.
+
+**Luar bingkai.** Piksel dengan $(r_P, c_P)$ di luar $[0, H_P) \times [0, W_P)$ tidak punya label. Dengan $s_y \approx 1{,}022$ dan $t_y \approx 1{,}83$, baris $r_N$ yang menghasilkan $r_P \ge 460$ adalah sekitar 11 sampai 12 baris. Pipeline memakai pembulatan `np.round` pada pemetaan balik, `r_P = round(s_y r_N + t_y)`; `r_N = 448` memberi `459,6` sehingga `r_P = 460` dan 12 baris keluar ($12 \times 640 = 7.680$ piksel). Hitung tangan tanpa pembulatan memberi 11 baris (terverifikasi di `eval/registrasi_label.py`). Kolom tidak keluar: $0{,}98\,c + 0{,}95$ selalu di dalam $[0, 640)$.
+
+**Mengapa translasi saja tidak cukup.** Setelah translasi konstan terbaik, sisa geser di tepi adalah $\lvert s - 1\rvert \cdot (\text{lebar}/2)$: sekitar $0{,}02 \times 320 \approx 6{,}4$ px pada kolom dan $0{,}0218 \times 230 \approx 5{,}0$ px pada baris. Ini cocok dengan sisa maksimum yang dilaporkan ($\pm 6{,}1$ px). Skala 2% pada lebar 640 piksel sudah menggeser garis anotasi sekitar 6 piksel di tepi. Itu sebabnya *warp affine* perlu, bukan hanya geser.
+
+### 11.9 Perancu permukaan dan stratifikasi **[Usulan desain, belum dikerjakan]**
+
+Histogram kelas 1 vs 0 mencampur asap dengan jenis permukaan di bawahnya (laut, hutan, lahan terbuka). Selisih TB13 antar-kelas bisa berasal dari perbedaan permukaan, bukan dari asap (paradoks Simpson). Perbaikan yang mungkin: hitung W1 per stratum permukaan $s$ lalu gabungkan dengan bobot proporsi piksel:
+
+$$W_1^{strat} = \sum_s w_s\,W_1(P_s, Q_s), \qquad w_s = \frac{|\Omega_s|}{\sum_{s'}|\Omega_{s'}|}$$
+
+Syaratnya ada peta tutupan lahan atau garis pantai per piksel. Sumbernya belum dipilih. Dengan 3 adegan, semua hasil histogram tetap deskriptif, tanpa klaim sebab-akibat dan tanpa angka kinerja model.
+
+### 11.10 Daftar periksa sebelum mengutip angka
+
+1. Bin dan ambang ditulis sebelum melihat hasil.
+2. Kedua skenario (ragu = bukan asap, ragu diabaikan) dilaporkan bersama.
+3. $\mathrm{IoU}_{(ii)}$ tidak dikutip sebagai kinerja.
+4. Definisi $D_B$, jumlah bin Otsu, dan aturan tie-break ditulis di laporan.
+5. Hasil negatif dilaporkan apa adanya.
+6. Setiap pernyataan diberi label `[Literatur]`, `[Terukur]`, `[Asumsi]`, atau `[Usulan desain]`.
+
+---
+
+## 12. Model dan Algoritma yang Direncanakan (Peta P3–P4 Penuh)
 
 > [!IMPORTANT]
-> **Status Verifikasi Lapangan:** Saat ini **belum ada model yang dilatih** pada dataset proyek Upwind. Seluruh model di bawah ini berstatus **rencana pengembangan** dan **belum ada bukti empiris mengenai model mana yang memiliki performa terbaik**. Klaim perbandingan performa baru dapat dibuat setelah baseline dan model selesai dilatih pada data yang sama dengan seed yang tercatat.
+> **Status Terkini:** Dari seluruh arsitektur rencana penuh di bawah ini, **hanya pilot U-Net ResNet18 3-kanal RGB (`pilot/`) dan baseline Otsu/Konstan (`eval/histogram_kelas.py`) yang sudah dievaluasi**. Modul produksi di `model/` (`B1`, `B2`, `M1`, `M2`, `M3`) dan `pipeline/smoke_to_source.py` belum diimplementasikan.
 
 ### 1. Baseline 1: Aturan Ambang Spektral (*Thresholding Rule*) - B1
-- **Penjelasan Sederhana:** Klasifikasi berbasis sekumpulan aturan logika matematika kondisi "jika-maka" sederhana per piksel. Misalnya: suatu piksel diklasifikasikan sebagai asap jika nilai reflektansi kanal merah (B03) melebihi batas tertentu, selisih reflektansi merah dan biru positif, dan suhu inframerah termalnya ($TB_{13}$) hangat/mendekati suhu daratan tropis.
-- **Mengapa Dipilih:** Sebagai acuan performa paling dasar (*dummy/rule-based baseline*). Tidak memerlukan pelatihan data, deterministik, dan komputasinya instan. **[Usulan desain]**
-- **Pertanyaan Penelitian yang Dijawab:** Seberapa akurat deteksi asap dapat dilakukan hanya dengan batasan fisika spektral tanpa bantuan algoritma pembelajaran mesin?
-- **Kelemahan dan Risiko:** Sangat rentan menghasilkan alarm palsu (*false positive*) pada permukaan tanah terbuka yang terang, pasir pantai, atau lapisan awan rendah yang hangat.
-- **Lokasi Kode:** Direncanakan di `model/baseline_threshold.py` (**BELUM ADA**).
+- **Penjelasan Sederhana:** Klasifikasi berbasis aturan logika spektral per piksel (misal reflektansi B03/B01 melebihi ambang tertentu, selisih kanal biru–merah, dan $TB_{13}$ hangat/mendekati daratan tropis).
+- **Mengapa Dipilih:** Sebagai acuan performa paling dasar tanpa pelatihan data, deterministik, dan instan. **[Usulan desain]**
+- **Pertanyaan Penelitian yang Dijawab:** Seberapa akurat deteksi asap hanya dengan batasan fisika spektral tanpa algoritma pembelajaran mesin?
+- **Kelemahan dan Risiko:** Rentan menghasilkan *false positive* pada tanah terbuka terang, pasir pantai, atau awan rendah hangat.
+- **Lokasi Kode:** Direncanakan di `model/baseline_threshold.py` (**BELUM ADA**; baseline Otsu B01/B03 sudah dihitung di `eval/histogram_kelas.py`).
 
 ### 2. Baseline 2: Random Forest per Piksel - B2
-- **Penjelasan Sederhana:** Algoritma *machine learning* klasik berbasis ansambel puluhan pohon keputusan (*decision trees*). Model memeriksa nilai 15 kanal fitur pada satu titik piksel secara mandiri tanpa melihat piksel tetangganya, lalu pohon-pohon melakukan pemungutan suara (*voting*) apakah piksel tersebut asap atau bukan.
-- **Mengapa Dipilih:** Sebagai acuan perbandingan pembelajaran mesin standar non-deep learning. Mampu memodelkan interaksi non-linear yang kompleks antar-kanal spektral. **[Usulan desain]**
-- **Pertanyaan Penelitian yang Dijawab:** Berapa peningkatan akurasi yang diperoleh jika kita beralih dari aturan logika manual (B1) ke pemodelan statistik data per piksel (B2), sebelum beralih ke model konvolusi spasial?
-- **Kelemahan dan Risiko:** Mengabaikan informasi bentuk dan pola spasial (buta konteks sekitar); ukuran memori model dan waktu inferensi per piksel dapat menjadi lambat jika memproses jutaan piksel citra satelit secara individual.
+- **Penjelasan Sederhana:** Ansambel puluhan pohon keputusan (*decision trees*) yang memeriksa 15 kanal fitur pada satu piksel secara mandiri tanpa konteks spasial tetangga.
+- **Mengapa Dipilih:** Acuan pembanding *machine learning* non-*deep learning* yang mampu memodelkan interaksi non-linear antar-kanal. **[Usulan desain]**
+- **Pertanyaan Penelitian yang Dijawab:** Berapa peningkatan akurasi dari aturan manual (B1) ke model statistik per piksel (B2) sebelum beralih ke konvolusi spasial?
+- **Kelemahan dan Risiko:** Buta konteks bentuk spasial; ukuran memori dan waktu inferensi per piksel melambat pada jutaan piksel citra.
 - **Lokasi Kode:** Direncanakan di `model/baseline_rf.py` (**BELUM ADA**).
 
 ### 3. Model Utama 1: U-Net Satu Bingkai (*Single-frame U-Net*) - M1
-- **Penjelasan Sederhana:** Jaringan saraf tiruan konvolusional (CNN) berbentuk huruf 'U'. Bagian kiri (*encoder*) memperkecil resolusi spasial untuk memahami konteks objek secara global, sedangkan bagian kanan (*decoder*) mengembalikan resolusi piksel ke ukuran asli dengan bantuan sambungan pintas (*skip connections*) agar batas tepi asap tetap tajam. Model ini hanya melihat 6 kanal pada satu waktu $t_0$. **[Literatur]**
-- **Mengapa Dipilih:** Standar arsitektur segmentasi semantik citra biomedis dan penginderaan jauh yang sudah teruji keandalannya. Mampu mengenali tekstur gumpalan dan batas asap.
-- **Pertanyaan Penelitian yang Dijawab:** Apakah pengenalan pola spasial 2D mampu secara signifikan menurunkan *false positive* pada tanah terbuka jika dibandingkan dengan klasifikasi per piksel (B1 & B2)?
-- **Kelemahan dan Risiko:** Karena hanya melihat satu waktu statis, model dapat terkecoh oleh kabut alami (*haze*), awan tipis stratus, atau asap pabrik lokal yang bentuk teksturnya menyerupai asap karhutla.
-- **Lokasi Kode:** Direncanakan di `model/unet_single.py` (**BELUM ADA**).
+- **Penjelasan Sederhana:** CNN berbentuk huruf 'U' (*encoder* memperkecil resolusi untuk konteks global, *decoder* memulihkan resolusi dengan *skip connections* untuk menjaga tepi). **[Literatur]**
+- **Mengapa Dipilih:** Standar segmentasi citra penginderaan jauh yang mengenali tekstur gumpalan dan batas asap.
+- **Pertanyaan Penelitian yang Dijawab:** Apakah pengenalan pola spasial 2D menurunkan *false positive* dibanding klasifikasi per piksel (B1 & B2)?
+- **Kelemahan dan Risiko:** Karena hanya melihat satu waktu $t_0$, rentan terkecoh oleh kabut alami (*haze*) atau awan tipis stratus.
+- **Lokasi Kode:** Versi pilot 3-kanal RGB sudah ada di `pilot/model.py` (`get_unet_model`); versi produksi 6-kanal di `model/unet_single.py` (**BELUM ADA**).
 
 ### 4. Model Utama 2: U-Net Multi-Bingkai (*Multi-frame Temporal U-Net*) - M2
-- **Penjelasan Sederhana:** Arsitektur U-Net yang diperluas untuk menerima masukan tumpukan 15 kanal dari empat cuplikan waktu ($t_0, t-10, t-30, t-40$). Lapisan konvolusi awal secara bersamaan mempelajari korelasi spektral spasial dan dinamika temporal dari pergerakan asap. **[Usulan desain]**
-- **Mengapa Dipilih:** Karhutla tropis menghasilkan kepulan asap yang bergerak mengikuti arah angin dan meluas secara bertahap. Informasi deret waktu 10-menitan dari Himawari adalah pembeda fisis paling kuat antara asap kebakaran dan objek statis di bumi.
-- **Pertanyaan Penelitian yang Dijawab:** Seberapa besar peningkatan metrik IoU dan ketahanan terhadap gangguan awan jika dimensi riwayat waktu ($t-10, t-30, t-40$) diintegrasikan langsung ke dalam konvolusi dibandingkan model satu bingkai ($t_0$)?
-- **Kelemahan dan Risiko:** Membutuhkan memori VRAM lebih tinggi; rentan gagal beroperasi (*pipeline failure*) jika salah satu berkas citra historis pada server satelit mengalami kekosongan (*missing frames*).
+- **Penjelasan Sederhana:** Perluasan U-Net untuk menerima 15 kanal dari empat cuplikan waktu ($t_0, t_{-10}, t_{-30}, t_{-40}$) sekaligus. **[Usulan desain]**
+- **Mengapa Dipilih:** Dinamika pergerakan asap 10-menitan Himawari membedakan kepulan asap aktif dari objek darat statis atau awan konvektif cepat.
+- **Pertanyaan Penelitian yang Dijawab:** Seberapa besar peningkatan IoU saat dimensi temporal ($t_{-10}, t_{-30}, t_{-40}$) diintegrasikan dibanding satu bingkai ($t_0$)?
+- **Kelemahan dan Risiko:** Kebutuhan VRAM lebih tinggi; rentan gagal jika salah satu bingkai historis kosong.
 - **Lokasi Kode:** Direncanakan di `model/unet_multi.py` (**BELUM ADA**).
 
 ### 5. Model Pembanding: SegFormer Kecil - M3
-- **Penjelasan Sederhana:** Arsitektur segmentasi mutakhir yang menggabungkan konsep *Vision Transformer* (ViT) bertingkat dengan decoder multilayer perceptron (MLP) ringan. Menggunakan mekanisme *self-attention* untuk membandingkan hubungan setiap bagian citra terhadap seluruh area citra lainnya tanpa dibatasi oleh ukuran kernel konvolusi. **[Literatur]**
-- **Mengapa Dipilih:** Untuk membandingkan paradigma konvolusi CNN (U-Net) dengan paradigma *attention* Transformer pada data penginderaan jauh berskala luas.
-- **Pertanyaan Penelitian yang Dijawab:** Apakah mekanisme atensi global Transformer memberikan hasil segmentasi sebaran asap tipis yang lebih baik dibandingkan konvolusi lokal CNN?
-- **Kelemahan dan Risiko:** Memerlukan data pelatihan yang lebih banyak agar generalisasinya baik; beban komputasi kuadratik pada mekanisme atensi dapat melampaui batas anggaran VRAM laptop 6-8 GB bila ukuran patch terlalu besar.
+- **Penjelasan Sederhana:** Arsitektur *Vision Transformer* bertingkat dengan *decoder* MLP ringan memakai mekanisme *self-attention* global. **[Literatur]**
+- **Mengapa Dipilih:** Membandingkan paradigma konvolusi lokal CNN (U-Net) dengan atensi global Transformer.
+- **Pertanyaan Penelitian yang Dijawab:** Apakah *self-attention* global lebih unggul dalam menyegmentasikan sebaran asap tipis?
+- **Kelemahan dan Risiko:** Butuh lebih banyak data latih dan memori VRAM bisa melampaui 6–8 GB bila patch terlalu besar.
 - **Lokasi Kode:** Direncanakan di `model/segformer.py` (**BELUM ADA**).
 
 ### 6. Heuristik Smoke-to-Source (Komponen D)
-- **Penjelasan Sederhana:** Algoritma berbasis aturan fisis dan geometri vektor (bukan deep learning). Algoritma menghitung arah pergerakan gumpalan asap dari frame berturut-turut, memadukannya dengan vektor angin 10 meter untuk membentuk corong proyeksi arah hulu (*upwind sector*), lalu memeringkat titik panas (hotspot FIRMS) berdasarkan jarak, deviasi sudut, dan daya radiasi api (*fire radiative power* / FRP). **[Usulan desain]**
-- **Mengapa Dipilih:** Memberikan informasi yang langsung dapat ditindaklanjuti oleh relawan dan satgas pemadam karhutla untuk menemukan asal mula api di hulu asap, bukan sekadar melihat polusi asap di hilir.
-- **Pertanyaan Penelitian yang Dijawab:** Apakah perangkingan berbasis vektor hulu mampu mengungguli metode sederhana seperti memilih titik panas yang paling dekat dengan pusat massa asap (*nearest distance*) atau pemilihan acak?
-- **Kelemahan dan Risiko:** Sangat bergantung pada kualitas data kecepatan angin dan keakuratan segmentasi tepi batas asap; bersifat heuristik empiris yang bobot parameternya harus diuji secara terpisah (*ablation study*).
-- **Lokasi Kode:** Direncanakan di `pipeline/smoke_to_source.py` (**BELUM ADA**).
+- **Penjelasan Sederhana:** Algoritma fisis-geometris (bukan *deep learning*) yang menghitung gerak asap, memadukannya dengan vektor angin 10 m untuk proyeksi kerucut hulu (*upwind sector*), lalu memeringkat titik panas FIRMS berdasarkan jarak, deviasi sudut, dan FRP. **[Usulan desain]**
+- **Pertanyaan Penelitian yang Dijawab:** Apakah perangkingan berbasis vektor hulu mengungguli metode pemilihan titik panas terdekat (*nearest distance*) atau acak?
+- **Kelemahan dan Risiko:** Bergantung pada akurasi angin 10 m dan tepi batas segmentasi asap.
+- **Lokasi Kode:** Spesifikasi terkunci di `docs/DESAIN_TITIK_PANAS_HULU.md`; implementasi di `pipeline/smoke_to_source.py` (**BELUM ADA**).
 
 ---
 
-## 4. Istilah Penting untuk Pemula Telekomunikasi
+## 13. Urutan Belajar yang Disarankan dan Soal Latihan
+
+Pelajari berkas proyek secara bertahap dengan tiga pertanyaan latihan mandiri di tiap langkah:
+
+### Langkah 1: Memahami Masalah, Batasan, dan Kebutuhan Sistem
+- **Berkas yang dibaca:** `Tujuan.md` dan `PRD.md`.
+- **Apa yang dicari:** Alasan fokus pada asap & hulu asap, pengguna sasaran (relawan/satgas), batas VRAM 6–8 GB, dan kriteria penerimaan FR-M serta FR-S.
+- **3 Pertanyaan Latihan:**
+  1. Mengapa proyek Upwind mewajibkan pelaporan hasil evaluasi model sebagai rata-rata dan simpangan baku dari minimal tiga *seed* pengacakan?
+  2. Apa alasan utama di balik aturan bahwa produk sebaran asap BMKG dilarang digunakan langsung sebagai label pelatihan model Upwind?
+  3. Mengapa kebutuhan latensi sistem (NFR1) menetapkan batas maksimal 60 menit dari saat satelit memotret bumi hingga hasil tampil di dasbor?
+
+### Langkah 2: Memahami Pemisahan Lapisan dan Batas Kontrak Data
+- **Berkas yang dibaca:** `ARSITEKTUR.md` dan `docs/KONTRAK_DATA.md`.
+- **Apa yang dicari:** Arsitektur 3-lapisan, larangan melintasi lapisan, dan struktur `SmokeFrame`, `Hotspot`, `WindSample`, `RankedSource`, `SystemStatus`.
+- **3 Pertanyaan Latihan:**
+  1. Mengapa seluruh penanda waktu (*timestamp*) di dalam sistem wajib disimpan dalam zona waktu UTC dan hanya dikonversi ke WIB/WITA saat ditampilkan di layar web?
+  2. Apa fungsi bidang `is_mock` pada kontrak data, dan mengapa keberadaannya sangat krusial bagi kejujuran laporan ilmiah?
+  3. Bagaimana kontrak data menangani situasi ketika pergerakan asap (*motion*) tidak dapat dihitung karena bingkai citra sebelumnya hilang?
+
+### Langkah 3: Memahami Akses Data dan Pembacaan Biner Satelit
+- **Berkas yang dibaca:** `pipeline/config.py` dan `pipeline/hsd_header.py`.
+- **Apa yang dicari:** Pengaturan `DATA_ROOT` lewat `.env`, penguraian blok header HSD 1–7, dan pembacaan koefisien kalibrasi dari biner tanpa pustaka berat.
+- **3 Pertanyaan Latihan:**
+  1. Mengapa kunci API atau token akses layanan (seperti NASA FIRMS `MAP_KEY`) dilarang keras ditulis langsung (*hardcoded*) di dalam skrip kode?
+  2. Blok header HSD nomor berapa yang menyimpan parameter sudut pemindaian dan informasi proyeksi geosentrik bumi?
+  3. Mengapa penanganan data mentah satelit diarahkan ke partisi `D:\upwind_data` dan bukan di dalam direktori proyek partisi `C:`?
+
+### Langkah 4: Memahami Fisika Pengolahan Citra Satelit dan Kalibrasi
+- **Berkas yang dibaca:** `pipeline/olah_himawari_fm1.py`.
+- **Apa yang dicari:** Fungsi `tb_ir` (inversi Planck), `potong_lalo` (lintang/bujur ke line/col), dan perbedaan perlakuan kanal optik vs termal.
+- **3 Pertanyaan Latihan:**
+  1. Mengapa kanal inframerah gelombang menengah B07 (3,9 µm) mengalami gangguan (*kontaminasi radiasi matahari*) bila digunakan untuk deteksi titik api pada siang hari bolong?
+  2. Apa yang terjadi pada gambar hasil render komposit RGB jika tiap kanal warna direntangkan (*contrast stretching*) secara terpisah tanpa peregangan bersama?
+  3. Mengapa arah sumbu vertikal $y$ pada proyeksi satelit geostasioner Himawari terbalik terhadap sumbu garis lintang geografis bumi?
+
+### Langkah 5: Memahami Penyusunan Tensor Dataset dan Validasi Integritas
+- **Berkas yang dibaca:** `pipeline/pembuat_dataset.py`, `eval/uji_dataset_p3a.py`, dan `eval/test_split_integrity.py`.
+- **Apa yang dicari:** Resampling `Image.BOX` vs `Image.BILINEAR`, penyusunan tensor $(15, 256, 256)$, dan pencegahan kebocoran data per kejadian.
+- **3 Pertanyaan Latihan:**
+  1. Jika terdapat 8 adegan pilot, 6 patch per adegan di Kalteng, dan 8 patch per adegan di Riau, mengapa total berkas `.npz` yang terbentuk persis 112 berkas?
+  2. Mengapa slot waktu $t_{-20}$ menit dilewati dan digantikan oleh tumpukan kanal pada waktu $t_0, t_{-10}, t_{-30},$ dan $t_{-40}$ menit?
+  3. Mengapa kebocoran data (*data leakage*) pada citra satelit deret waktu tidak dapat dicegah hanya dengan mengocok (*random shuffle*) petak patch secara acak?
+
+### Langkah 6: Memahami Antarmuka Web dan Simulasi Data
+- **Berkas yang dibaca:** `mock/generate_mock_data.py` dan `web/src/types.ts`.
+- **Apa yang dicari:** Kesesuaian antarmuka TypeScript dengan kontrak data serta simulasi gumpalan asap elips, angin, dan malam hari.
+- **3 Pertanyaan Latihan:**
+  1. Komponen visual apa di antarmuka web dasbor yang akan muncul ketika properti `is_mock: true` terdeteksi pada berkas data?
+  2. Bagaimana antarmuka web membedakan tampilan antara kondisi data normal, data yang mengalami keterlambatan (*stale* > 60 menit), dan kondisi malam hari tanpa pembaruan asap?
+  3. Mengapa dasbor web menyajikan visualisasi probabilitas asap dalam bentuk berkas citra PNG transparan yang ditumpangkan (*overlay*) di atas peta Leaflet, dan bukan mengirim larik angka biner mentah ke peramban?
+
+---
+
+## 14. Daftar Hal yang Belum Diverifikasi atau Masih Terbuka
+
+1. **Kesetaraan Kalibrasi Radiometrik Antara Sensor Himawari-8 dan Himawari-9:**
+   Dataset menggabungkan arsip 2019 (H8) dan operasional 2026 (H9). Kesetaraan koefisien kalibrasi absolut antar-sensor (*cross-calibration drift*) belum diverifikasi secara radiometrik. **[Asumsi]**
+2. **Ketersediaan Resolusi Pita Merah (B03) pada Arsip AWS:**
+   Pada `noaa-himawari8`, B03 tersedia pada `R05`, `R10`, dan `R20`; pada `noaa-himawari9`, B03 hanya disediakan pada `R05`. Dampak perbedaan *resampling* (`Image.BOX` untuk H9 R05 vs `Image.BILINEAR` untuk H8 R10/R20) terhadap akurasi model penuh belum diuji secara empiris. **[Literatur]**
+3. **Aksesibilitas dan Stabilitas Sumber Titik Panas Near-Real-Time:**
+   Ketergantungan pada NASA FIRMS API (`FIRMS_MAP_KEY`), kuota unduhan, serta latensi orbit satelit kutub (S-NPP / NOAA-20 VIIRS yang hanya melintas 1–2 kali per hari) menjadi faktor pembatas pelacakan seketika. **[Asumsi]**
+4. **Lisensi dan Batasan Kuota Prakiraan Angin Open-Meteo:**
+   Open-Meteo mensyaratkan atribusi **CC BY 4.0** dan memiliki *rate limit* per jam; *caching* lokal otomatis dan cadangan reanalisis ERA5-Land dari ECMWF CDS belum diintegrasikan ke kode produksi. **[Literatur]**
+5. **Temuan Audit Dataset Eksternal (SmokeViz):**
+   Audit langsung pada sampel SmokeViz (NeurIPS 2025) membuktikan: (a) hanya RGB 3-kanal tanpa kanal termal/temporal, (b) tanpa georeferensi EPSG, (c) label poligon 3 kelas (*Heavy, Medium, Light*) pada vegetasi Amerika Utara (GOES-16 ABI), dan (d) nilai piksel sudah mengalami *per-patch min-max stretch*. Hasil Fase 1b E2–E3 mengonfirmasi adanya *domain shift* kuat pada statistik Batch Normalization antar-sensor. **[Terukur]**
+6. **Kalibrasi Ambang Batas Topeng Awan Dingin Tropis:**
+   Ambang $T_{B13} < 265\ \text{K}$ adalah aturan awal; awan sirus tipis tropis yang bertemperatur relatif hangat ($265\text{–}273\ \text{K}$) namun menyerupai asap tipis belum dievaluasi toleransinya secara kuantitatif. **[Usulan desain]**
+
+---
+
+## 15. Glosarium: Istilah Penting untuk Pemula Telekomunikasi
 
 1. **Reflektansi (Albedo):**
-   Rasio perbandingan antara intensitas radiasi matahari yang dipantulkan oleh permukaan bumi kembali ke sensor satelit terhadap total radiasi matahari yang datang. Nilainya dinormalisasi antara 0,0 (menyerap seluruh cahaya / gelap sempurna) hingga 1,0 (memantulkan seluruh cahaya / putih cemerlang). Pada kanal optik (B01-B04), asap karhutla memiliki reflektansi sedang, sedangkan awan tebal memiliki reflektansi sangat tinggi. **[Literatur]**
+   Rasio perbandingan antara intensitas radiasi matahari yang dipantulkan oleh permukaan bumi kembali ke sensor satelit terhadap total radiasi matahari yang datang. Nilainya dinormalisasi antara 0,0 (menyerap seluruh cahaya / gelap sempurna) hingga 1,0 (memantulkan seluruh cahaya / putih cemerlang). Pada kanal optik (B01–B04), asap karhutla memiliki reflektansi sedang, sedangkan awan tebal memiliki reflektansi sangat tinggi. **[Literatur]**
 2. **Brightness Temperature (Suhu Kecerahan - TB):**
    Temperatur ekuivalen suatu benda hitam sempurna (*blackbody*) dalam satuan Kelvin ($K$) yang akan memancarkan jumlah radiasi termal yang sama pada panjang gelombang tertentu, dihitung menggunakan pembalikan persamaan Planck:
    $$T_B = \frac{h \cdot c}{k \cdot \lambda \cdot \ln\left(\frac{2 \cdot h \cdot c^2}{\lambda^5 \cdot L_\lambda} + 1\right)}$$
@@ -218,319 +882,6 @@ Alur pemrosesan data Upwind dirancang mengikuti prinsip modularitas: lapisan pen
    - *Recall (Sensitivitas):* Dari seluruh piksel asap asli yang ada di lapangan, berapa persen yang berhasil ditemukan oleh model? $\text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}$.
    - *F1-Score (Dice Coefficient):* Nilai rata-rata harmonik antara Presisi dan Recall: $\text{F1} = 2 \cdot \frac{\text{Presisi} \cdot \text{Recall}}{\text{Presisi} + \text{Recall}}$.
 7. **Pembagian per Hari (Split by Day) dan Bahaya Kebocoran Data (*Data Leakage*):**
-   Aturan bahwa seluruh potongan adegan yang diambil pada **tanggal kalender yang sama** wajib diletakkan pada kelompok yang sama (semua masuk set latih ATAU semua masuk set uji). Bila potongan pada jam 03:00 UTC dimasukkan ke set latih dan potongan pada jam 04:00 UTC pada hari yang sama dimasukkan ke set uji, model akan "menyontek" pola cuaca, awan, dan bentuk gumpalan asap yang hampir identik. Ini disebut kebocoran data (*data leakage*), yang menyebabkan metrik evaluasi tampak tinggi di atas kertas namun gagal total saat diuji pada hari baru di dunia nyata. **[Literatur]**
+   Aturan bahwa seluruh potongan adegan yang diambil pada **tanggal kalender yang sama** wajib diletakkan pada kelompok yang sama (semua masuk set latih ATAU semua masuk set uji; di `eval/test_split_integrity.py` diperkuat menjadi pengelompokan per kejadian dengan jarak $\le 3$ hari kalender). Bila potongan pada jam 03:00 UTC dimasukkan ke set latih dan potongan pada jam 04:00 UTC pada hari yang sama dimasukkan ke set uji, model akan "menyontek" pola cuaca, awan, dan bentuk gumpalan asap yang hampir identik. Ini disebut kebocoran data (*data leakage*), yang menyebabkan metrik evaluasi tampak tinggi di atas kertas namun gagal total saat diuji pada hari baru di dunia nyata. **[Literatur]**
 8. **Seed (Bilangan Pengacak Awal) dan Reproduksibilitas:**
-   Nilai angka awal yang diberikan kepada pembangkit bilangan acak komputer (*pseudo-random number generator*) saat menginisialisasi bobot jaringan saraf tiruan atau mengocok urutan data. Dengan menetapkan nilai *seed* yang sama (misal *seed* 42), seluruh hasil eksperimen, bobot, dan kurva pelatihan dapat diulang (*reproduced*) secara identik oleh peneliti lain. Standar proyek Upwind mewajibkan pelaporan hasil sebagai rata-rata dan simpangan baku dari minimal tiga seed berbeda (misal seed 42, 43, 44). **[Usulan desain]**
-
----
-
-## 5. Status Pekerjaan Proyek
-
-### (a) Tabel Pekerjaan yang SUDAH DIBUAT
-
-Disusun dari riwayat resmi `Changelog.md` dan `git log` pada repositori `origin/main`:
-
-| Fase | Ringkasan Hasil Pekerjaan | Berkas yang Terlibat | Hash Commit |
-| :---: | :--- | :--- | :---: |
-| **Pra-P0** | Perubahan arah proyek mengikuti arahan dosen pembimbing menjadi segmentasi asap Himawari dan peringatan hulu asap. | `Tujuan.md` | Inisial |
-| **P0** | Perumusan dokumen fondasi, spesifikasi kebutuhan PRD, dokumen arsitektur 3-lapisan, dan kontrak data awal. | `PRD.md`, `ARSITEKTUR.md`, `Agents.md`, `docs/KONTRAK_DATA.md` | Inisial / `84aa0b9` |
-| **P1** | Pembangunan antarmuka web dasbor interaktif (React + Leaflet), generator data tiruan, penanganan skenario data basi/malam, dan uji responsif ponsel/desktop. | `web/src/*`, `mock/generate_mock_data.py`, `docs/tangkapan/*` | `04bd5fc`, `9e09f79` |
-| **P2** | Audit data satelit Himawari AWS, verifikasi struktur biner HSD, perbaikan rumus radiometrik TB Kelvin, dan renderer adegan kotak Kalteng & Riau dengan batas pantai 10 m. | `pipeline/hsd_header.py`, `pipeline/olah_himawari_fm1.py`, `pipeline/kotak_fm1.py` | `11c268e`, `9e3fac8`, `13191df` |
-| **P2** | Penyelesaian uji kelayakan asap FM-1 (skor kelayakan visual 8/10 oleh pengguna); verifikasi ketersediaan data FIRMS dan atribusi Open-Meteo; penyusunan protokol anotasi QGIS. | `docs/PROTOKOL_ANOTASI.md`, `pipeline/pipeline_h9.py`, `pipeline/siapkan_anotasi.py`, `data_real/*` | `0986f42`, `a3063c4` |
-| **P2** | Audit skrip unduhan pilot, penyesuaian jadwal housekeeping JMA, verifikasi 3.396 titik panas Kalteng pada FIRMS, dan perumusan grid bersama 1 km. | `pipeline/unduh_pilot_8_adegan.py`, `pipeline/unduh_hotspot_firms.py` | `0e7dee8`, `1aa6ca6` |
-| **P2** | Pengunduhan lengkap 135 berkas data Himawari untuk 8 adegan pilot (4,19 GB) dengan kecocokan ukuran 100%; perenderan 16 komposit RGB visual adegan ke `docs/adegan/`. | `pipeline/render_adegan.py`, `docs/adegan/*.png` | `f18e34c` |
-| **P3a** | Pembuat dataset tanpa label: 112 potongan 256×256 (15 kanal) tersimpan di `D:\upwind_data\dataset_p3a`; bentuk tumpukan (15, 256, 256) terverifikasi identik antara H8 dan H9; uji integritas pemisahan data per hari lolos. | `pipeline/pembuat_dataset.py`, `eval/test_split_integrity.py`, `eval/uji_dataset_p3a.py` | `264c250` |
-
----
-
-### (b) Tabel Pekerjaan yang AKAN DIBUAT dan Prasyarat
-
-> [!CAUTION]
-> **Peringatan Ilmiah Batasan Data:** Saat ini pembagian latih/uji (*train/test split*) **belum dikunci**, dan dataset pilot **hanya memiliki empat hari kejadian asap** (5, 12, 14 September 2019, dan 23 Oktober 2026). Jumlah ini sangat terbatas dan **belum mencukupi untuk mendukung klaim kesimpulan performa akhir model**. Diperlukan penambahan hari asap dan penyelesaian anotasi sebelum klaim ilmiah dapat dipublikasikan. **[Asumsi]**
-
-| Rencana Fase | Tugas Teknis yang Akan Dibuat | Prasyarat yang Menunggu Pengguna | Pihak yang Bertindak |
-| :---: | :--- | :--- | :---: |
-| **P2/P3** | Verifikasi visual adegan komposit terhadap data pembanding eksternal. | **Menunggu Pengguna:** Membuka NASA Worldview dan membandingkan 16 gambar di `docs/adegan/` untuk tanggal 5, 12, 14 Sep 2019, 15 Okt 2019, 15 Jan 2019, dan 23 Okt 2026. | Pengguna |
-| **P3b** | Instalasi perangkat lunak GIS dan pelaksanaan anotasi ground-truth. | **Menunggu Pengguna:** Menginstal QGIS pada komputer lokal dan melakukan anotasi percobaan poligon asap bersama 1 rekan penganotasi (2 orang) pada 3 adegan uji untuk mengukur kesepakatan IoU $\ge 0.70$. | Pengguna (dibantu panduan `docs/PROTOKOL_ANOTASI.md`) |
-| **P3b** | Pengayaan variasi kejadian asap karhutla pada dataset. | **Menunggu Pengguna:** Menentukan hari-hari kejadian asap tambahan dari catatan historis karhutla (misal puncak karhutla Oktober 2015 atau Agustus 2019) untuk memperbanyak sampel data latih. | Pengguna & Agen Data |
-| **P3** | Persetujuan formal fase P3 untuk memulai tahap pemodelan. | **Menunggu Pengguna:** Memberikan persetujuan tertulis (*sign-off*) untuk melangkah ke pelatihan model AI setelah anotasi awal siap. | Pengguna |
-| **P3c** | Pembuatan dan evaluasi model acuan dasar B1 dan B2. | Tersedianya label biner hasil konversi GeoJSON anotasi QGIS. | Agen Model |
-| **P3d** | Pembangunan dan pelatihan arsitektur U-Net satu frame dan multi-frame (15 kanal) dengan 3 seed. | Model acuan dasar B1 dan B2 telah memiliki metrik angka evaluasi resmi. | Agen Model |
-| **P4** | Implementasi algoritma Smoke-to-Source dan evaluasi perbandingan terhadap *nearest distance*. | Model segmentasi asap menghasilkan keluaran mask probabilitas yang stabil. | Agen Smoke-to-Source |
-| **P5** | Integrasi end-to-end pipa data asli ke dasbor web dan pengukuran latensi pemrosesan. | Model AI dan skrip smoke-to-source selesai diuji. | Agen Web & Agen Data |
-
----
-
-## 6. Urutan Belajar yang Disarankan untuk Mahasiswa D3
-
-Agar proses belajar terstruktur dan tidak membingungkan, pelajari berkas proyek sesuai urutan logis berikut. Setiap tahapan dilengkapi dengan fokus pencarian dan tiga pertanyaan latihan mandiri:
-
-### Langkah 1: Memahami Masalah, Batasan, dan Kebutuhan Sistem
-- **Berkas yang dibaca:** [`Tujuan.md`](file:///C:/Users/ADMIN/upwind_proj/Tujuan.md) dan [`PRD.md`](file:///C:/Users/ADMIN/upwind_proj/PRD.md).
-- **Apa yang dicari di dalamnya:**
-  - Mengapa proyek ini fokus pada asap karhutla dan arah hulu (*smoke-to-source*), bukan prediksi pergerakan api?
-  - Siapa pengguna utama sistem (relawan dan tim satgas darat) dan bagaimana batas komputasi perangkat laptop (6–8 GB VRAM)?
-  - Apa saja kriteria penerimaan FR-M (kebutuhan model AI) dan FR-S (kebutuhan pelacakan hulu asap)?
-- **3 Pertanyaan Latihan:**
-  1. Mengapa proyek Upwind membatasi pelaporan hasil evaluasi model sebagai rata-rata dan simpangan baku dari minimal tiga *seed* pengacakan?
-  2. Apa alasan utama di balik aturan bahwa produk sebaran asap BMKG dilarang digunakan langsung sebagai label pelatihan model Upwind?
-  3. Mengapa kebutuhan latensi sistem (NFR1) menetapkan batas maksimal 60 menit dari saat satelit memotret bumi hingga hasil tampil di dasbor?
-
-### Langkah 2: Memahami Pemisahan Lapisan dan Batas Kontrak Data
-- **Berkas yang dibaca:** [`ARSITEKTUR.md`](file:///C:/Users/ADMIN/upwind_proj/ARSITEKTUR.md) dan [`docs/KONTRAK_DATA.md`](file:///C:/Users/ADMIN/upwind_proj/docs/KONTRAK_DATA.md).
-- **Apa yang dicari di dalamnya:**
-  - Konsep arsitektur 3-lapisan (Pengolahan Citra, Model AI, dan Web Dasbor).
-  - Mengapa antarmuka web dilarang menghitung segmentasi dan model AI dilarang mengunduh data mentah secara langsung (*separation of concerns*)?
-  - Struktur data JSON untuk `SmokeFrame`, `Hotspot`, `WindSample`, `RankedSource`, dan `SystemStatus`.
-- **3 Pertanyaan Latihan:**
-  1. Mengapa seluruh penanda waktu (*timestamp*) di dalam sistem wajib disimpan dalam zona waktu UTC dan hanya dikonversi ke WIB/WITA saat ditampilkan di layar web?
-  2. Apa fungsi bidang `is_mock` pada kontrak data, dan mengapa keberadaannya sangat krusial bagi kejujuran laporan ilmiah?
-  3. Bagaimana kontrak data menangani situasi ketika pergerakan asap (*motion*) tidak dapat dihitung karena bingkai citra sebelumnya hilang?
-
-### Langkah 3: Memahami Akses Data dan Pembacaan Biner Satelit
-- **Berkas yang dibaca:** [`pipeline/config.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/config.py) dan [`pipeline/hsd_header.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/hsd_header.py).
-- **Apa yang dicari di dalamnya:**
-  - Bagaimana skrip Python membaca variabel lingkungan `.env` untuk mengarahkan penyimpanan data mentah ke drive eksternal `D:\upwind_data`?
-  - Bagaimana berkas biner Himawari Standard Data (HSD) disusun ke dalam blok-blok header (Header 1 hingga Header 7)?
-  - Bagaimana koefisien kalibrasi radiometrik dibaca langsung dari biner berkas tanpa menggunakan pustaka pihak ketiga yang berat?
-- **3 Pertanyaan Latihan:**
-  1. Mengapa kunci API atau token akses layanan (seperti NASA FIRMS MAP_KEY) dilarang keras ditulis langsung (*hardcoded*) di dalam skrip kode?
-  2. Blok header HSD nomor berapa yang menyimpan parameter sudut pemindaian dan informasi proyeksi geosentrik bumi?
-  3. Mengapa penanganan data mentah satelit diarahkan ke partisi `D:\upwind_data` dan bukan di dalam direktori proyek partisi `C:`?
-
-### Langkah 4: Memahami Fisika Pengolahan Citra Satelit dan Kalibrasi
-- **Berkas yang dibaca:** [`pipeline/olah_himawari_fm1.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/olah_himawari_fm1.py).
-- **Apa yang dicari di dalamnya:**
-  - Fungsi `tb_ir`: bagaimana persamaan inversi Planck mengubah radiansi inframerah kanal B07 dan B13 menjadi temperatur kecerahan (Kelvin).
-  - Fungsi `potong_lalo`: bagaimana koordinat garis lintang dan garis bujur (*latitude/longitude*) diubah menjadi indeks koordinat piksel baris dan kolom (*line/column*) pada proyeksi geostasioner bumi.
-  - Perbedaan perlakuan antara kanal optik pantulan siang hari dan kanal termal emisi radiasi bumi.
-- **3 Pertanyaan Latihan:**
-  1. Mengapa kanal inframerah gelombang menengah B07 (3,9 µm) mengalami gangguan (*kontaminasi radiasi matahari*) bila digunakan untuk deteksi titik api pada siang hari bolong?
-  2. Apa yang terjadi pada gambar hasil render komposit RGB jika tiap kanal warna direntangkan (*contrast stretching*) secara terpisah tanpa peregangan bersama?
-  3. Mengapa arah sumbu vertikal $y$ pada proyeksi satelit geostasioner Himawari terbalik نسبت ke sumbu garis lintang geografis bumi?
-
-### Langkah 5: Memahami Penyusunan Tensor Dataset dan Validasi Integritas
-- **Berkas yang dibaca:** [`pipeline/pembuat_dataset.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/pembuat_dataset.py), [`eval/uji_dataset_p3a.py`](file:///C:/Users/ADMIN/upwind_proj/eval/uji_dataset_p3a.py), dan [`eval/test_split_integrity.py`](file:///C:/Users/ADMIN/upwind_proj/eval/test_split_integrity.py).
-- **Apa yang dicari di dalamnya:**
-  - Mengapa kanal B03 Himawari-9 yang beresolusi 0,5 km diolah dengan metode *area-averaging*, sedangkan kanal 2 km diolah dengan *bilinear* saat disetarakan ke grid 1 km?
-  - Bagaimana larik matriks NumPy disusun menjadi bentuk dimensi $(15, 256, 256)$ pada format `.npz`?
-  - Bagaimana skrip pengujian memverifikasi bahwa tidak ada tanggal kalender yang sama yang terbelah ke dalam set latih dan set uji?
-- **3 Pertanyaan Latihan:**
-  1. Jika terdapat 8 adegan pilot, 6 patch per adegan di Kalteng, dan 8 patch per adegan di Riau, mengapa total berkas `.npz` yang terbentuk persis 112 berkas?
-  2. Mengapa slot waktu $t-20$ menit dilewati dan digantikan oleh tumpukan kanal pada waktu $t_0, t-10, t-30,$ dan $t-40$ menit?
-  3. Mengapa kebocoran data (*data leakage*) pada citra satelit deret waktu tidak dapat dicegah hanya dengan mengocok (*random shuffle*) petak patch secara acak?
-
-### Langkah 6: Memahami Antarmuka Web dan Simulasi Data
-- **Berkas yang dibaca:** [`mock/generate_mock_data.py`](file:///C:/Users/ADMIN/upwind_proj/mock/generate_mock_data.py) dan [`web/src/types.ts`](file:///C:/Users/ADMIN/upwind_proj/web/src/types.ts).
-- **Apa yang dicari di dalamnya:**
-  - Bagaimana struktur antarmuka TypeScript mencerminkan secara persis kontrak data yang didefinisikan pada dokumen arsitektur.
-  - Bagaimana generator data tiruan mensimulasikan gumpalan asap elips parametrik, pergeseran koordinat akibat angin, dan penanda kondisi malam hari.
-- **3 Pertanyaan Latihan:**
-  1. Komponen visual apa di antarmuka web dasbor yang akan muncul ketika properti `is_mock: true` terdeteksi pada berkas data?
-  2. Bagaimana antarmuka web membedakan tampilan antara kondisi data normal, data yang mengalami keterlambatan (*stale* > 60 menit), dan kondisi malam hari tanpa pembaruan asap?
-  3. Mengapa dasbor web menyajikan visualisasi probabilitas asap dalam bentuk berkas citra PNG transparan yang ditumpangkan (*overlay*) di atas peta Leaflet, dan bukan mengirim larik angka biner mentah ke peramban?
-
----
-
-## 7. Daftar Hal yang Belum Diverifikasi atau Masih Terbuka
-
-Dokumen ini mencatat secara jujur beberapa hal teknis yang belum dapat dipastikan secara tuntas dalam basis kode saat ini dan memerlukan verifikasi lebih lanjut pada tahap berikutnya:
-
-1. **Kesetaraan Kalibrasi Radiometrik Antara Sensor Himawari-8 dan Himawari-9:**
-   Dataset proyek menggabungkan citra arsip tahun 2019 (Himawari-8) dengan citra operasional tahun 2026 (Himawari-9). Meskipun kedua instrumen memiliki spesifikasi kanal AHI yang serupa, kesetaraan koefisien kalibrasi absolut antar-sensor (*cross-calibration drift*) belum diverifikasi secara radiometrik. Perlu dipastikan apakah model yang dilatih pada data H8 2019 dapat langsung inferensi pada data H9 2026 tanpa pergeseran distribusi nilai (*domain shift*). **[Asumsi]**
-2. **Ketersediaan Resolusi Pita Merah (B03) pada Arsip AWS:**
-   Berdasarkan verifikasi struktur berkas di AWS S3, kanal B03 pada Himawari-8 memiliki pilihan resolusi spasial R05 (0,5 km), R10 (1 km), dan R20 (2 km). Namun pada bucket `noaa-himawari9`, kanal B03 hanya disediakan pada resolusi tertinggi R05 (0,5 km per segmen). Penyetaraan grid 1 km saat ini menggunakan *area-averaging* untuk H9 R05 dan interpolasi *bilinear* untuk H8 R10; dampak perbedaan metode resampling ini terhadap akurasi model belum diuji secara empiris. **[Literatur]**
-3. **Aksesibilitas dan Stabilitas Sumber Titik Panas Near-Real-Time:**
-   Integrasi titik panas saat ini bergantung pada layanan NASA FIRMS API. Ketersediaan kunci API pengguna (*FIRMS MAP_KEY*), kuota batas unduhan harian, serta latensi waktu edar satelit kutub orbit rendah (S-NPP / NOAA-20 VIIRS yang hanya melintas 1–2 kali per hari pada suatu wilayah) menjadi faktor pembatas utama dalam pelacakan titik panas seketika (*near-real-time*). **[Asumsi]**
-4. **Lisensi dan Batasan Kuota Penggunaan Prakiraan Angin Open-Meteo:**
-   Pipeline real-time saat ini menggunakan layanan Open-Meteo untuk komponen angin 10 meter ($u, v$). Layanan ini mensyaratkan atribusi lisensi CC BY 4.0 dan memiliki batasan panggilan per jam (*rate limit*). Kebijakan *caching* lokal dan opsi cadangan reanalisis (seperti ERA5-Land dari ECMWF CDS) untuk analisis retrospektif belum diintegrasikan secara otomatis. **[Literatur]**
-5. **Relevansi Dataset Pembanding Eksternal (SmokeViz) dan Temuan Audit:**
-   Audit langsung terhadap sampel SmokeViz (NeurIPS 2025) di `D:\smokeviz_sampel` membuktikan beberapa ketidakcocokan mendasar dengan arsitektur Upwind:
-   - Format data: Hanya berupa komposit RGB 3-kanal tanpa kanal inframerah termal (B07/B13) dan tanpa dimensi temporal ($t_0, t-10, t-30, t-40$). **[Literatur]**
-   - Metadata: Tidak memiliki georeferensi spasial (koordinat EPSG) dan nama berkas tidak menyandikan waktu atau posisi satelit.
-   - Label: Label anotasi berupa poligon kasar 3 tingkat kepadatan (Heavy, Medium, Light) pada vegetasi Amerika Utara (GOES-16 ABI), berbeda nyata dengan dinamika asap gambut tropis Indonesia.
-   - Normalisasi: Nilai pikselnya telah mengalami peregangan kontras lokal per potongan (*per-patch min-max stretch*), bukan skala fisik global. **[Asumsi]** bahwa transfer domain tanpa kalibrasi spektral akan efektif kini digugurkan; SmokeViz hanya layak digunakan sebagai baseline arsitektur spasial RGB pembanding (bukan sumber bobot transfer domain langsung).
-6. **Kalibrasi Ambang Batas Topeng Awan Dingin Tropis:**
-   Ambang batas TB13 < 265 K saat ini ditetapkan sebagai aturan heuristik desain awal. Karakteristik awan sirus tipis (*cirrus*) di atmosfer tropis Indonesia yang sering kali bertemperatur relatif hangat (265 K - 273 K) namun tetap membingungkan deteksi visual asap belum dievaluasi batas toleransinya secara kuantitatif. **[Usulan desain]**
-
----
-
-## 8. Pelajaran Penting: Bahaya Normalisasi per Potongan (*Per-Patch Normalization*)
-
-Salah satu temuan penting dari audit SmokeViz dan perbaikan dataset P3a Upwind adalah bahaya penggunaan normalisasi per potongan (*per-patch contrast stretching* / *local min-max*).
-
-### Mengapa Normalisasi per Potongan Berbahaya untuk Segmentasi Satelit?
-1. **Kehilangan Makna Fisis Absolut**:
-   - Citra satelit cuaca geostasioner mengukur besaran fisis nyata: albedo reflektansi surya ($0.0 - 1.0$) dan temperatur kecerahan Kelvin ($200\text{ K} - 330\text{ K}$).
-   - Bila setiap potongan $256 \times 256$ direntangkan secara independen dengan $\frac{x - \min(x)}{\max(x) - \min(x)}$:
-     - Potongan yang berisi laut tenang bersih (nilai albedo rendah dan variasi sempit) akan "dipaksa" merentang dari 0 ke 1, sehingga noise sensor yang sangat halus tampak seperti pola kontras tinggi yang membingungkan model.
-     - Potongan yang sepenuhnya tertutup asap pekat tebal akan kehilangan informasi bahwa wilayah tersebut memiliki albedo tinggi yang seragam.
-2. **Artefak Jahitan pada Rekonstruksi Mosaik (*Seamline Artifacts*)**:
-   - Saat inferensi operasional, citra satu pulau (misalnya Kalimantan Tengah $500 \times 700$ piksel) dipotong menjadi petak-petak $256 \times 256$ dengan tumpang tindih (*overlap*).
-   - Jika model dilatih pada data yang dinormalisasi per potongan, probabilitas prediksi di batas potongan tidak akan bersambung mulus karena skala kontras tiap petak berbeda-beda. Rekonstruksi mosaik penuh akan menghasilkan batas garis jahitan (*checkerboard effect*). **[Literatur]**
-3. **Prinsip Normalisasi Proyek Upwind**:
-   - Dataset P3a Upwind (`D:\upwind_data\dataset_p3a_fisik`) menyimpan **nilai fisik murni tanpa peregangan**: kanal optik B01–B04 dalam albedo reflektansi kalibrasi header HSD, dan kanal termal B07 & B13 dalam Kelvin. **[Usulan desain]**
-   - Normalisasi hanya dilakukan pada tahap *data loader* menggunakan parameter skalar global (rata-rata dan simpangan baku) yang dihitung **hanya dari kumpulan data latih** (*training set only*) untuk mencegah kebocoran data (*data leakage*). **[Usulan desain]**
-
-
----
-
-## 9. Rumus Abstrak Upwind (Bahan Belajar)
-
-Berkas ini bisa berdiri sendiri atau ditempel sebagai satu bab ke `PELAJARI.md`. Tiap bagian memuat rumus umum, artinya, bagaimana rumus itu dipakai di Upwind, dan jebakannya.
-
-Label yang dipakai: **[Literatur]** untuk rumus atau sifat baku, **[Asumsi]** untuk dugaan yang belum diuji, **[Usulan desain]** untuk keputusan proyek yang bukan standar.
-Angka Upwind di bawah berasal dari laporan `docs/laporan/` (PR #14 dan PR #15) dan belum direviu secara independen. Semua angka contoh abstrak sudah dicek dengan Python pada 7 Nov 2026.
-
-### 9.0 Notasi
-
-- Grid anotasi Kalimantan Tengah: $H = 460$ baris, $W = 640$ kolom, piksel $p = (r, c)$, himpunan semua piksel $\Omega$.
-- $A$, $B$: himpunan piksel asap menurut penganotasi A dan B. $G$: label acuan. $P$: prediksi (model atau ambang).
-- $|\cdot|$ = jumlah piksel. $\Omega_{sah}$ = piksel yang bukan luar bingkai (dan siang hari). Di Upwind $|\Omega_{sah}| = 294.400 - 7.680 = 286.720$.
-- $x(p)$ = nilai kanal di piksel $p$ (albedo tak berdimensi, atau TB13 dalam kelvin).
-
-### 9.1 Kesepakatan dua himpunan: IoU dan Dice
-
-$$\mathrm{IoU}(A,B) = \frac{|A \cap B|}{|A \cup B|}, \qquad \mathrm{Dice}(A,B) = \frac{2\,|A \cap B|}{|A| + |B|}$$
-
-Hubungan keduanya:
-
-$$\mathrm{Dice} = \frac{2\,\mathrm{IoU}}{1 + \mathrm{IoU}}, \qquad \mathrm{IoU} = \frac{\mathrm{Dice}}{2 - \mathrm{Dice}}$$
-
-Dice selalu $\ge$ IoU, kecuali keduanya 0 atau 1. Contoh dari A vs B: IoU 0,3354 / 0,4685 / 0,6557 berpadanan dengan Dice 0,5023 / 0,638 / 0,7921.
-
-**Batas atas akibat beda luas.** Bila satu himpunan berada penuh di dalam yang lain, $\mathrm{IoU} = |A|/|B|$. Secara umum:
-
-$$\mathrm{IoU}(A,B) \le \frac{\min(|A|,|B|)}{\max(|A|,|B|)}$$
-
-Bila B lebih luas $+62\%$, $+84\%$, $+27\%$ dari A (tafsiran: $|B|/|A| - 1$ [Asumsi]), IoU paling tinggi 0,617 / 0,543 / 0,787. IoU terukur 0,335 / 0,469 / 0,656 berada di bawah batas itu, jadi konsisten. Artinya sebagian ketidaksepakatan berasal dari **luas** (B konsisten lebih lebar), sebagian lagi dari **letak** batas.
-
-**Jebakan:** IoU simetris, jadi tidak memberi tahu siapa yang benar. IoU dua penganotasi bukan akurasi.
-
-### 9.2 Label konsensus dan kelas ragu [Usulan desain]
-
-Dua penganotasi menghasilkan empat kelas yang saling lepas pada $\Omega_{sah}$:
-
-| Kelas | Definisi |
-|---|---|
-| pasti (1) | $A \cap B$ |
-| hanya-A | $A \setminus B$ |
-| hanya-B | $B \setminus A$ |
-| 0 | bukan $A$ dan bukan $B$ |
-
-Label akhir: $L(p) = 1$ bila $p \in A \cap B$, $L(p) = 0$ bila $p$ di luar keduanya, dan $L(p) = 255$ (ragu) untuk sisanya. Piksel ragu sejati adalah beda simetris $A \triangle B = (A \setminus B) \cup (B \setminus A)$. Luar bingkai disimpan terpisah. Di eval/konsensus.py, kelas 255 juga mencakup piksel yang memuat fitur bertanda ragu, yaitu (a_ragu irisan mask_b) gabung (b_ragu irisan mask_a), sehingga "pasti" adalah irisan A dan B tanpa irisan ragu itu; serta jumlah piksel dengan label 255 yang bukan hanya-A dan bukan hanya-B dan bukan luar bingkai (yaitu 255 akibat fitur ragu di dalam A irisan B) adalah tepat 0 piksel pada ketiga adegan pilot (0, 0, 0).
-
-Pemeriksaan partisi: $|1| + |\text{hanya-A}| + |\text{hanya-B}| + |0| = |\Omega_{sah}|$. Contoh 5 Sep: $8.191 + 4.224 + 11.934 + 262.371 = 286.720$. Jumlah ragu sejati $= 4.224 + 11.934 = 16.158$.
-
-**Jebakan:** kelas 0 berarti "kedua penganotasi tidak menandai", bukan "pasti bukan asap". Kelas 0 bisa memuat awan dan asap yang terlewat.
-
-### 9.3 Dua skenario evaluasi
-
-Misalkan $G = \{L = 1\}$ dan $V = \{L \ne 255\}$, sehingga $G \subset V$.
-
-$$\mathrm{IoU}_{(i)} = \frac{|P \cap G|}{|P \cup G|} \ \text{(ragu dianggap bukan asap)}, \qquad \mathrm{IoU}_{(ii)} = \frac{|P \cap G \cap V|}{|(P \cup G) \cap V|} \ \text{(ragu diabaikan)}$$
-
-Karena $G \subset V$, pembilangnya sama dan penyebut (ii) $\le$ penyebut (i). Jadi **$\mathrm{IoU}_{(ii)} \ge \mathrm{IoU}_{(i)}$ selalu** untuk prediksi yang sama. Ini terlihat di semua angka baseline Otsu.
-
-**Jebakan:** $\mathrm{IoU}_{(ii)}$ adalah batas atas $\mathrm{IoU}_{(i)}$ untuk prediksi yang sama. Ia **bukan** batas atas kinerja model. Memakainya sebagai klaim kinerja menyesatkan karena piksel sulit sudah dibuang. Kedua skenario wajib dilaporkan bersama.
-
-### 9.4 Histogram per kelas
-
-Tepi bin $e_k = e_0 + k\Delta$, hitungan, probabilitas, dan densitas untuk kelas $K$:
-
-$$h_k = \bigl|\{p \in K : e_k \le x(p) < e_{k+1}\}\bigr|, \qquad p_k = \frac{h_k}{\sum_j h_j}, \qquad f_k = \frac{p_k}{\Delta}$$
-
-Bin tetap di Upwind [Usulan desain]: albedo $\Delta = 0{,}02$ pada $[0, 1)$ (50 bin ditambah satu bin overflow); TB13 $\Delta = 2$ K pada $[200, 330)$ (65 bin). Bin ditetapkan **sebelum** melihat hasil agar tidak disetel mengikuti data.
-
-Histogram dinormalisasi per kelas karena ukuran kelas sangat berbeda (kelas 1 sekitar 2,9% sampai 24% luas, kelas 0 sekitar 55% sampai 92%). Tanpa normalisasi, bentuk kelas kecil tak terlihat.
-
-**Fraksi piksel dingin** per kelas, dengan $\text{dingin} = \{TB_{13} < 265\ \mathrm{K}\}$:
-
-$$f_K^{dingin} = \frac{|K \cap \text{dingin}|}{|K|}$$
-
-Contoh hanya-B 14 Sep: $8.035 / 62.300 = 12{,}90\%$.
-
-### 9.5 Jarak Wasserstein-1 (W1) [Literatur]
-
-$$W_1(P,Q) = \inf_{\pi}\ \mathbb{E}_{(X,Y)\sim\pi}\,|X - Y| = \int_{-\infty}^{\infty} \lvert F_P(x) - F_Q(x)\rvert\,dx = \int_0^1 \lvert F_P^{-1}(u) - F_Q^{-1}(u)\rvert\,du$$
-
-Untuk dua sampel berukuran sama $n$ yang diurutkan: $W_1 = \frac{1}{n}\sum_{i=1}^{n} \lvert x_{(i)} - y_{(i)}\rvert$.
-
-Sifat penting:
-- Satuannya sama dengan data (albedo atau kelvin). "W1 TB13 = 4,2 K" berarti kira-kira bergeser 4,2 K.
-- Geser murni: $W_1(P, P+\delta) = |\delta|$. Dicek numerik: geser 0,7 memberi 0,700.
-- $W_1 \ge |\mu_P - \mu_Q|$.
-- Bila dihitung dari piksel mentah, W1 tidak bergantung bin.
-
-**Jebakan:** W1 tidak bertanda, jadi arah geseran harus dilihat dari selisih median atau rerata. W1 mencampur efek asap dengan efek jenis permukaan (lihat bagian 9.9).
-
-### 9.6 Jarak Bhattacharyya dan Hellinger [Literatur]
-
-Untuk histogram probabilitas $p$, $q$ pada bin yang sama:
-
-$$BC(p,q) = \sum_k \sqrt{p_k\,q_k}\in[0,1], \qquad D_B = -\ln BC \in [0,\infty), \qquad H = \sqrt{1 - BC}\in[0,1]$$
-
-Contoh: $p = (\tfrac12,\tfrac12,0,0)$, $q = (0,\tfrac12,\tfrac12,0)$ memberi $BC = 0{,}5$, $D_B = 0{,}693$, $H = 0{,}707$. Distribusi identik memberi $BC = 1$ dan $D_B = 0$.
-
-W1 menjawab "seberapa jauh", $D_B$ menjawab "seberapa sedikit tumpang tindih". Keduanya tidak harus searah. Contoh di Upwind: B13 5 Sep punya W1 2,32 K ($D_B = 0{,}256$, $BC \approx 0{,}77$), B13 14 Sep punya W1 4,21 K ($D_B = 0{,}076$, $BC \approx 0{,}93$). Dugaan penyebab: sebaran kelas 14 Sep lebih lebar [Asumsi, belum diuji].
-
-**Jebakan:**
-- $D_B$ bergantung lebar bin. Bin terlalu kasar menaikkan $BC$ (tumpang tindih tampak besar). Bin terlalu halus dengan sampel sedikit menurunkan $BC$ (derau).
-- Bandingkan hanya pada kanal dan bin yang sama.
-- $D_B$ bukan metrik sejati (tidak memenuhi ketaksamaan segitiga). $H$ metrik.
-
-### 9.7 Ambang Otsu [Literatur: Otsu, 1979]
-
-Histogram dengan $L$ bin, probabilitas $p_i$, nilai pusat bin $x_i$. Untuk ambang $t$ (kelas bawah $i \le t$):
-
-$$\omega(t) = \sum_{i \le t} p_i, \quad \mu(t) = \sum_{i\le t} p_i x_i, \quad \mu_T = \mu(L)$$
-
-$$\sigma_B^2(t) = \frac{\bigl(\mu_T\,\omega(t) - \mu(t)\bigr)^2}{\omega(t)\,\bigl(1 - \omega(t)\bigr)} = \omega_0\,\omega_1\,(\mu_0 - \mu_1)^2, \qquad t^\* = \arg\max_t \sigma_B^2(t)$$
-
-Karena $\sigma_T^2 = \sigma_W^2 + \sigma_B^2$ dan $\sigma_T^2$ tetap, memaksimalkan variansi antar-kelas sama dengan meminimalkan variansi dalam-kelas.
-
-**Plato dan tie-break.** Bila ada bin kosong di antara dua modus, $\omega(t)$ dan $\mu(t)$ tidak berubah di bin kosong itu, sehingga $\sigma_B^2(t)$ **konstan** (plato). `argmax` biasa memilih bin paling kiri. Contoh yang dicek: dua titik massa di 0,1 dan 0,9 dengan 256 bin memberi plato kontigu dari bin 0 sampai 254. Bin pertama memberi ambang 0,102 (tepi kiri); titik tengah plato memberi 0,498, mendekati tengah celah. Aturan titik tengah yang dipakai Upwind:
-
-$$T = \frac{1}{|K_{max}|}\sum_{k\in K_{max}} x_k, \qquad K_{max} = \{k : \sigma_B^2(k) \approx \max_j \sigma_B^2(j)\}$$
-
-Catatan verifikasi data riil Upwind: pada ke-12 kasus (3 adegan $\times$ 4 kanal), $|K_{max}|$ bernilai tepat 1 bin (tidak ada plato ganda atau celah kosong berbobot variansi identik). Oleh karena itu, aturan titik tengah plato tidak pernah aktif pada data riil Upwind dan tidak memengaruhi hasil sama sekali; implementasi ini murni pengaman analitis untuk mencegah bias pemilihan tepi kiri jika ada celah kosong.
-
-**Jebakan:**
-- Rumus rata-rata di atas berfungsi sebagai titik tengah bila $K_{max}$ kontigu. Toleransi numerik yang dipakai adalah toleransi relatif (`rtol=1e-9, atol=0`). Karena $|K_{max}| = 1$ di ke-12 kasus, isu himpunan non-kontigu tidak muncul pada data pilot.
-- Rentang histogram adalah min sampai max adegan. Nilai pencilan atau nilai isian memperlebar rentang dan menurunkan resolusi efektif 256 bin.
-- Otsu bekerja baik bila histogram bimodal dengan dua kelas yang kira-kira sebanding. Bila kelas target kecil (asap 2,9% luas pada 5 Sep), Otsu cenderung memisahkan hal lain, misalnya darat dan laut atau awan terang [Literatur: sifat umum]. Hasil 5 Sep (IoU 0,04 sampai 0,09) konsisten dengan itu, tetapi penyebabnya belum diuji [Asumsi].
-
-### 9.8 Registrasi affine label ke patch
-
-Koordinat piksel di PNG anotasi $P$ dan di render baru $N$ (sama dengan patch) dihubungkan oleh:
-
-$$c_P = s_x\,c_N + t_x, \qquad r_P = s_y\,r_N + t_y$$
-
-Parameter $(s_x, t_x, s_y, t_y)$ dicari dengan memaksimalkan kemiripan citra, misalnya korelasi Pearson:
-
-$$\rho = \frac{\sum (a - \bar a)(b - \bar b)}{\sqrt{\sum (a-\bar a)^2\ \sum (b - \bar b)^2}}$$
-
-Di Upwind: skala $s_x \approx 0{,}980$, $s_y \approx 1{,}022$, dan korelasi naik dari 0,62 / 0,81 / 0,90 (hanya translasi) menjadi 0,993 / 0,997 / 0,998 (affine) untuk 5 Sep / 14 Sep / 23 Okt.
-
-**Warp label.** Untuk tiap piksel $(r_N, c_N)$ ambil label dari $L_P(r_P, c_P)$. Karena label itu kategori, pakai tetangga terdekat. Interpolasi bilinear pada label menghasilkan nilai antar-kelas yang tidak bermakna [Literatur: praktik umum; cek implementasi di `eval/registrasi_label.py`].
-
-**Luar bingkai.** Piksel dengan $(r_P, c_P)$ di luar $[0, H_P) \times [0, W_P)$ tidak punya label. Dengan $s_y \approx 1{,}022$ dan $t_y \approx 1{,}83$, baris $r_N$ yang menghasilkan $r_P \ge 460$ adalah sekitar 11 sampai 12 baris. Pipeline memakai pembulatan np.round pada pemetaan balik, r_P = round(s_y r_N + t_y); r_N = 448 memberi 459,6 sehingga r_P = 460 dan 12 baris keluar ($12 \times 640 = 7.680$ piksel). Hitung tangan tanpa pembulatan memberi 11 baris (terverifikasi di eval/registrasi_label.py). Kolom tidak keluar: $0{,}98\,c + 0{,}95$ selalu di dalam $[0, 640)$.
-
-**Mengapa translasi saja tidak cukup.** Setelah translasi konstan terbaik, sisa geser di tepi adalah $\lvert s - 1\rvert \cdot (\text{lebar}/2)$: sekitar $0{,}02 \times 320 \approx 6{,}4$ px pada kolom dan $0{,}0218 \times 230 \approx 5{,}0$ px pada baris. Ini cocok dengan sisa maksimum yang dilaporkan (±6,1 px). Skala 2% pada lebar 640 piksel sudah menggeser garis anotasi sekitar 6 piksel di tepi. Itu sebabnya warp affine perlu, bukan hanya geser.
-
-### 9.9 Perancu permukaan dan stratifikasi [Usulan desain, belum dikerjakan]
-
-Histogram kelas 1 vs 0 mencampur asap dengan jenis permukaan di bawahnya (laut, hutan, lahan terbuka). Selisih TB13 antar-kelas bisa berasal dari perbedaan permukaan, bukan dari asap (paradoks Simpson). Perbaikan yang mungkin: hitung W1 per stratum permukaan $s$ lalu gabungkan dengan bobot proporsi piksel:
-
-$$W_1^{strat} = \sum_s w_s\,W_1(P_s, Q_s), \qquad w_s = \frac{|\Omega_s|}{\sum_{s'}|\Omega_{s'}|}$$
-
-Syaratnya ada peta tutupan lahan atau garis pantai per piksel. Sumbernya belum dipilih. Dengan 3 adegan, semua hasil histogram tetap deskriptif, tanpa klaim sebab-akibat dan tanpa angka kinerja model.
-
-### 9.10 Daftar periksa sebelum mengutip angka
-
-1. Bin dan ambang ditulis sebelum melihat hasil.
-2. Kedua skenario (ragu = bukan asap, ragu diabaikan) dilaporkan bersama.
-3. $\mathrm{IoU}_{(ii)}$ tidak dikutip sebagai kinerja.
-4. Definisi $D_B$, jumlah bin Otsu, dan aturan tie-break ditulis di laporan.
-5. Hasil negatif dilaporkan apa adanya.
-6. Setiap pernyataan diberi label [Literatur], [Asumsi], atau [Usulan desain].
+   Nilai angka awal yang diberikan kepada pembangkit bilangan acak komputer (*pseudo-random number generator*) saat menginisialisasi bobot jaringan saraf tiruan atau mengocok urutan data. Dengan menetapkan nilai *seed* yang sama (misal *seed* 42), seluruh hasil eksperimen, bobot, dan kurva pelatihan dapat diulang (*reproduced*) secara identik oleh peneliti lain. Standar proyek Upwind mewajibkan pelaporan hasil sebagai rata-rata dan simpangan baku dari minimal tiga seed berbeda (misal seed 0, 1, 2 pada pilot). **[Usulan desain]**
