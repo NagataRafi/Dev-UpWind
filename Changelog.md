@@ -11,6 +11,8 @@ Keputusan penting diberi awalan `KEPUTUSAN:`. Jam diambil dari jam sistem.
 
 ## Entri
 
+v0.109 | 2026-12-01 08:12 WIB (01:12 UTC) | Dokumentasi / QA (laptop-1) | P5 (Subbab Didaktik U-Net Pelajari.md) | Penambahan subbab B.0 Arsitektur U-Net di docs/Pelajari.md (penjelasan encoder-decoder & skip connection dengan diagram Mermaid, tabel tensor 1x3x256x256 & rincian 14.328.209 parameter via forward hook, struktur BasicBlock ResNet18 & peran BN, dampak 15 kanal +37.632 param & alasan encoder_weights=None, keterbatasan pilot 1-bingkai RGB) serta skrip reprodusibel pilot/cetak_tabel_unet.py; verifikasi 148 tes lolos (python -m pytest eval/ pilot/ -q) | docs/Pelajari.md, pilot/cetak_tabel_unet.py, Changelog.md | Tidak ada
+
 v0.108 | 2026-12-01 07:33 WIB (00:33 UTC) | Dokumentasi / QA (laptop-1) | P5 (Tindak Lanjut Audit PR #47) | Pemulihan subbab terpusat Bab 15 Glosarium (8 istilah asli dari origin/main) dan penambahan catatan perintah uji python -m pytest eval/ pilot/ -q (Bab C.5) di docs/Pelajari.md; verifikasi 148 tes lolos | docs/Pelajari.md, Changelog.md | Tidak ada
 
 v0.107 | 2026-12-01 07:24 WIB (00:24 UTC) | Dokumentasi / QA (laptop-1) | P5 (Audit PR #47 Pelajari.md) | Pemulihan isi lama docs/Pelajari.md yang terpotong dari origin/main (peringatan salinan GDrive, Tabel Berkas Kunci, asimetri B03 H8 vs H9, paragraf penjelasan & jebakan Bab 11 rumus abstrak, Bab 12 rencana model B1-M3, Bab 13 urutan belajar & 18 soal latihan, Bab 14 hal belum terverifikasi) serta perincian baris optimizer/lr/scheduler/weight_decay dari pilot/latih.py pada Bab B.4; verifikasi 148 tes lolos (python -m pytest eval/ pilot/ -q) | docs/Pelajari.md, Changelog.md | Tidak ada
