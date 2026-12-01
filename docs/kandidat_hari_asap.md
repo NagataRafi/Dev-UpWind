@@ -34,17 +34,13 @@ Sebelum memilih hari kandidat, ketersediaan data satelit mentah di repositori AW
 Bila hari-hari kandidat di bawah ini disetujui untuk diunduh pada fase mendatang:
 - **Jendela Jam Siang Aman (UTC):** Sekitar pukul **02:00 s.d. 07:00 UTC** (09:00 s.d. 14:00 WIB), dengan sudut elevasi matahari tinggi yang optimal untuk kanal tampak (B01–B04).
 - **Jeda Rutin JMA:** Jam **02:40 UTC** wajib dihindari karena merupakan jendela pemeliharaan internal satelit JMA (*housekeeping*) yang tidak menghasilkan citra (HTTP 404). Jam observasi yang disarankan: **03:00 UTC**, **04:00 UTC**, **05:00 UTC**, atau **06:00 UTC**. **[Usulan desain]**
-- **Penjelasan Selisih Ukuran Unduhan Himawari-8 (~524 MB) vs Himawari-9 (~70 MB):**
-  - **Verifikasi Arsip S3 (30 Okt 2026):** Pemeriksaan langsung melalui HTTP HEAD dan listing XML pada bucket AWS `noaa-himawari8` membuktikan bahwa Himawari-8 disimpan dalam format berkas tunggal cakupan bola bumi penuh (*unsegmented full disk* `S0101`). Berkas segmen seperti `S0510` atau `S0610` **TIDAK TERSEDIA** di AWS (mengembalikan HTTP 404 Not Found). Akibatnya, untuk Himawari-8 kita **wajib mengunduh berkas utuh `S0101`** (~524 MB per adegan untuk 1 bingkai kunci + 3 bingkai konteks).
-  - Sebaliknya, pada bucket AWS `noaa-himawari9`, data disimpan dalam format 10 segmen terpisah (`S0110` s.d. `S1010`), sehingga untuk Himawari-9 kita dapat mengunduh **hanya segmen S0510 dan S0610** yang mencakup wilayah Indonesia (~70 MB per adegan).
-- **Pembaruan Estimasi Kebutuhan Ruang Disk untuk 22 Hari Kandidat:**
-  - **Sudah Ada di Pilot:** 8 adegan (total 4,19 GB) telah tersimpan di disk `D:\upwind_data`.
-  - **Kandidat Tambahan Baru yang Belum Diunduh (16 adegan):**
-    - 14 adegan Himawari-8 (2015 s.d. 2019): $14 \times 524\text{ MB} = 7.336\text{ MB} \approx 7,16\text{ GiB}$ (wajib unduh berkas utuh `S0101`).
-    - 2 adegan Himawari-9 (2023-09-29 dan 2023-10-02): $2 \times 70\text{ MB} = 140\text{ MB} \approx 0,14\text{ GiB}$ (cukup segmen `S0510` + `S0610`).
-    - **Total Kebutuhan Tambahan Jika Diunduh Semua:** $\approx 7,30\text{ GiB}$.
-    - **Jika Dipilih Sub-Sampel Terarah (8–10 hari terbaik):** $\approx 4\text{ s.d. } 5\text{ GiB}$, masih aman di dalam sisa kuota partisi D: (~6 GiB).
-- **Batasan Operasional:** Tidak ada pengunduhan citra Himawari baru yang dijalankan pada tugas ini. **[Usulan desain]**
+- **Penjelasan Selisih Ukuran Unduhan Himawari-8 (~532 MB) vs Himawari-9 (~513 MB terukur):**
+  - **Verifikasi Arsip S3 (30 Okt 2026 & 1 Des 2026):** Pemeriksaan langsung melalui HTTP HEAD dan listing XML pada bucket AWS `noaa-himawari8` membuktikan bahwa Himawari-8 disimpan dalam format berkas tunggal cakupan bola bumi penuh (*unsegmented full disk* `S0101`). Berkas segmen seperti `S0510` atau `S0610` **TIDAK TERSEDIA** di AWS (mengembalikan HTTP 404 Not Found). Akibatnya, untuk Himawari-8 kita **wajib mengunduh berkas utuh `S0101`** (~532 MB terukur per adegan untuk 1 bingkai kunci + 3 bingkai konteks = 15 berkas).
+  - Sebaliknya, pada bucket AWS `noaa-himawari9`, data disimpan dalam format 10 segmen terpisah (`S0110` s.d. `S1010`), sehingga untuk Himawari-9 kita mengunduh **segmen `S0510` dan `S0610`** yang mencakup wilayah Indonesia. **Koreksi estimasi H9 (1 Des 2026):** estimasi awal `~70 MB` terlalu rendah; hasil `HTTP HEAD` nyata pada `kalteng_2023-10-02` (30 berkas: 6 band kunci + 3×3 band konteks, masing-masing `S0510` + `S0610`, termasuk `B03 R05` 0,5 km) adalah **`513.462.982 B` (~513,46 MB / 489,68 MiB)**. **[Terukur]**
+- **Pembaruan Realisasi Ruang Disk (1 Des 2026):**
+  - **Sudah Ada di Pilot:** 8 adegan tersimpan di `D:\upwind_data`.
+  - **Gelombang 2 Anotasi (4 adegan terpilih, terunduh 1 Des 2026):** `kalteng_2023-10-02` (H9, `513,46 MB`), `kalteng_2019-09-24` (H8, `532,26 MB`), `kalteng_2019-10-18` (H8, `532,53 MB`), dan `riau_2019-08-12` (H8, `532,43 MB`), total **75 berkas = `2.110.687.120 B` (`2,111 GB` / `1,966 GiB`)**. **[Terukur]**
+  - *Atribusi data:* JMA/NOAA (Himawari-8/9 AHI L1b; data dimodifikasi dari format biner HSD ke grid $0{,}01^\circ$ dan komposit PNG), tanggal akses: `2026-12-01`.
 
 ---
 
@@ -61,23 +57,23 @@ Kolom **Verifikasi Worldview (diisi pengguna)** dan **Label (diisi pengguna)** s
 | 3 | **2019-09-13** | Kalteng | H8 | 7.143 / - | **Padat (Puncak Ekstrem)** [Asumsi] | Puncak harian karhutla Kalteng 2019. *[Berurutan dengan pilot 12 & 14 Sep]*. | 03:00 UTC | ~524 MB | | |
 | 4 | **2019-09-14** | Kalteng | H8 | 5.970 / 6.969 | **Padat (Puncak)** [Asumsi] | *Sudah di Pilot.* Puncak polusi PM2.5 Kalimantan (PMC11531407). | 03:00, 04:00, 06:00 UTC | ~1,57 GB | | |
 | 5 | **2019-09-12** | Kalteng | H8 | 4.484 / - | **Padat** [Asumsi] | *Sudah di Pilot.* 1.188 hotspot BNPB Kalimantan. | 03:00 UTC | ~524 MB | | |
-| 6 | **2019-09-24** | Kalteng | H8 | 3.159 / - | **Padat** [Asumsi] | Gelombang kedua kebakaran akhir September 2019 (terpisah 10 hari dari puncak). | 03:00 UTC | ~524 MB | | |
-| 7 | **2019-09-05** | Kalteng | H8 | 3.145 / - | **Padat** [Asumsi] | *Sudah di Pilot.* Awal eskalasi kebakaran September Kalteng. | 03:00 UTC | ~524 MB | | |
-| 8 | **2023-10-02** | Kalteng | H9 | 2.561 / - | **Padat** [Asumsi] | Puncak karhutla El Niño 2023 pada sensor Himawari-9 terkini. | 03:00 UTC | ~70 MB | | |
-| 9 | **2023-09-29** | Kalteng | H9 | 1.386 / - | **Sedang-Padat** [Asumsi] | Fase kenaikan titik api Kalteng El Niño September 2023. | 03:00 UTC | ~70 MB | | |
-| 10 | **2019-08-12** | Riau | H8 | 596 / 481 | **Padat** [Asumsi] | Puncak kebakaran Riau Tahap II Agustus 2019. | 03:00 UTC | ~524 MB | | |
+| 6 | **2019-09-24** | Kalteng | H8 | 3.159 / - | **Padat** [Asumsi] | Gelombang kedua kebakaran akhir September 2019 (terpisah 10 hari dari puncak). | 03:00 UTC | 532,26 MB (terukur) | **Dipakai (Gelombang 2)** [Terukur oleh pengguna] | Padat [Asumsi] |
+| 7 | **2019-09-05** | Kalteng | H8 | 3.145 / - | **Padat** [Asumsi] | *Sudah di Pilot.* Awal eskalasi kebakaran September Kalteng. | 03:00 UTC | ~524 MB | Sudah di Pilot | Padat [Asumsi] |
+| 8 | **2023-10-02** | Kalteng | H9 | 2.561 / - | **Padat** [Asumsi] | Puncak karhutla El Niño 2023 pada sensor Himawari-9 terkini. | 03:00 UTC | 513,46 MB (terukur) | **Dipakai (Gelombang 2)** [Terukur oleh pengguna] | Padat [Asumsi] |
+| 9 | **2023-09-29** | Kalteng | H9 | 1.386 / - | **Sedang-Padat** [Asumsi] | Fase kenaikan titik api Kalteng El Niño September 2023. | 03:00 UTC | ~513 MB (est. H9) | | |
+| 10 | **2019-08-12** | Riau | H8 | 596 / 481 | **Padat** [Asumsi] | Puncak kebakaran Riau Tahap II Agustus 2019. | 04:00 UTC (konteks 03:20, 03:30, 03:50) | 532,43 MB (terukur) | **Dipakai (Gelombang 2)** [Terukur oleh pengguna] | Padat [Asumsi] |
 | 11 | **2019-08-08** | Riau | H8 | 403 / - | **Padat** [Asumsi] | Awal lonjakan titik panas Riau (terpisah 4 hari dari 12 Ags). | 03:00 UTC | ~524 MB | | |
 | 12 | **2019-08-13** | Kalteng | H8 | 728 / - | **Sedang-Padat** [Asumsi] | Peningkatan kebakaran Kalimantan sebelum fase darurat September. | 03:00 UTC | ~524 MB | | |
 | 13 | **2019-08-14** | Kalteng | H8 | 259 / - | **Sedang** [Asumsi] | Titik panas sedang pertengahan Agustus Kalteng. *[Berurutan dengan 13 Ags]*. | 03:00 UTC | ~524 MB | | |
-| 14 | **2019-08-10** | Riau | H8 | 148 / - | **Sedang** [Asumsi] | Periode transisi kebakaran lahan Riau Agustus 2019. | 03:00 UTC | ~524 MB | | |
-| 15 | **2019-10-04** | Kalteng | H8 | 119 / - | **Sedang** [Asumsi] | Penurunan titik api awal Oktober sebelum musim hujan tiba. | 03:00 UTC | ~524 MB | | |
-| 16 | **2019-10-15** | Kalteng & Riau | H8 | 175 (KT) / 75 (Riau) | **Sedikit (Kontrol Bersih)** [Asumsi] | *Sudah di Pilot.* Mulai hujan merata di Sumatra & Kalimantan (PMC11531407). | 03:00 UTC | ~524 MB | | |
+| 14 | **2019-08-10** | Riau | H8 | 148 / - | **Sedang** [Asumsi] | Periode transisi kebakaran lahan Riau Agustus 2019. | 03:00 UTC | ~524 MB | **Dibuang:** ambigu awan/asap, satu kejadian dengan 08-12 [Terukur oleh pengguna] | Sedang [Asumsi] |
+| 15 | **2019-10-04** | Kalteng | H8 | 119 / - | **Sedang** [Asumsi] | Penurunan titik api awal Oktober sebelum musim hujan tiba. | 03:00 UTC | ~524 MB | **Dibuang:** didominasi awan [Terukur oleh pengguna] | Sedang [Asumsi] |
+| 16 | **2019-10-15** | Kalteng & Riau | H8 | 175 (KT) / 75 (Riau) | **Sedikit (Kontrol Bersih)** [Asumsi] | *Sudah di Pilot.* Mulai hujan merata di Sumatra & Kalimantan (PMC11531407). | 03:00 UTC | ~524 MB | Sudah di Pilot | Kontrol Bersih [Asumsi] |
 | 17 | **2019-10-17** | Riau | H8 | 5 / - | **Sedikit (Kontrol Negatif)** [Asumsi] | Pasca hujan lebat Riau, titik api hampir padam sempurna. | 03:00 UTC | ~524 MB | | |
-| 18 | **2019-10-18** | Kalteng | H8 | 32 / - | **Sedikit (Kontrol Negatif)** [Asumsi] | Pasca hujan lebat Kalteng, asap diperkirakan hilang. | 03:00 UTC | ~524 MB | | |
-| 19 | **2019-01-15** | Kalteng & Riau | H8 | 0-3 / - | **Nol (Kontrol Awan Basah)** [Asumsi] | *Sudah di Pilot.* Puncak musim hujan monsun barat, awan tebal tanpa karhutla. | 03:00 UTC | ~524 MB | | |
-| 20 | **2019-01-17** | Riau | H8 | 4 / - | **Nol (Kontrol Negatif)** [Asumsi] | Hari kontrol hujan lebat murni di Riau. | 03:00 UTC | ~524 MB | | |
+| 18 | **2019-10-18** | Kalteng | H8 | 32 / - | **Sedikit (Kontrol Negatif)** [Asumsi] | Pasca hujan lebat Kalteng, asap diperkirakan hilang. | 03:00 UTC | 532,53 MB (terukur) | **Dipakai (Gelombang 2)** [Terukur oleh pengguna] | Kontrol Negatif [Asumsi] |
+| 19 | **2019-01-15** | Kalteng & Riau | H8 | 0-3 / - | **Nol (Kontrol Awan Basah)** [Asumsi] | *Sudah di Pilot.* Puncak musim hujan monsun barat, awan tebal tanpa karhutla. | 03:00 UTC | ~524 MB | Sudah di Pilot | Kontrol Awan [Asumsi] |
+| 20 | **2019-01-17** | Riau | H8 | 4 / - | **Nol (Kontrol Negatif)** [Asumsi] | Hari kontrol hujan lebat murni di Riau. | 03:00 UTC | ~524 MB | **Ditunda** [Terukur oleh pengguna] | Kontrol Negatif [Asumsi] |
 | 21 | **2019-01-18** | Kalteng | H8 | 1 / - | **Nol (Kontrol Negatif)** [Asumsi] | Hari kontrol hujan lebat murni di Kalteng. | 03:00 UTC | ~524 MB | | |
-| 22 | **2026-10-23** | Kalteng & Riau | H9 | 3.396 (KT) / 2 (Riau) | **Padat (KT) / Nol (Riau)** [Asumsi] | *Sudah di Pilot.* Kebakaran aktif terkini di Kalteng pada sensor H9. | 03:00 UTC | ~70 MB | | |
+| 22 | **2026-10-23** | Kalteng & Riau | H9 | 3.396 (KT) / 2 (Riau) | **Padat (KT) / Nol (Riau)** [Asumsi] | *Sudah di Pilot.* Kebakaran aktif terkini di Kalteng pada sensor H9. | 03:00 UTC | ~513 MB (est. H9) | Sudah di Pilot | Padat [Asumsi] |
 
 ---
 
