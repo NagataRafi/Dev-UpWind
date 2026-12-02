@@ -153,8 +153,29 @@ Parameter dicari dengan *Normalized Cross-Correlation* (NCC) sub-piksel pada jen
   $r_P = \operatorname{round}(1{,}022 \times 448 + 1{,}83) = \operatorname{round}(459{,}686) = 460$ (keluar dari indeks baris $[0, 459]$ sehingga menjadi baris luar bingkai), dan $c_P = \operatorname{round}(0{,}980 \times 100 + 0{,}95) = 99$. **[Terukur]**
 
 ### A.6 Geolokasi dan Sudut Zenit Surya (SZA)
-- **Geolokasi Geostasioner:** `pipeline/olah_himawari_fm1.py` menyediakan `buat_px` dan `inv_px` (proyeksi CGMS/geostasioner dari parameter `PROJ` & `NAV` blok header HSD) serta `potong_lalo` untuk memotong kotak lintang–bujur. `pipeline/penjaga_kotak.py` (`latlon_dari_header`, `penjaga_kotak`) memverifikasi bahwa sudut grid hasil potongan tidak melenceng melebihi ambang derajat dari kotak target.
+- **Geolokasi Geostasioner Lama (`potong_lalo`):** `pipeline/olah_himawari_fm1.py` menyediakan `buat_px` dan `inv_px` serta `potong_lalo` (baris 283–345) yang memotong persegi dalam koordinat baris–kolom native dengan menjangkarkan baris pada `int(info["coff"])` (meridian sub-satelit $140{,}7^\circ\text{ BT}$) dan kolom pada `int(info["loff"])` (ekuator $0^\circ$), lalu meregangkannya tanpa rektifikasi per piksel. Akibatnya muncul pergeseran sistematis $\Delta y \approx -9\text{ s.d. }-10$ px ($\approx 10\text{ km}$) di Kalteng dan $\Delta x \approx -18$ px ($\approx 20\text{ km}$) di Riau. `pipeline/penjaga_kotak.py` (`latlon_dari_header`, `penjaga_kotak`) memverifikasi sudut kotak tersebut.
 - **Sudut Zenit Surya (SZA):** `pipeline/pembuat_dataset.py::hitung_sudut_zenit_surya(dt_utc, lat, lon)` menghitung SZA berbasis algoritma NOAA/Spencer (1971). Kondisi siang hari (`daylight`) ditetapkan benar apabila $\text{SZA} < 85^\circ$. **[Literatur]**
+
+### A.7 Navigasi & Rektifikasi Geostasioner CGMS/JMA (`pipeline/navigasi_ahi.py`)
+Untuk menghilangkan distorsi kurvilinear proyeksi geostasioner, setiap pusat piksel grid $0{,}01^\circ$ dipetakan langsung ke koordinat native $(c, l)$ menggunakan persamaan *Normalized Geostationary Projection* dari **JMA Himawari Standard Data User's Guide (v1.3, Section 4.4–4.5)** (`https://www.data.jma.go.jp/mscweb/en/himawari89/support/support.html`) dan **CGMS LRIT/HRIT Global Specification (Section 4.4)** (`https://www.cgms-info.org/`): **[Literatur]**
+- **Parameter header HSD (`PROJ` Block 3):** `sub_lon` ($\lambda_{\text{sub}} = 140{,}7^\circ$), `COFF`, `LOFF`, `CFAC`, `LFAC`, jari-jari ekuator $r_{\text{eq}}$ (`a`), jari-jari kutub $r_{\text{pol}}$ (`b`), dan jarak satelit dari pusat bumi $R_s$ (`dist_center`).
+- **Rumus Geodetik $(\phi, \lambda) \to (c, l)$ (`latlon_ke_col_line`):**
+  $$\phi_g = \arctan\!\left(\frac{r_{\text{pol}}^2}{r_{\text{eq}}^2}\tan\phi\right), \quad r_e = \frac{r_{\text{pol}}}{\sqrt{1 - e^2\cos^2\phi_g}}, \quad \Delta\lambda = \lambda - \lambda_{\text{sub}}$$
+  $$r_1 = R_s - r_e\cos\phi_g\cos\Delta\lambda, \quad r_2 = -r_e\cos\phi_g\sin\Delta\lambda, \quad r_3 = r_e\sin\phi_g$$
+  $$x_{\text{deg}} = \operatorname{deg}\!\left(\arctan2(-r_2, r_1)\right), \quad y_{\text{deg}} = \operatorname{deg}\!\left(\arcsin\frac{-r_3}{\sqrt{r_1^2+r_2^2+r_3^2}}\right)$$
+  $$c_0 = (\text{COFF} - 1) + \frac{x_{\text{deg}}\cdot\text{CFAC}}{2^{16}}, \qquad l_0 = (\text{LOFF} - 1) + \frac{y_{\text{deg}}\cdot\text{LFAC}}{2^{16}} - \text{line}_0$$
+- **Hasil Terukur Korelasi Silang Gradien B04 vs `garis_pantai.png` ($T_{B13} \ge 280\ \text{K}$, rentang $\pm 25\text{ px}$):** **[Terukur]**
+
+| Adegan | Sebelum (`dx, dy` px) | Sesudah (`dx, dy` px) | $r_{\text{peak}}$ (2nd, selisih) |
+| :--- | :---: | :---: | :---: |
+| `asap_2019-09-05` | `-3, -9` | `-2, 0` | `0,3691` (`0,3032`, `+17,9%`) |
+| `asap_2019-09-14` | `-3, -9` | `-1, 0` | `0,3253` (`0,2622`, `+19,4%`) |
+| `terkini_2026-10-23` | `-1, -10` | `-1, -1` | `0,1119` (`0,0947`, `+15,4%`) |
+| `kalteng_2023-10-02` | `-2, -9` | `-1, 0` | `0,1822` (`0,1437`, `+21,1%`) |
+| `kalteng_2019-09-24` | `-2, -9` | `-2, 0` | `0,0939` (`0,0813`, `+13,5%`) |
+| `kalteng_2019-10-18` | `+25, -11` | `+25, -1` (landmark pantai: `-1, 0`) | `0,0517` / landmark `0,1114` (`+9,3%`, berawan) |
+| `riau_2019-08-12` | `-18, -1` | `-1, +1` | `0,2362` (`0,2023`, `+14,4%`) |
+| `asap_2019-09-12` | `-3, -9` | `-1, 0` | `0,2746` (`0,2177`, `+20,7%`) |
 
 ---
 
@@ -453,6 +474,7 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `pipeline/galeri_hasil_dasbor.py` | `buat_overlay_biner(mask_arr, warna_rgba)` | `ndarray`, `tuple` | `ndarray` RGBA | Tidak ada |
 | `pipeline/galeri_hasil_dasbor.py` | `buat_overlay_selisih(pred_arr, label_arr)` | `ndarray`, `ndarray` | `ndarray` RGBA | Tidak ada |
 | `pipeline/galeri_hasil_dasbor.py` | `hasilkan_galeri_semua(out_base)` | `Path` | `dict` indeks galeri | Menulis PNG & `index_galeri.json` |
+| `pipeline/navigasi_ahi.py` | `latlon_ke_col_line(info, lat, lon)`, `col_line_ke_latlon(info, col, line)`, `resampel_ke_grid(info, plane, bbox, grid_shape, metode="bilinear")`, `penjaga_grid_rektifikasi(info, grid_shape, bbox, ambang_deg=0.01, label="")` | `dict`, `ndarray`/koordinat, `tuple` | `(col, line, valid)` / `(lat, lon, valid)` / `ndarray` / `dict` | Tidak ada (NumPy murni) |
 | `pipeline/gelombang2.py` | `siapkan_paket_anotasi_wilayah(sc, out_root)`, `jalankan_gelombang2()`, `main()` | `dict`, `Path` | `dict` / `Path` | Unduh 4 adegan, bangun `dataset_p3b_fisik_v1` & paket QGIS A/B |
 
 #### Modul `eval/`
@@ -649,6 +671,7 @@ flowchart LR
 5. **Sampel berlabel sangat terbatas (hanya 3 adegan Kalimantan Tengah):** Wilayah Riau belum berlabel dan generalisasi lintas wilayah belum teruji; seleksi 6 adegan baru di `docs/laporan/seleksi_adegan_baru.md` masih menunggu inspeksi visual dan anotasi.
 6. **Kesepakatan penganotasi rendah pada asap tipis dan sensitivitas rasterisasi:** IoU A vs B di `05-Sep` hanya $0{,}3354$ dan pergeseran aturan tepi rasterisasi R0 vs R1 mengubah luas kelas pasti sebesar $-8{,}94\%$ pada adegan tersebut. **[Terukur]**
 7. **Status lisensi SmokeViz:** Tidak ada berkas lisensi tertulis pada bucket SmokeViz, sehingga diperlakukan sebagai *All Rights Reserved* dan bobot turunannya tidak boleh didistribusikan secara publik (`THIRD_PARTY_NOTICES.md`).
+8. **Dampak Pergeseran Geolokasi Lama pada Dasbor & Titik Panas Hulu:** Dataset pilot lama (`dataset_p3a_fisik_v3`, `dataset_p3b_fisik_v1`) dan hasil model yang tampil di `?mode=model` belum menggunakan rektifikasi `pipeline/navigasi_ahi.py`, sehingga memiliki pergeseran ~10 km di Kalteng (~20 km di Riau) relatif terhadap peta dasar Leaflet dan titik panas VIIRS FIRMS (yang berkoordinat geodetik sejati). Jika pelacakan hulu (`smoke-to-source`) dijalankan di atas raster yang belum direktifikasi, jarak `distance_to_upwind_edge_km` dan sudut `angle_difference_deg` terhadap hotspot akan bias; oleh karena itu paket gelombang 2 v2 (`dataset_p3c_fisik_v1`, `anotasi_gelombang2_v2`) sudah memakai rektifikasi penuh, sementara transfer label lama dirancang di `docs/laporan/2026-12-02_rencana-transfer-label-geolokasi.md`. **[Terukur]**
 
 ---
 

@@ -35,6 +35,7 @@ from config import DATA_ROOT
 from unduh_pilot_8_adegan import PILOT_SCENES
 from olah_himawari_fm1 import baca_hsd, tb_ir, potong_lalo
 from penjaga_kotak import penjaga_kotak
+from navigasi_ahi import resampel_ke_grid, penjaga_grid_rektifikasi
 
 DATASET_DIR = os.path.join(DATA_ROOT, "dataset_p3a")
 
@@ -242,57 +243,48 @@ def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
 
         for (t_str, b), nama_kanal in zip(urutan_kanal, KANAL_DESKRIPSI):
             info, plane, res = loaded_bands[(t_str, b)]
-            box, sub = potong_lalo(info, plane, ltu, lsl, loB, loT)
-            # PENJAGA GEOLOKASI (wajib tiap build): proyeksi maju independen,
-            # sudut krop dikembalikan ke lon/lat dan dibanding kotak meta.
-            # Ambang 0.30 bukan 0.05 (arah reviu): kurvilinearitas CGMS tanpa
-            # rektilifikasi membuat sudut krop benar melenceng sampai 0.153 deg
-            # (kalteng) dan 0.225 deg (riau) dari sudut kotak meta - diukur
-            # 2026-10-31 (lat 6032 col5500 -4.7924 vs col2314 -4.9343). Bug
-            # jangkar H9 lama melenceng 12.25 deg, jauh di atas 0.30. [Usulan desain]
-            penjaga_kotak(info, box, (H_target, W_target), (ltu, lsl, loB, loT),
-                          ambang_deg=0.30,
-                          label="%s %s B%02d" % (sid, t_str, b))
-            sub, n_sentinel = saring_sentinel(info, sub)
+            # Potong dengan margin +-0.5 deg lalu rektifikasi per piksel via navigasi_ahi
+            box, sub = potong_lalo(info, plane, ltu + 0.5, lsl - 0.5, loB - 0.5, loT + 0.5)
+            l0_m, _, c0_m, _ = box
+            info_sub = dict(info)
+            info_sub["line0"] = float(info.get("line0") or 0.0) + l0_m
+            info_sub["coff"] = float(info["coff"]) - c0_m
+            info_sub["lines"], info_sub["cols"] = sub.shape
+
+            penjaga_grid_rektifikasi(info_sub, (H_target, W_target), (ltu, lsl, loB, loT),
+                                     ambang_deg=1e-3,
+                                     label="%s %s B%02d" % (sid, t_str, b))
+            sub, n_sentinel = saring_sentinel(info_sub, sub)
             sentinel_crop[nama_kanal] = n_sentinel
 
             # Konversi nilai fisik murni
             if b in (1, 2, 3, 4):
-                # Radiansi: Count * gain + offset
-                rad = sub.astype(np.float32) * float(info["gain"]) + float(info["off"])
-                # Albedo / TOA Reflectance: c' * Radiance
-                c_prime = float(info.get("c_prime", 0.0) or 0.0)
+                rad = sub.astype(np.float32) * float(info_sub["gain"]) + float(info_sub["off"])
+                c_prime = float(info_sub.get("c_prime", 0.0) or 0.0)
                 val_arr = np.maximum(0.0, rad * c_prime).astype(np.float32)
             else:
-                # Suhu kecerahan Kelvin [180 .. 340 K]
-                val_arr = tb_ir(info, sub).astype(np.float32)
-                
-            if (t_str, b) == (t_0, 13):
-                crop_t0_b13 = val_arr
-                
-            # Opsi b03_efektif: jika "r20_ekuivalen", B03 resolusi tajam (R05/R10)
-            # diturunkan ke 2 km (Area-averaging) lalu di-upsample kembali ke 1 km (Bilinear)
+                val_arr = tb_ir(info_sub, sub).astype(np.float32)
+
             if b == 3 and b03_efektif == "r20_ekuivalen" and res in ("R05", "R10"):
                 h_2km, w_2km = max(1, H_target // 2), max(1, W_target // 2)
-                img_2km = Image.fromarray(val_arr).resize((w_2km, h_2km), Image.Resampling.BOX)
-                img_back = img_2km.resize((W_target, H_target), Image.Resampling.BILINEAR)
-                val_arr = np.asarray(img_back, dtype=np.float32)
-                pil_mode = None
+                g_2km = resampel_ke_grid(info_sub, val_arr, (ltu, lsl, loB, loT), (h_2km, w_2km), metode="area")
+                grid_val = np.asarray(
+                    Image.fromarray(g_2km).resize((W_target, H_target), Image.Resampling.BILINEAR),
+                    dtype=np.float32,
+                )
             else:
-                pil_mode = Image.Resampling.BOX if res == "R05" else Image.Resampling.BILINEAR
-                
-            if pil_mode is not None:
-                pil_img = Image.fromarray(val_arr).resize((W_target, H_target), pil_mode)
-                kanals_resampled.append(np.asarray(pil_img, dtype=np.float32))
-            else:
-                kanals_resampled.append(val_arr)
+                metode_r = "area" if res == "R05" else "bilinear"
+                grid_val = resampel_ke_grid(info_sub, val_arr, (ltu, lsl, loB, loT), (H_target, W_target), metode=metode_r)
+
+            if (t_str, b) == (t_0, 13):
+                crop_t0_b13 = grid_val
+
+            kanals_resampled.append(grid_val)
             
         stack_penuh = np.stack(kanals_resampled, axis=0) # Shape: (15, H_target, W_target)
         
         # Hitung topeng awan dingin pada t0 kanal 13 (TB13 < 265 K)
-        pil_tb13 = Image.fromarray(crop_t0_b13).resize((W_target, H_target), Image.Resampling.BILINEAR)
-        tb13_grid = np.asarray(pil_tb13, dtype=np.float32)
-        topeng_awan_penuh = (tb13_grid < 265.0).astype(np.uint8) # Shape: (H_target, W_target)
+        topeng_awan_penuh = (crop_t0_b13 < 265.0).astype(np.uint8) # Shape: (H_target, W_target)
         
         # Pemotongan ke ukuran 256x256 (overlap murni)
         for p_idx, (r0, r1, c0, c1) in enumerate(g_info["slices"]):
