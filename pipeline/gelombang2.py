@@ -23,6 +23,7 @@ import unduh_pilot_8_adegan as unduh_mod
 import pembuat_dataset as ds_mod
 from olah_himawari_fm1 import tb_ir, potong_lalo
 from penjaga_kotak import penjaga_kotak
+from navigasi_ahi import resampel_ke_grid, penjaga_grid_rektifikasi
 from siapkan_anotasi import muat_band_adegan, PRJ_CONTENT, PANTAI_PATH
 
 PROJ_ROOT = Path(__file__).resolve().parent.parent
@@ -85,8 +86,8 @@ def _buat_layer_pantai_wilayah(bbox, grid_shape):
         pts = []
         for slo, sla in seg:
             if (lob - 0.2 <= slo <= lot + 0.2) and (lsl - 0.2 <= sla <= ltu + 0.2):
-                x = (slo - lob) / 0.01
-                y = (ltu - sla) / 0.01
+                x = (slo - lob) / 0.01 - 0.5
+                y = (ltu - sla) / 0.01 - 0.5
                 pts.append((x, y))
             else:
                 if len(pts) > 1:
@@ -117,20 +118,24 @@ def siapkan_paket_anotasi_wilayah(sc: dict, out_root: Path) -> Path:
     dir_lap.mkdir(parents=True, exist_ok=True)
 
     grid_bands = {}
-    for b in [1, 2, 3, 13]:
+    for b in [1, 2, 3, 4, 13]:
         info, plane, res = muat_band_adegan(str(folder), kt, b)
-        box, sub = potong_lalo(info, plane, ltu, lsl, lob, lot)
-        penjaga_kotak(info, box, (h, w), (ltu, lsl, lob, lot),
-                      ambang_deg=0.30, label=f"{sid} anotasi B{b:02d}")
-        if b in [1, 2, 3]:
-            rad = sub.astype(np.float32) * float(info["gain"]) + float(info["off"])
-            c_prime = float(info.get("c_prime", 0.0) or 0.0)
+        box, sub = potong_lalo(info, plane, ltu + 0.5, lsl - 0.5, lob - 0.5, lot + 0.5)
+        l0_m, _, c0_m, _ = box
+        info_sub = dict(info)
+        info_sub["line0"] = float(info.get("line0") or 0.0) + l0_m
+        info_sub["coff"] = float(info["coff"]) - c0_m
+        info_sub["lines"], info_sub["cols"] = sub.shape
+        penjaga_grid_rektifikasi(info_sub, (h, w), (ltu, lsl, lob, lot),
+                                 ambang_deg=1e-3, label=f"{sid} anotasi B{b:02d}")
+        if b in [1, 2, 3, 4]:
+            rad = sub.astype(np.float32) * float(info_sub["gain"]) + float(info_sub["off"])
+            c_prime = float(info_sub.get("c_prime", 0.0) or 0.0)
             val = np.maximum(0.0, rad * c_prime).astype(np.float32)
         else:
-            val = tb_ir(info, sub).astype(np.float32)
-        pil_mode = Image.Resampling.BOX if res == "R05" else Image.Resampling.BILINEAR
-        pil_img = Image.fromarray(val).resize((w, h), pil_mode)
-        grid_bands[b] = np.asarray(pil_img, dtype=np.float32)
+            val = tb_ir(info_sub, sub).astype(np.float32)
+        metode_r = "area" if res == "R05" else "bilinear"
+        grid_bands[b] = resampel_ke_grid(info_sub, val, (ltu, lsl, lob, lot), (h, w), metode=metode_r)
 
     max_ref = 0.75
     r = np.clip(grid_bands[3] / max_ref, 0.0, 1.0) ** (1.0 / 1.2) * 255.0
@@ -175,6 +180,11 @@ def siapkan_paket_anotasi_wilayah(sc: dict, out_root: Path) -> Path:
     img_cek = img_rgb.convert("RGBA")
     img_cek.paste(img_pantai, (0, 0), img_pantai)
     img_cek.save(dir_lap / f"cek_georef_{reg}_{sid}.png")
+
+    b04_gray = (np.clip(grid_bands[4] / 0.50, 0.0, 1.0) * 255.0).astype(np.uint8)
+    img_b04_cek = Image.fromarray(b04_gray).convert("RGBA")
+    img_b04_cek.paste(img_pantai, (0, 0), img_pantai)
+    img_b04_cek.save(dir_lap / f"cek_georef_b04_{reg}_{sid}.png")
     return dir_a
 
 
@@ -197,7 +207,7 @@ def jalankan_gelombang2() -> dict:
     if gagal:
         raise RuntimeError(f"Ada berkas gagal unduh/verifikasi: {gagal}")
 
-    out_ds = os.path.join(DATA_ROOT, "dataset_p3b_fisik_v1")
+    out_ds = os.path.join(DATA_ROOT, "dataset_p3c_fisik_v1")
     os.makedirs(out_ds, exist_ok=True)
     semua_meta = []
     for sc in GELOMBANG2_SCENES:
@@ -205,7 +215,7 @@ def jalankan_gelombang2() -> dict:
     with open(os.path.join(out_ds, "dataset_index.json"), "w", encoding="utf-8") as f:
         json.dump(semua_meta, f, indent=2, ensure_ascii=False)
 
-    anot_root = Path(DATA_ROOT) / "anotasi_gelombang2"
+    anot_root = Path(DATA_ROOT) / "anotasi_gelombang2_v2"
     paket_dirs = [str(siapkan_paket_anotasi_wilayah(sc, anot_root)) for sc in GELOMBANG2_SCENES]
     return {"total_berkas": len(items), "total_patch": len(semua_meta), "paket_dirs": paket_dirs}
 
