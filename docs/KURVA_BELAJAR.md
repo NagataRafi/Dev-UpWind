@@ -27,7 +27,7 @@ Setiap run menghasilkan `kurva_<run_id>.json` dengan kunci wajib:
 
 ## Visualisasi (`pilot/plot_kurva.py`)
 
-Skrip `pilot/plot_kurva.py` membaca seluruh `kurva_*.json`, menghitung rata-rata dan simpangan baku (SD) lintas seed per `(fold, skenario)` pada irisan langkah yang sama, lalu menggambar grid 3 fold (`Skenario A` dan `Skenario B`) dengan garis latih putus-putus (`--`), garis uji penuh (`-`), pita `±1 SD` (digambar hanya bila `n >= 2` seed), serta garis referensi horizontal putus-titik `Otsu (B01/B03)` (bawaan Skenario i dari `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`: Fold 0 `0,0770`, Fold 1 `0,4802`, Fold 2 `0,4718`) ke berkas PNG.
+Skrip `pilot/plot_kurva.py` membaca seluruh `kurva_*.json`, menghitung rata-rata dan simpangan baku (SD) lintas seed per `(fold, skenario)` pada irisan langkah yang sama, lalu menggambar grid 3 fold (`Skenario A` dan `Skenario B`) dengan garis latih putus-putus (`--`), garis uji penuh (`-`), pita `±1 SD` (digambar hanya bila `n >= 2` seed), serta garis referensi horizontal putus-titik Otsu yang menyesuaikan `metrik_uji` dari `docs/laporan/2026-11-22_ringkasan-fase1-1b.md` (baris 45, 53, 62): untuk `iou_uji_i` berlabel `Otsu (i) (B01/B03)` (Fold 0 B01 `0,0770`, Fold 1 B01 `0,4802`, Fold 2 B03 `0,4718`), dan untuk `iou_uji_ii` (bawaan) berlabel `Otsu (ii) (B01/B03)` (Fold 0 B01 `0,0821`, Fold 1 B01 `0,6438`, Fold 2 B03 `0,5447`). Bila `metrik_uji` tidak dikenal, garis referensi tidak digambar dan peringatan diberikan.
 
 ## Menjalankan Multi-Seed (`seeds = [0, 1, 2]`)
 

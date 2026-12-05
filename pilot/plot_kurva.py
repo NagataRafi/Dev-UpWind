@@ -15,6 +15,7 @@ Tidak boleh dipakai untuk memilih langkah terbaik atau menghentikan pelatihan le
 
 import argparse
 import json
+import warnings
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -29,12 +30,25 @@ from pilot.dataset import SCENES_PILOT
 DEFAULT_KURVA_DIR = Path(r"D:\upwind_data\pilot_hasil\kurva")
 DEFAULT_OUT_PNG = DEFAULT_KURVA_DIR / "kurva_belajar_grid3fold.png"
 
-# Nilai baseline Otsu Skenario (i) terverifikasi dari docs/laporan/2026-11-22_ringkasan-fase1-1b.md:
-# Fold 0 (05-Sep) Otsu B01 = 0.0770; Fold 1 (14-Sep) Otsu B01 = 0.4802; Fold 2 (23-Okt) Otsu B03 = 0.4718.
-DEFAULT_GARIS_REFERENSI_OTSU: Dict[int, float] = {
-    0: 0.0770,
-    1: 0.4802,
-    2: 0.4718,
+# Nilai baseline Otsu terverifikasi dari docs/laporan/2026-11-22_ringkasan-fase1-1b.md (baris 45, 53, 62):
+# Skenario (i):  Fold 0 Otsu B01 = 0.0770; Fold 1 Otsu B01 = 0.4802; Fold 2 Otsu B03 = 0.4718.
+# Skenario (ii): Fold 0 Otsu B01 = 0.0821; Fold 1 Otsu B01 = 0.6438; Fold 2 Otsu B03 = 0.5447.
+DEFAULT_GARIS_REFERENSI_OTSU: Dict[str, Dict[int, float]] = {
+    "iou_uji_i": {
+        0: 0.0770,
+        1: 0.4802,
+        2: 0.4718,
+    },
+    "iou_uji_ii": {
+        0: 0.0821,
+        1: 0.6438,
+        2: 0.5447,
+    },
+}
+
+_LABEL_REFERENSI_OTSU: Dict[str, str] = {
+    "iou_uji_i": "Otsu (i) (B01/B03)",
+    "iou_uji_ii": "Otsu (ii) (B01/B03)",
 }
 
 CATATAN_METODOLOGI_KURVA = (
@@ -138,15 +152,28 @@ def plot_kurva_grid(
     serta garis referensi horizontal Otsu (B01/B03), lalu menyimpan ke `out_png`.
 
     Parameter `garis_referensi` berupa dict `{fold_idx: nilai_iou}` (bila `None`,
-    memakai `DEFAULT_GARIS_REFERENSI_OTSU`; kirim `{}` untuk menonaktifkan).
+    memilih set dari `DEFAULT_GARIS_REFERENSI_OTSU` sesuai `metrik_uji`; bila
+    `metrik_uji` tidak dikenal, tidak menggambar garis referensi dan memberi
+    peringatan; kirim `{}` untuk menonaktifkan).
 
     Catatan metodologi: kurva uji hanya DIAGNOSTIK dan dilarang dipakai untuk
     early stopping atau memilih langkah terbaik.
     """
-    if metrik_uji not in ("iou_uji_i", "iou_uji_ii"):
-        raise ValueError(f"metrik_uji harus 'iou_uji_i' atau 'iou_uji_ii', didapat: {metrik_uji}")
-
-    ref_map = DEFAULT_GARIS_REFERENSI_OTSU if garis_referensi is None else garis_referensi
+    if garis_referensi is None:
+        if metrik_uji in DEFAULT_GARIS_REFERENSI_OTSU:
+            ref_map = DEFAULT_GARIS_REFERENSI_OTSU[metrik_uji]
+            ref_label = _LABEL_REFERENSI_OTSU[metrik_uji]
+        else:
+            warnings.warn(
+                f"metrik_uji '{metrik_uji}' tidak dikenal untuk garis referensi Otsu; garis referensi tidak digambar.",
+                UserWarning,
+                stacklevel=2,
+            )
+            ref_map = {}
+            ref_label = "Otsu (B01/B03)"
+    else:
+        ref_map = garis_referensi
+        ref_label = _LABEL_REFERENSI_OTSU.get(metrik_uji, "Otsu (B01/B03)")
 
     records = muat_semua_kurva(kurva_dir)
     agregat = agregasi_kurva_per_fold_skenario(records)
@@ -174,12 +201,13 @@ def plot_kurva_grid(
             if n_seeds >= 2:
                 ax.fill_between(x, np.clip(tr_m - tr_s, 0.0, 1.0), np.clip(tr_m + tr_s, 0.0, 1.0), color=c, alpha=0.12)
 
-            # Garis uji: penuh
-            te_m = stat[f"{metrik_uji}_mean"]
-            te_s = stat[f"{metrik_uji}_sd"]
-            ax.plot(x, te_m, linestyle="-", color=c, linewidth=2.0, label=f"{label_sken[sken]} Uji ({metrik_uji}, n={n_seeds})")
-            if n_seeds >= 2:
-                ax.fill_between(x, np.clip(te_m - te_s, 0.0, 1.0), np.clip(te_m + te_s, 0.0, 1.0), color=c, alpha=0.22)
+            # Garis uji: penuh (hanya jika metrik_uji tersedia di stat)
+            if f"{metrik_uji}_mean" in stat:
+                te_m = stat[f"{metrik_uji}_mean"]
+                te_s = stat[f"{metrik_uji}_sd"]
+                ax.plot(x, te_m, linestyle="-", color=c, linewidth=2.0, label=f"{label_sken[sken]} Uji ({metrik_uji}, n={n_seeds})")
+                if n_seeds >= 2:
+                    ax.fill_between(x, np.clip(te_m - te_s, 0.0, 1.0), np.clip(te_m + te_s, 0.0, 1.0), color=c, alpha=0.22)
 
         if fold_idx in ref_map:
             ax.axhline(
@@ -187,7 +215,7 @@ def plot_kurva_grid(
                 linestyle="-.",
                 color="#333333",
                 linewidth=1.4,
-                label="Otsu (B01/B03)",
+                label=ref_label,
             )
 
         ax.set_title(f"Fold {fold_idx}: {scene_name}")

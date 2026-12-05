@@ -237,8 +237,9 @@ def test_satu_seed_tanpa_pita(tmp_path, monkeypatch):
 
 
 def test_garis_referensi_otsu_tergambar(tmp_path, monkeypatch):
-    """(c) Garis referensi horizontal Otsu (B01/B03) tergambar pada tiap panel fold."""
+    """(c) Garis referensi horizontal Otsu mengikuti metrik_uji (i vs ii) dan tanpa garis jika tak dikenal."""
     import matplotlib.pyplot as plt
+    import pytest
 
     kurva_dir = tmp_path / "kurva"
     kurva_dir.mkdir(parents=True, exist_ok=True)
@@ -253,16 +254,32 @@ def test_garis_referensi_otsu_tergambar(tmp_path, monkeypatch):
         orig_close(fig)
 
     monkeypatch.setattr(plt, "close", _capture_close)
-    out_png = tmp_path / "grid_otsu.png"
-    plot_kurva_grid(kurva_dir=kurva_dir, out_png=out_png)
 
-    expected_refs = {0: 0.0770, 1: 0.4802, 2: 0.4718}
-    for fold, expected_y in expected_refs.items():
+    # 1. metrik_uji = "iou_uji_i" -> nilai Skenario (i) & label "Otsu (i) (B01/B03)"
+    plot_kurva_grid(kurva_dir=kurva_dir, out_png=tmp_path / "grid_otsu_i.png", metrik_uji="iou_uji_i")
+    expected_i = {0: 0.0770, 1: 0.4802, 2: 0.4718}
+    for fold, expected_y in expected_i.items():
         ax = captured["axes"][fold]
-        ref_lines = [ln for ln in ax.get_lines() if ln.get_label() == "Otsu (B01/B03)"]
+        ref_lines = [ln for ln in ax.get_lines() if ln.get_label() == "Otsu (i) (B01/B03)"]
         assert len(ref_lines) == 1
-        ydata = ref_lines[0].get_ydata()
-        assert np.allclose(ydata, [expected_y, expected_y])
+        assert np.allclose(ref_lines[0].get_ydata(), [expected_y, expected_y])
+
+    # 2. metrik_uji = "iou_uji_ii" (default) -> nilai Skenario (ii) & label "Otsu (ii) (B01/B03)"
+    plot_kurva_grid(kurva_dir=kurva_dir, out_png=tmp_path / "grid_otsu_ii.png", metrik_uji="iou_uji_ii")
+    expected_ii = {0: 0.0821, 1: 0.6438, 2: 0.5447}
+    for fold, expected_y in expected_ii.items():
+        ax = captured["axes"][fold]
+        ref_lines = [ln for ln in ax.get_lines() if ln.get_label() == "Otsu (ii) (B01/B03)"]
+        assert len(ref_lines) == 1
+        assert np.allclose(ref_lines[0].get_ydata(), [expected_y, expected_y])
+
+    # 3. metrik_uji tak dikenal -> beri peringatan UserWarning dan tanpa garis referensi Otsu
+    with pytest.warns(UserWarning, match="tidak dikenal"):
+        plot_kurva_grid(kurva_dir=kurva_dir, out_png=tmp_path / "grid_otsu_unknown.png", metrik_uji="iou_uji_tak_dikenal")
+    for fold in range(3):
+        ax = captured["axes"][fold]
+        ref_lines = [ln for ln in ax.get_lines() if "Otsu" in ln.get_label()]
+        assert len(ref_lines) == 0
 
 
 def test_seed_berbeda_tidak_saling_menimpa(tmp_path):
