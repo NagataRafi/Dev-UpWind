@@ -147,3 +147,157 @@ def test_plot_kurva_membaca_berkas_contoh_dan_simpan_png(tmp_path):
     res_png = plot_kurva_grid(kurva_dir=kurva_dir, out_png=out_png)
     assert Path(res_png).exists()
     assert Path(res_png).stat().st_size > 1000
+
+
+def _tulis_kurva_sintetis(kurva_dir: Path, sken: str, sc_name: str, fold: int, seed: int, langkah, iou_latih, iou_uji_i, iou_uji_ii):
+    run_id = f"skenario_{sken}_fold{fold}_seed{seed}"
+    payload = {
+        "run_id": run_id,
+        "scenario": sc_name,
+        "fold": fold,
+        "seed": seed,
+        "langkah": list(langkah),
+        "loss_latih": [0.5] * len(langkah),
+        "iou_latih": list(iou_latih),
+        "iou_uji_i": list(iou_uji_i),
+        "iou_uji_ii": list(iou_uji_ii),
+    }
+    (kurva_dir / f"kurva_{run_id}.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_multiseed_tiga_seed_pita_dan_sd_manual(tmp_path, monkeypatch):
+    """(a) 3 seed -> pita ada dan rata-rata serta SD cocok dengan hitung manual."""
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import PolyCollection
+
+    kurva_dir = tmp_path / "kurva"
+    kurva_dir.mkdir(parents=True, exist_ok=True)
+    # Seed 2 punya langkah ekstra 40 yang tidak ada di seed 0 & 1 -> harus diiris ke [10, 20]
+    _tulis_kurva_sintetis(kurva_dir, "a", "A", 0, 0, [10, 20], [0.2, 0.4], [0.1, 0.2], [0.1, 0.3])
+    _tulis_kurva_sintetis(kurva_dir, "a", "A", 0, 1, [10, 20], [0.4, 0.6], [0.2, 0.3], [0.3, 0.5])
+    _tulis_kurva_sintetis(kurva_dir, "a", "A", 0, 2, [10, 20, 40], [0.6, 0.8, 0.9], [0.3, 0.4], [0.5, 0.7, 0.8])
+
+    records = muat_semua_kurva(kurva_dir)
+    agregat = agregasi_kurva_per_fold_skenario(records)
+    stat = agregat[(0, "A")]
+    assert stat["n_seeds"] == 3
+    assert list(stat["langkah"]) == [10, 20]
+    # Manual: [0.2, 0.4, 0.6] -> mean=0.4, var=((0.2)^2 + 0 + (0.2)^2)/3 = 0.08/3 -> sd=sqrt(0.08/3)
+    expected_sd = np.sqrt(((0.2 - 0.4) ** 2 + (0.4 - 0.4) ** 2 + (0.6 - 0.4) ** 2) / 3.0)
+    assert np.allclose(stat["iou_latih_mean"], [0.4, 0.6])
+    assert np.allclose(stat["iou_latih_sd"], [expected_sd, expected_sd])
+    assert np.allclose(stat["iou_uji_ii_mean"], [0.3, 0.5])
+    assert np.allclose(stat["iou_uji_ii_sd"], [expected_sd, expected_sd])
+
+    captured = {}
+    orig_close = plt.close
+
+    def _capture_close(fig):
+        captured["axes"] = list(fig.axes)
+        orig_close(fig)
+
+    monkeypatch.setattr(plt, "close", _capture_close)
+    out_png = tmp_path / "grid3.png"
+    plot_kurva_grid(kurva_dir=kurva_dir, out_png=out_png)
+    assert out_png.exists()
+
+    ax0 = captured["axes"][0]
+    polys = [c for c in ax0.collections if isinstance(c, PolyCollection)]
+    assert len(polys) == 2  # 1 pita latih + 1 pita uji
+    legend_texts = [t.get_text() for t in ax0.get_legend().get_texts()]
+    assert any("n=3" in t for t in legend_texts)
+
+
+def test_satu_seed_tanpa_pita(tmp_path, monkeypatch):
+    """(b) 1 seed -> tidak menggambar pita SD (PolyCollection == 0)."""
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import PolyCollection
+
+    kurva_dir = tmp_path / "kurva"
+    kurva_dir.mkdir(parents=True, exist_ok=True)
+    _tulis_kurva_sintetis(kurva_dir, "a", "A", 0, 0, [10, 20], [0.2, 0.4], [0.1, 0.2], [0.15, 0.35])
+
+    captured = {}
+    orig_close = plt.close
+
+    def _capture_close(fig):
+        captured["axes"] = list(fig.axes)
+        orig_close(fig)
+
+    monkeypatch.setattr(plt, "close", _capture_close)
+    out_png = tmp_path / "grid1.png"
+    plot_kurva_grid(kurva_dir=kurva_dir, out_png=out_png)
+    assert out_png.exists()
+
+    ax0 = captured["axes"][0]
+    polys = [c for c in ax0.collections if isinstance(c, PolyCollection)]
+    assert len(polys) == 0
+    legend_texts = [t.get_text() for t in ax0.get_legend().get_texts()]
+    assert any("n=1" in t for t in legend_texts)
+
+
+def test_garis_referensi_otsu_tergambar(tmp_path, monkeypatch):
+    """(c) Garis referensi horizontal Otsu (B01/B03) tergambar pada tiap panel fold."""
+    import matplotlib.pyplot as plt
+
+    kurva_dir = tmp_path / "kurva"
+    kurva_dir.mkdir(parents=True, exist_ok=True)
+    for fold in range(3):
+        _tulis_kurva_sintetis(kurva_dir, "a", "A", fold, 0, [10, 20], [0.2, 0.4], [0.1, 0.2], [0.15, 0.35])
+
+    captured = {}
+    orig_close = plt.close
+
+    def _capture_close(fig):
+        captured["axes"] = list(fig.axes)
+        orig_close(fig)
+
+    monkeypatch.setattr(plt, "close", _capture_close)
+    out_png = tmp_path / "grid_otsu.png"
+    plot_kurva_grid(kurva_dir=kurva_dir, out_png=out_png)
+
+    expected_refs = {0: 0.0770, 1: 0.4802, 2: 0.4718}
+    for fold, expected_y in expected_refs.items():
+        ax = captured["axes"][fold]
+        ref_lines = [ln for ln in ax.get_lines() if ln.get_label() == "Otsu (B01/B03)"]
+        assert len(ref_lines) == 1
+        ydata = ref_lines[0].get_ydata()
+        assert np.allclose(ydata, [expected_y, expected_y])
+
+
+def test_seed_berbeda_tidak_saling_menimpa(tmp_path):
+    """(d) Seed 0, 1, 2 menghasilkan berkas terpisah dan kompatibel dengan berkas seed 0 lama."""
+    kurva_dir = tmp_path / "kurva"
+    paths = []
+    for seed in (0, 1, 2):
+        p = latih_mod.simpan_kurva_json(
+            {
+                "scenario": "A",
+                "fold": 0,
+                "seed": seed,
+                "langkah": [10],
+                "loss_latih": [0.5],
+                "iou_latih": [0.3 + 0.1 * seed],
+                "iou_uji_i": [0.2],
+                "iou_uji_ii": [0.25],
+            },
+            run_id="skenario_a_fold0",
+            kurva_dir=kurva_dir,
+        )
+        paths.append(p)
+
+    assert len({p.name for p in paths}) == 3
+    assert [p.name for p in paths] == [
+        "kurva_skenario_a_fold0_seed0.json",
+        "kurva_skenario_a_fold0_seed1.json",
+        "kurva_skenario_a_fold0_seed2.json",
+    ]
+    # Kompatibilitas dengan run_id yang sudah menyertakan _seed0
+    p_compat = latih_mod.simpan_kurva_json(
+        {"scenario": "A", "fold": 1, "seed": 0, "langkah": [10], "loss_latih": [0.4], "iou_latih": [0.3], "iou_uji_i": [0.2], "iou_uji_ii": [0.25]},
+        run_id="skenario_a_fold1_seed0",
+        kurva_dir=kurva_dir,
+    )
+    assert p_compat.name == "kurva_skenario_a_fold1_seed0.json"
+    records = muat_semua_kurva(kurva_dir)
+    assert len(records) == 4

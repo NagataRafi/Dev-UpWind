@@ -29,6 +29,14 @@ from pilot.dataset import SCENES_PILOT
 DEFAULT_KURVA_DIR = Path(r"D:\upwind_data\pilot_hasil\kurva")
 DEFAULT_OUT_PNG = DEFAULT_KURVA_DIR / "kurva_belajar_grid3fold.png"
 
+# Nilai baseline Otsu Skenario (i) terverifikasi dari docs/laporan/2026-11-22_ringkasan-fase1-1b.md:
+# Fold 0 (05-Sep) Otsu B01 = 0.0770; Fold 1 (14-Sep) Otsu B01 = 0.4802; Fold 2 (23-Okt) Otsu B03 = 0.4718.
+DEFAULT_GARIS_REFERENSI_OTSU: Dict[int, float] = {
+    0: 0.0770,
+    1: 0.4802,
+    2: 0.4718,
+}
+
 CATATAN_METODOLOGI_KURVA = (
     "Kurva uji hanya DIAGNOSTIK. Tidak boleh dipakai untuk memilih langkah terbaik "
     "atau menghentikan pelatihan lebih awal (itu mengintip data uji)."
@@ -122,16 +130,23 @@ def plot_kurva_grid(
     kurva_dir: Union[str, Path] = DEFAULT_KURVA_DIR,
     out_png: Union[str, Path] = DEFAULT_OUT_PNG,
     metrik_uji: str = "iou_uji_ii",
+    garis_referensi: Optional[Dict[int, float]] = None,
 ) -> Path:
     """
-    Membuat grid 3 fold (Skenario A dan B), rata-rata lintas seed dengan pita SD,
-    garis latih (putus-putus) dan uji (penuh), lalu menyimpan ke `out_png`.
+    Membuat grid 3 fold (Skenario A dan B), rata-rata lintas seed dengan pita SD
+    (pita hanya digambar bila n_seeds >= 2), garis latih (putus-putus), garis uji (penuh),
+    serta garis referensi horizontal Otsu (B01/B03), lalu menyimpan ke `out_png`.
+
+    Parameter `garis_referensi` berupa dict `{fold_idx: nilai_iou}` (bila `None`,
+    memakai `DEFAULT_GARIS_REFERENSI_OTSU`; kirim `{}` untuk menonaktifkan).
 
     Catatan metodologi: kurva uji hanya DIAGNOSTIK dan dilarang dipakai untuk
     early stopping atau memilih langkah terbaik.
     """
     if metrik_uji not in ("iou_uji_i", "iou_uji_ii"):
         raise ValueError(f"metrik_uji harus 'iou_uji_i' atau 'iou_uji_ii', didapat: {metrik_uji}")
+
+    ref_map = DEFAULT_GARIS_REFERENSI_OTSU if garis_referensi is None else garis_referensi
 
     records = muat_semua_kurva(kurva_dir)
     agregat = agregasi_kurva_per_fold_skenario(records)
@@ -156,13 +171,24 @@ def plot_kurva_grid(
             tr_m = stat["iou_latih_mean"]
             tr_s = stat["iou_latih_sd"]
             ax.plot(x, tr_m, linestyle="--", color=c, linewidth=1.8, label=f"{label_sken[sken]} Latih (n={n_seeds})")
-            ax.fill_between(x, np.clip(tr_m - tr_s, 0.0, 1.0), np.clip(tr_m + tr_s, 0.0, 1.0), color=c, alpha=0.12)
+            if n_seeds >= 2:
+                ax.fill_between(x, np.clip(tr_m - tr_s, 0.0, 1.0), np.clip(tr_m + tr_s, 0.0, 1.0), color=c, alpha=0.12)
 
             # Garis uji: penuh
             te_m = stat[f"{metrik_uji}_mean"]
             te_s = stat[f"{metrik_uji}_sd"]
-            ax.plot(x, te_m, linestyle="-", color=c, linewidth=2.0, label=f"{label_sken[sken]} Uji ({metrik_uji})")
-            ax.fill_between(x, np.clip(te_m - te_s, 0.0, 1.0), np.clip(te_m + te_s, 0.0, 1.0), color=c, alpha=0.22)
+            ax.plot(x, te_m, linestyle="-", color=c, linewidth=2.0, label=f"{label_sken[sken]} Uji ({metrik_uji}, n={n_seeds})")
+            if n_seeds >= 2:
+                ax.fill_between(x, np.clip(te_m - te_s, 0.0, 1.0), np.clip(te_m + te_s, 0.0, 1.0), color=c, alpha=0.22)
+
+        if fold_idx in ref_map:
+            ax.axhline(
+                y=float(ref_map[fold_idx]),
+                linestyle="-.",
+                color="#333333",
+                linewidth=1.4,
+                label="Otsu (B01/B03)",
+            )
 
         ax.set_title(f"Fold {fold_idx}: {scene_name}")
         ax.set_xlabel("Langkah Gradien")

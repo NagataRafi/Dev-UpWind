@@ -363,10 +363,14 @@ def simpan_kurva_json(
     run_id: str,
     kurva_dir: Union[str, Path] = DEFAULT_KURVA_DIR,
 ) -> Path:
-    """Menyimpan log kurva belajar ke kurva_<run_id>.json."""
+    """Menyimpan log kurva belajar ke kurva_<run_id>.json (memastikan sufiks seed bila tersedia)."""
     out_dir = Path(kurva_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    out_path = out_dir / f"kurva_{run_id}.json"
+    nama_id = str(run_id)
+    seed_val = kurva_data.get("seed")
+    if seed_val is not None and f"_seed{seed_val}" not in nama_id:
+        nama_id = f"{nama_id}_seed{seed_val}"
+    out_path = out_dir / f"kurva_{nama_id}.json"
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(kurva_data, f, indent=2)
     return out_path
