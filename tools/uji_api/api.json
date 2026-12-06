@@ -20,7 +20,7 @@
     },
     "himawari_s3": {
       "nama": "AWS S3 NOAA Himawari-9 (Listing FLDK)",
-      "url_template": "https://noaa-himawari9.s3.amazonaws.com/?list-type=2&prefix=AHI-L1b-FLDK/{UTC_YYYY}/{UTC_MM}/{UTC_DD}/&max-keys=1000",
+      "url_template": "https://noaa-himawari9.s3.amazonaws.com/?list-type=2&prefix=AHI-L1b-FLDK/{UTC_YYYY}/{UTC_MM}/{UTC_DD}/{UTC_HH}&max-keys=1000",
       "env_key": null,
       "format": "s3_xml",
       "interval_menit": 5,

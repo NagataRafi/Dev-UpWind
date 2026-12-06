@@ -136,3 +136,88 @@ def test_pantau_sekali_mock(tmp_path):
     )
     assert stats["open_meteo"]["pass"] == 1
     assert len(list(tmp_path.glob("open_meteo_*.jsonl"))) == 1
+
+
+def test_himawari_s3_paginasi_banyak_halaman():
+    """Membuktikan pengambilan stempel terbaru membaca seluruh halaman ContinuationToken."""
+    apis = muat_konfigurasi_api(DEFAULT_CONFIG_PATH)
+    page1 = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
+        "<Name>noaa-himawari9</Name><KeyCount>1</KeyCount>"
+        "<IsTruncated>true</IsTruncated>"
+        "<NextContinuationToken>TOKEN_HAL_2</NextContinuationToken>"
+        "<Contents><Key>AHI-L1b-FLDK/2026/12/06/1600/HS_H09_20261206_1600_B01_FLDK_R10_S0110.DAT.bz2</Key></Contents>"
+        "</ListBucketResult>"
+    )
+    page2 = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
+        "<Name>noaa-himawari9</Name><KeyCount>1</KeyCount>"
+        "<IsTruncated>false</IsTruncated>"
+        "<Contents><Key>AHI-L1b-FLDK/2026/12/06/1620/HS_H09_20261206_1620_B01_FLDK_R10_S0110.DAT.bz2</Key></Contents>"
+        "</ListBucketResult>"
+    )
+    urls_called = []
+
+    def _paged_get(url, **kw):
+        urls_called.append(url)
+        if "continuation-token=TOKEN_HAL_2" in url:
+            return _fake_resp(200, page2)
+        return _fake_resp(200, page1)
+
+    now = datetime(2026, 12, 6, 16, 35, tzinfo=timezone.utc)
+    res = periksa_satu_api("himawari_s3", apis["himawari_s3"], http_get=_paged_get, now_utc=now)
+    assert res["status"] == "PASS" and res["ok"] is True
+    assert len(urls_called) == 2
+    assert res["n_records"] == 2
+    assert res["latest_data_utc"] == "2026-12-06T16:20:00Z"
+    assert res["freshness_minutes"] == 15.0
+    assert res["meta"]["pages"] == 2
+
+
+def test_dasbor_lokal_connection_error_vs_403_dan_lewati(monkeypatch):
+    """ConnectionError -> DILEWATI (ok=True); HTTP 403 -> FAIL (ok=False); --lewati dasbor bekerja."""
+    import requests as req_mod
+    from tools.uji_api import uji_api as uji_mod
+
+    apis = muat_konfigurasi_api(DEFAULT_CONFIG_PATH)
+
+    def _conn_err(url, **kw):
+        raise req_mod.exceptions.ConnectionError("Connection refused")
+
+    res_conn = periksa_satu_api("dasbor_lokal", apis["dasbor_lokal"], http_get=_conn_err)
+    assert res_conn["status"] == "DILEWATI" and res_conn["ok"] is True
+    assert "dasbor tidak aktif" in (res_conn["error"] or "")
+
+    res_403 = periksa_satu_api(
+        "dasbor_lokal",
+        apis["dasbor_lokal"],
+        http_get=lambda url, **kw: _fake_resp(403, "Port 3000 not allowed for HTTP\n"),
+    )
+    assert res_403["status"] == "FAIL" and res_403["ok"] is False
+    assert "403" in (res_403["error"] or "") and "Port 3000" in (res_403["error"] or "")
+
+    # --lewati dasbor harus mengecualikan dasbor_lokal pada main()
+    called_apis = []
+    monkeypatch.setattr(
+        uji_mod,
+        "periksa_satu_api",
+        lambda name, cfg, **kw: called_apis.append(name) or {
+            "called_at_utc": "2026-12-06T16:00:00Z",
+            "api": name,
+            "status": "PASS",
+            "ok": True,
+            "http_status": 200,
+            "latency_ms": 1.0,
+            "size_bytes": 10,
+            "n_records": 1,
+            "latest_data_utc": None,
+            "freshness_minutes": None,
+            "meta": {},
+            "error": None,
+        },
+    )
+    rc = uji_mod.main(["--semua", "--lewati", "dasbor"])
+    assert rc == 0
+    assert "dasbor_lokal" not in called_apis

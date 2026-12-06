@@ -23,14 +23,17 @@ Jika `FIRMS_MAP_KEY` tidak disetel, `uji_api.py` dan `pantau_api.py` akan menand
 # Uji seluruh API yang terdaftar di tools/uji_api/api.json
 python -m tools.uji_api.uji_api --semua
 
-# Uji API tertentu saja (misalnya tanpa dasbor lokal)
+# Uji seluruh API kecuali dasbor lokal (berguna bila dev server Vite tidak dijalankan atau port 3000 diblokir proxy)
+python -m tools.uji_api.uji_api --semua --lewati dasbor
+
+# Uji API tertentu saja
 python -m tools.uji_api.uji_api --api firms_noaa20 --api open_meteo --api himawari_s3
 
 # Keluaran format JSON
 python -m tools.uji_api.uji_api --semua --json
 ```
 
-Kode keluar (*exit code*): `0` bila seluruh API yang diuji berstatus `PASS` atau `DILEWATI`, dan `1` bila ada API yang berstatus `FAIL`.
+Kode keluar (*exit code*): `0` bila seluruh API yang diuji berstatus `PASS` atau `DILEWATI` (termasuk `dasbor_lokal` saat `ConnectionError` -> `DILEWATI: dasbor tidak aktif`), dan `1` bila ada API yang berstatus `FAIL` (mis. `HTTP 403` dari proxy/pembatasan host pada port `3000`).
 
 ---
 

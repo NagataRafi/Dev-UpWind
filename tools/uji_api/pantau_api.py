@@ -116,11 +116,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--jam", type=float, default=24.0, help="Durasi pemantauan dalam jam (bawaan: 24).")
     parser.add_argument("--out", type=Path, default=DEFAULT_PANTAU_OUT, help="Direktori keluaran JSONL.")
     parser.add_argument("--api", action="append", help="Filter nama API tertentu (opsional).")
+    parser.add_argument("--lewati", action="append", help="Nama API yang dilewati (mis. dasbor atau dasbor_lokal).")
     parser.add_argument("--sekali", action="store_true", help="Jalankan satu putaran lalu selesai.")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH, help="Jalur berkas api.json.")
     args = parser.parse_args(argv)
 
     apis = muat_konfigurasi_api(args.config)
+    alias = {"dasbor": "dasbor_lokal"}
+    lewati_set = {alias.get(p.strip(), p.strip()) for item in (args.lewati or []) for p in item.split(",") if p.strip()}
     if args.api:
         selected = {}
         for item in args.api:
@@ -130,8 +133,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                     if name not in apis:
                         print(f"API tidak dikenal: {name}", file=sys.stderr)
                         return 2
-                    selected[name] = apis[name]
+                    if name not in lewati_set:
+                        selected[name] = apis[name]
         apis = selected
+    elif lewati_set:
+        apis = {k: v for k, v in apis.items() if k not in lewati_set}
 
     pantau_berkala(apis=apis, out_dir=args.out, jam=args.jam, sekali=args.sekali)
     return 0

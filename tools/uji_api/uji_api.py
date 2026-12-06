@@ -15,9 +15,10 @@ import re
 import sys
 import time
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
 
 import requests
 
@@ -129,35 +130,102 @@ def validasi_dan_ekstrak_respons(
         return True, n_rec, latest_iso, meta, None
 
     if fmt == "s3_xml":
-        try:
-            root = ET.fromstring(isi_teks)
-        except ET.ParseError as exc:
-            return False, 0, None, meta, f"XML S3 tidak valid: {exc}"
-        # Hilangkan namespace XML S3 jika ada
-        ns_strip = lambda tag: tag.split("}", 1)[-1]
-        if ns_strip(root.tag) != "ListBucketResult":
-            return False, 0, None, meta, f"Tag root bukan ListBucketResult: {root.tag}"
-        present_tags = {ns_strip(el.tag) for el in root}
-        tag_wajib = list(cfg.get("tag_wajib", []))
-        hilang = [t for t in tag_wajib if t not in present_tags]
-        if hilang:
-            return False, 0, None, meta, f"Tag XML S3 wajib hilang: {hilang}"
-
-        keys = [el.text or "" for el in root.iter() if ns_strip(el.tag) == "Key"]
-        latest_dt = None
-        for k in keys:
-            m = _HIMAWARI_KEY_RE.search(k)
-            if m:
-                try:
-                    dt = datetime.strptime(f"{m.group(1)}_{m.group(2)}", "%Y%m%d_%H%M").replace(tzinfo=timezone.utc)
-                    if latest_dt is None or dt > latest_dt:
-                        latest_dt = dt
-                except ValueError:
-                    pass
-        latest_iso = latest_dt.strftime("%Y-%m-%dT%H:%M:%SZ") if latest_dt else None
+        ok, keys, _, _, err = _parse_s3_xml_halaman(isi_teks, list(cfg.get("tag_wajib", [])))
+        if not ok:
+            return False, 0, None, meta, err
+        latest_iso = _ekstrak_latest_himawari_dari_keys(keys)
         return True, len(keys), latest_iso, meta, None
 
     return False, 0, None, meta, f"Format tidak dikenal: {fmt}"
+
+
+def _parse_s3_xml_halaman(isi_teks: str, tag_wajib: List[str]) -> Tuple[bool, List[str], bool, Optional[str], Optional[str]]:
+    """Mem-parsing satu halaman XML S3 ListBucketResult (termasuk status paginasi)."""
+    try:
+        root = ET.fromstring(isi_teks)
+    except ET.ParseError as exc:
+        return False, [], False, None, f"XML S3 tidak valid: {exc}"
+    ns_strip = lambda tag: tag.split("}", 1)[-1]
+    if ns_strip(root.tag) != "ListBucketResult":
+        return False, [], False, None, f"Tag root bukan ListBucketResult: {root.tag}"
+    present_tags = {ns_strip(el.tag) for el in root}
+    hilang = [t for t in tag_wajib if t not in present_tags]
+    if hilang:
+        return False, [], False, None, f"Tag XML S3 wajib hilang: {hilang}"
+
+    keys = [el.text or "" for el in root.iter() if ns_strip(el.tag) == "Key"]
+    is_truncated = False
+    next_token: Optional[str] = None
+    for el in root:
+        tname = ns_strip(el.tag)
+        if tname == "IsTruncated" and (el.text or "").strip().lower() == "true":
+            is_truncated = True
+        elif tname == "NextContinuationToken" and el.text:
+            next_token = el.text.strip()
+    return True, keys, is_truncated, next_token, None
+
+
+def _ekstrak_latest_himawari_dari_keys(keys: List[str]) -> Optional[str]:
+    latest_dt: Optional[datetime] = None
+    for k in keys:
+        m = _HIMAWARI_KEY_RE.search(k)
+        if m:
+            try:
+                dt = datetime.strptime(f"{m.group(1)}_{m.group(2)}", "%Y%m%d_%H%M").replace(tzinfo=timezone.utc)
+                if latest_dt is None or dt > latest_dt:
+                    latest_dt = dt
+            except ValueError:
+                pass
+    return latest_dt.strftime("%Y-%m-%dT%H:%M:%SZ") if latest_dt else None
+
+
+def _format_url_untuk_waktu(url_template: str, kunci_nilai: Optional[str], dt_utc: datetime) -> str:
+    return url_template.format(
+        MAP_KEY=kunci_nilai or "",
+        UTC_YYYY=dt_utc.strftime("%Y"),
+        UTC_MM=dt_utc.strftime("%m"),
+        UTC_DD=dt_utc.strftime("%d"),
+        UTC_HH=dt_utc.strftime("%H"),
+    )
+
+
+def _ambil_s3_terpaginasi(
+    base_url: str,
+    tag_wajib: List[str],
+    getter,
+    timeout: float,
+    max_pages: int = 50,
+) -> Tuple[bool, int, int, int, Optional[str], Dict[str, Any], Optional[str]]:
+    """Mengambil seluruh halaman listing S3 menggunakan ContinuationToken."""
+    all_keys: List[str] = []
+    total_size = 0
+    pages = 0
+    token: Optional[str] = None
+    last_http = 200
+    headers = {"User-Agent": "Upwind-API-Monitor/1.0"}
+
+    while pages < max_pages:
+        pages += 1
+        req_url = base_url if not token else f"{base_url}&continuation-token={quote(token, safe='')}"
+        resp = getter(req_url, timeout=timeout, headers=headers)
+        last_http = resp.status_code
+        size_b = len(resp.content) if getattr(resp, "content", None) is not None else len(resp.text.encode("utf-8"))
+        total_size += size_b
+        if resp.status_code != 200:
+            snippet = (resp.text or "").strip().replace("\n", " ")[:120]
+            msg = f"HTTP {resp.status_code}: {snippet}" if snippet else f"HTTP {resp.status_code}"
+            return False, resp.status_code, total_size, len(all_keys), None, {"pages": pages}, msg
+
+        ok, keys, is_trunc, next_tok, err = _parse_s3_xml_halaman(resp.text, tag_wajib)
+        if not ok:
+            return False, last_http, total_size, len(all_keys), None, {"pages": pages}, err
+        all_keys.extend(keys)
+        if not is_trunc or not next_tok:
+            break
+        token = next_tok
+
+    latest_iso = _ekstrak_latest_himawari_dari_keys(all_keys)
+    return True, last_http, total_size, len(all_keys), latest_iso, {"pages": pages}, None
 
 
 def periksa_satu_api(
@@ -189,34 +257,48 @@ def periksa_satu_api(
             "error": f"dilewati: tanpa kunci ({env_key_name})",
         }
 
-    url = cfg["url_template"].format(
-        MAP_KEY=kunci_nilai or "",
-        UTC_YYYY=sekarang.strftime("%Y"),
-        UTC_MM=sekarang.strftime("%m"),
-        UTC_DD=sekarang.strftime("%d"),
-    )
+    url_tpl = cfg["url_template"]
+    url = _format_url_untuk_waktu(url_tpl, kunci_nilai, sekarang)
     getter = http_get or requests.get
     t0 = time.perf_counter()
     try:
-        resp = getter(url, timeout=timeout, headers={"User-Agent": "Upwind-API-Monitor/1.0"})
-        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-        size_bytes = len(resp.content) if getattr(resp, "content", None) is not None else len(resp.text.encode("utf-8"))
-        if resp.status_code != 200:
-            return {
-                "called_at_utc": called_iso,
-                "api": nama_api,
-                "status": "FAIL",
-                "ok": False,
-                "http_status": resp.status_code,
-                "latency_ms": latency_ms,
-                "size_bytes": size_bytes,
-                "n_records": 0,
-                "latest_data_utc": None,
-                "freshness_minutes": None,
-                "meta": {},
-                "error": samarkan_kunci(f"HTTP {resp.status_code}", kunci_nilai),
-            }
-        ok, n_rec, latest_iso, meta, err = validasi_dan_ekstrak_respons(nama_api, cfg, resp.text)
+        if cfg.get("format") == "s3_xml":
+            tag_wajib = list(cfg.get("tag_wajib", []))
+            ok, http_st, size_bytes, n_rec, latest_iso, meta, err = _ambil_s3_terpaginasi(
+                url, tag_wajib, getter, timeout=timeout
+            )
+            # Jika tepat pergantian jam UTC (HH:00) dan jam ini masih kosong, coba jam UTC sebelumnya
+            if ok and n_rec == 0 and "{UTC_HH}" in url_tpl:
+                prev_url = _format_url_untuk_waktu(url_tpl, kunci_nilai, sekarang - timedelta(hours=1))
+                ok, http_st, size_b2, n_rec, latest_iso, meta, err = _ambil_s3_terpaginasi(
+                    prev_url, tag_wajib, getter, timeout=timeout
+                )
+                size_bytes += size_b2
+            latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        else:
+            resp = getter(url, timeout=timeout, headers={"User-Agent": "Upwind-API-Monitor/1.0"})
+            latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            http_st = resp.status_code
+            size_bytes = len(resp.content) if getattr(resp, "content", None) is not None else len(resp.text.encode("utf-8"))
+            if resp.status_code != 200:
+                snippet = (resp.text or "").strip().replace("\n", " ")[:120]
+                msg = f"HTTP {resp.status_code}: {snippet}" if snippet else f"HTTP {resp.status_code}"
+                return {
+                    "called_at_utc": called_iso,
+                    "api": nama_api,
+                    "status": "FAIL",
+                    "ok": False,
+                    "http_status": resp.status_code,
+                    "latency_ms": latency_ms,
+                    "size_bytes": size_bytes,
+                    "n_records": 0,
+                    "latest_data_utc": None,
+                    "freshness_minutes": None,
+                    "meta": {},
+                    "error": samarkan_kunci(msg, kunci_nilai),
+                }
+            ok, n_rec, latest_iso, meta, err = validasi_dan_ekstrak_respons(nama_api, cfg, resp.text)
+
         freshness = None
         if latest_iso:
             dt_latest = _parse_iso_utc(latest_iso)
@@ -227,7 +309,7 @@ def periksa_satu_api(
             "api": nama_api,
             "status": "PASS" if ok else "FAIL",
             "ok": ok,
-            "http_status": resp.status_code,
+            "http_status": http_st,
             "latency_ms": latency_ms,
             "size_bytes": size_bytes,
             "n_records": n_rec,
@@ -235,6 +317,37 @@ def periksa_satu_api(
             "freshness_minutes": freshness,
             "meta": meta,
             "error": samarkan_kunci(err, kunci_nilai) if err else None,
+        }
+    except requests.exceptions.ConnectionError as exc:
+        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        if nama_api == "dasbor_lokal" or "localhost" in url or "127.0.0.1" in url:
+            return {
+                "called_at_utc": called_iso,
+                "api": nama_api,
+                "status": "DILEWATI",
+                "ok": True,
+                "http_status": None,
+                "latency_ms": latency_ms,
+                "size_bytes": 0,
+                "n_records": 0,
+                "latest_data_utc": None,
+                "freshness_minutes": None,
+                "meta": {},
+                "error": "dilewati: dasbor tidak aktif",
+            }
+        return {
+            "called_at_utc": called_iso,
+            "api": nama_api,
+            "status": "FAIL",
+            "ok": False,
+            "http_status": None,
+            "latency_ms": latency_ms,
+            "size_bytes": 0,
+            "n_records": 0,
+            "latest_data_utc": None,
+            "freshness_minutes": None,
+            "meta": {},
+            "error": samarkan_kunci(str(exc), kunci_nilai),
         }
     except Exception as exc:
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -269,17 +382,30 @@ def cetak_tabel_hasil(hasil: List[Dict[str, Any]]) -> None:
         )
 
 
+def _normalisasi_daftar_lewati(lewati_args: Optional[List[str]]) -> set:
+    alias = {"dasbor": "dasbor_lokal"}
+    out = set()
+    for item in lewati_args or []:
+        for part in item.split(","):
+            s = part.strip()
+            if s:
+                out.add(alias.get(s, s))
+    return out
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Uji kesehatan API Upwind (one-shot).")
     parser.add_argument("--api", action="append", help="Nama API yang diuji (dapat diulang).")
+    parser.add_argument("--lewati", action="append", help="Nama API yang dilewati (mis. dasbor atau dasbor_lokal).")
     parser.add_argument("--semua", action="store_true", help="Uji seluruh API di konfigurasi.")
     parser.add_argument("--json", action="store_true", help="Keluarkan hasil dalam format JSON.")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH, help="Jalur berkas api.json.")
     args = parser.parse_args(argv)
 
     apis = muat_konfigurasi_api(args.config)
+    lewati_set = _normalisasi_daftar_lewati(args.lewati)
     if args.semua or not args.api:
-        target_names = list(apis.keys())
+        target_names = [n for n in apis.keys() if n not in lewati_set]
     else:
         target_names = []
         for item in args.api:
@@ -289,7 +415,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     if name not in apis:
                         print(f"API tidak dikenal: {name}", file=sys.stderr)
                         return 2
-                    target_names.append(name)
+                    if name not in lewati_set:
+                        target_names.append(name)
 
     hasil = [periksa_satu_api(name, apis[name]) for name in target_names]
     if args.json:
