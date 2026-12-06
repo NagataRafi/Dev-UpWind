@@ -18,14 +18,26 @@ Jika label lama langsung dipasangkan ke raster baru (`navigasi_ahi.resampel_ke_g
 Untuk menghindari lubang piksel (*holes*) saat pemetaan maju, transfer dilakukan dengan **pemetaan balik (*inverse mapping*)** dari setiap pusat piksel grid baru ke raster lama:
 
 1. **Titik target di grid baru (`(r_baru, c_baru)`):**
-   $$\text{lat}_{\text{baru}} = \text{lat}_N - (r_{\text{baru}} + 0{,}5)\,\Delta\text{lat}, \qquad \text{lon}_{\text{baru}} = \text{lon}_W + (c_{\text{baru}} + 0{,}5)\,\Delta\text{lon}$$
+
+$$
+\text{lat}_{\text{baru}} = \text{lat}_N - (r_{\text{baru}} + 0{,}5)\,\Delta\text{lat}, \qquad \text{lon}_{\text{baru}} = \text{lon}_W + (c_{\text{baru}} + 0{,}5)\,\Delta\text{lon}
+$$
+
 2. **Proyeksi ke koordinat native satelit (`(c_src, l_src)`):**
    Menggunakan `pipeline/navigasi_ahi.py::latlon_ke_col_line(info_t0_b03, lat_baru, lon_baru)` (pada kanal acuan B03/B04 $t_0$ yang dipakai membuat `rgb.png` lama).
 3. **Pemetaan balik ke koordinat raster lama (`(r_lama, c_lama)`):**
    Karena `rgb.png` lama dibentuk dari potongan `box = (l0, l1, c0, c1) = potong_lalo(...)` yang diregangkan secara linear ke $(H, W) = (460, 640)$:
-   $$r_{\text{lama}} = \frac{(l_{\text{src}} - l_0 + 0{,}5)\cdot H}{l_1 - l_0} - 0{,}5, \qquad c_{\text{lama}} = \frac{(c_{\text{src}} - c_0 + 0{,}5)\cdot W}{c_1 - c_0} - 0{,}5$$
+
+$$
+r_{\text{lama}} = \frac{(l_{\text{src}} - l_0 + 0{,}5)\cdot H}{l_1 - l_0} - 0{,}5, \qquad c_{\text{lama}} = \frac{(c_{\text{src}} - c_0 + 0{,}5)\cdot W}{c_1 - c_0} - 0{,}5
+$$
+
 4. **Sampling kategori (*Nearest-Neighbor*):**
-   $$r_i = \operatorname{round}(r_{\text{lama}}), \qquad c_i = \operatorname{round}(c_{\text{lama}})$$
+
+$$
+r_i = \mathrm{round}(r_{\text{lama}}), \qquad c_i = \mathrm{round}(c_{\text{lama}})
+$$
+
    Nilai `label`, `mask_a`, `mask_b`, dan `luar_bingkai` pada `(r_baru, c_baru)` disalin langsung dari `(r_i, c_i)` agar nilai kelas diskrit `{0, 1, 255}` tidak tercampur.
 
 ---
