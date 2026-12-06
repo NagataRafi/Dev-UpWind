@@ -1,0 +1,40 @@
+{
+  "apis": {
+    "firms_noaa20": {
+      "nama": "NASA FIRMS VIIRS NOAA-20 NRT",
+      "url_template": "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/VIIRS_NOAA20_NRT/109.8,-4.8,116.2,-0.2/1",
+      "env_key": "FIRMS_MAP_KEY",
+      "format": "csv",
+      "interval_menit": 15,
+      "klaim_tempo_resmi": "NRT lintas satelit polar (beberapa kali/hari)",
+      "kolom_wajib": ["latitude", "longitude", "acq_date", "acq_time", "frp"]
+    },
+    "open_meteo": {
+      "nama": "Open-Meteo Forecast (Angin 10m)",
+      "url_template": "https://api.open-meteo.com/v1/forecast?latitude=-2.21&longitude=113.92&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=UTC",
+      "env_key": null,
+      "format": "json",
+      "interval_menit": 15,
+      "klaim_tempo_resmi": "Model global 6 jam (360 menit); regional 1-3 jam",
+      "kunci_wajib": ["latitude", "longitude", "current"]
+    },
+    "himawari_s3": {
+      "nama": "AWS S3 NOAA Himawari-9 (Listing FLDK)",
+      "url_template": "https://noaa-himawari9.s3.amazonaws.com/?list-type=2&prefix=AHI-L1b-FLDK/{UTC_YYYY}/{UTC_MM}/{UTC_DD}/&max-keys=1000",
+      "env_key": null,
+      "format": "s3_xml",
+      "interval_menit": 5,
+      "klaim_tempo_resmi": "Full Disk 10 menit (jeda 02:40 UTC)",
+      "tag_wajib": ["Name", "KeyCount"]
+    },
+    "dasbor_lokal": {
+      "nama": "Dasbor Upwind Lokal (Vite)",
+      "url_template": "http://localhost:3000/data/status.json",
+      "env_key": null,
+      "format": "json",
+      "interval_menit": 5,
+      "klaim_tempo_resmi": "Lokal/statis (dev server Vite)",
+      "kunci_wajib": ["regions", "is_mock"]
+    }
+  }
+}

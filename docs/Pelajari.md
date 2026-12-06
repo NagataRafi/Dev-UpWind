@@ -637,7 +637,7 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 
 ### E.2 API Eksternal yang Dipakai
 
-Sumber lisensi dan atribusi dikutip dari `THIRD_PARTY_NOTICES.md` dan `docs/DESAIN_TITIK_PANAS_HULU.md`. **Berkas `.env` tidak pernah dibaca atau disalin; hanya nama variabel dari `.env.example` dan `pipeline/config.py` yang disebut.**
+Inventaris lengkap seluruh API eksternal dan *endpoint* dasbor internal (parameter, format keluaran, batas laju, lisensi, dan tempo pembaruan resmi) didokumentasikan di [`docs/DAFTAR_API.md`](DAFTAR_API.md), serta panduan uji dan pemantauan berkala di [`docs/PANDUAN_UJI_API.md`](PANDUAN_UJI_API.md). Sumber lisensi dan atribusi dikutip dari `THIRD_PARTY_NOTICES.md` dan `docs/DESAIN_TITIK_PANAS_HULU.md`. **Berkas `.env` tidak pernah dibaca atau disalin; hanya nama variabel dari `.env.example` dan `pipeline/config.py` yang disebut.**
 
 | Layanan | Endpoint / Bucket | Parameter Penting | Bentuk Respons | Autentikasi | Lisensi & Atribusi (`THIRD_PARTY_NOTICES.md`) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
