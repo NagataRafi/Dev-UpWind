@@ -100,11 +100,19 @@ Ringkasan capaian terverifikasi dari `Changelog.md`, `docs/DIAGRAM_PROSES.md`, d
 ### A.1 Piksel, Kanal, Reflektansi vs Suhu Kecerahan
 - **Piksel dan Kanal:** Citra satelit direpresentasikan sebagai larik numerik 3 dimensi $(C, H, W)$, di mana $H$ dan $W$ adalah jumlah baris dan kolom piksel spasial, sedangkan $C$ adalah jumlah kanal (*band*) spektral. Pada `pipeline/pembuat_dataset.py`, setiap berkas `.npz` menyimpan tensor `features` bertipe `float32` berukuran $(15, 256, 256)$ yang menggabungkan kanal optik dan kanal inframerah termal lintas waktu.
 - **Reflektansi (Albedo) pada Kanal Optik (B01–B04):** Mengukur fraksi radiasi matahari yang dipantulkan bumi kembali ke sensor (tak berdimensi, umumnya $[0, 1]$). Di `pipeline/olah_himawari_fm1.py` (`baca_hsd`) dan `pipeline/pembuat_dataset.py`, nilai hitungan digital (*digital count*) diubah menggunakan koefisien kalibrasi blok header HSD:
-  $$\rho = c' \cdot (\text{Count} \cdot g + o)$$
+
+$$
+\rho = c' \cdot (\text{Count} \cdot g + o)
+$$
+
   dengan $\text{Count}$ adalah hitungan digital piksel, $g$ adalah `gain_count2rad_conversion`, $o$ adalah `offset_count2rad_conversion`, dan $c'$ adalah koefisien konversi radiansi ke albedo (`coeff_rad2albedo`) dari blok `VISCAL` di `pipeline/hsd_header.py`. **[Literatur]**
   > *Koreksi atas dokumen versi sebelumnya:* Dataset `dataset_p3a_fisik_v3` menyimpan nilai **albedo fisik murni** tanpa peregangan persentil `selip`. Fungsi `selip` (peregangan 2%–98%) di `pipeline/olah_himawari_fm1.py` hanya dipakai saat merender gambar RGB visual.
 - **Suhu Kecerahan (*Brightness Temperature* / TB) pada Kanal Termal (B07, B13):** Mengukur suhu ekuivalen benda hitam yang memancarkan radiansi spektral $L_\lambda$ pada panjang gelombang pusat $\lambda$ menggunakan inversi hukum Planck (`tb_ir` di `pipeline/olah_himawari_fm1.py`): **[Literatur]**
-  $$T_B = \frac{h \cdot c}{k \cdot \lambda \cdot \ln\left(\frac{2 h c^2}{\lambda^5 L_\lambda} + 1\right)}$$
+
+$$
+T_B = \frac{h \cdot c}{k \cdot \lambda \cdot \ln\left(\frac{2 h c^2}{\lambda^5 L_\lambda} + 1\right)}
+$$
+
   dengan $h = 6{,}62607015 \times 10^{-34}\ \text{J}\cdot\text{s}$, $c = 2{,}99792458 \times 10^8\ \text{m/s}$, $k = 1{,}380649 \times 10^{-23}\ \text{J/K}$.
   - *Contoh angka terhitung program:* Untuk kanal B13 ($\lambda = 10{,}4\ \mu\text{m} = 10{,}4 \times 10^{-6}\ \text{m}$) dengan radiansi $L_\lambda = 8{,}0\ \text{W}/(\text{m}^2\cdot\text{sr}\cdot\mu\text{m}) = 8{,}0 \times 10^6\ \text{W}/(\text{m}^3\cdot\text{sr})$, diperoleh $T_B = 287{,}31\ \text{K}$ ($14{,}16^\circ\text{C}$). **[Terukur]**
 
@@ -141,16 +149,24 @@ Instrumen *Advanced Himawari Imager* (AHI) pada satelit geostasioner Himawari-8 
 
 ### A.4 Komposit RGB dan Koreksi Gamma / `max_ref`
 Pada `pilot/dataset.py::render_himawari_rgb(features, max_ref=0.75, gamma=1.2)`, tiga kanal optik fisik (indeks `2` = B03 Merah, `1` = B02 Hijau, `0` = B01 Biru) dipetakan ke $[0, 1]$ secara tetap (bukan min-max per patch):
-$$\text{RGB}_c = \operatorname{clip}\left(\frac{x_c}{\text{max\_ref}},\ 0,\ 1\right)^{1 / \gamma}$$
+
+$$
+\text{RGB}_c = \mathrm{clip}\left(\frac{x_c}{\text{max\_ref}},\ 0,\ 1\right)^{1 / \gamma}
+$$
+
 dengan $\text{max\_ref} = 0{,}75$ dan $\gamma = 1{,}2$. **[Usulan desain]**
-- *Contoh angka terhitung program:* Untuk piksel dengan albedo $x_c = 0{,}30$, diperoleh $\operatorname{clip}(0{,}30 / 0{,}75, 0, 1)^{1/1{,}2} = 0{,}40^{0{,}8333} = 0{,}4660$. **[Terukur]**
+- *Contoh angka terhitung program:* Untuk piksel dengan albedo $x_c = 0{,}30$, diperoleh $\mathrm{clip}(0{,}30 / 0{,}75, 0, 1)^{1/1{,}2} = 0{,}40^{0{,}8333} = 0{,}4660$. **[Terukur]**
 
 ### A.5 Registrasi Affine
 Citra `rgb.png` lama yang dianotasi di QGIS ($P$) memiliki sedikit perbedaan skala dan geseran terhadap grid render baru ($N$) akibat perubahan cara proyeksi/krop. Di `eval/registrasi_label.py::estimasi_transformasi_P_ke_N`, hubungan koordinat dimodelkan dengan transformasi affine 4-parameter:
-$$c_P = s_x \cdot c_N + t_x, \qquad r_P = s_y \cdot r_N + t_y$$
+
+$$
+c_P = s_x \cdot c_N + t_x, \qquad r_P = s_y \cdot r_N + t_y
+$$
+
 Parameter dicari dengan *Normalized Cross-Correlation* (NCC) sub-piksel pada jendela fitur dan dievaluasi dengan korelasi Pearson global ($\rho$ naik dari $0{,}62$–$0{,}90$ pada translasi saja menjadi $0{,}993$–$0{,}998$ setelah affine). Label di-*warp* dengan interpolasi *nearest neighbor* (`warp_affine_nearest`) dan pembulatan `np.round`.
 - *Contoh angka terhitung program:* Dengan $s_x=0{,}980, t_x=0{,}95, s_y=1{,}022, t_y=1{,}83$ pada $(r_N, c_N) = (448, 100)$:
-  $r_P = \operatorname{round}(1{,}022 \times 448 + 1{,}83) = \operatorname{round}(459{,}686) = 460$ (keluar dari indeks baris $[0, 459]$ sehingga menjadi baris luar bingkai), dan $c_P = \operatorname{round}(0{,}980 \times 100 + 0{,}95) = 99$. **[Terukur]**
+  $r_P = \mathrm{round}(1{,}022 \times 448 + 1{,}83) = \mathrm{round}(459{,}686) = 460$ (keluar dari indeks baris $[0, 459]$ sehingga menjadi baris luar bingkai), dan $c_P = \mathrm{round}(0{,}980 \times 100 + 0{,}95) = 99$. **[Terukur]**
 
 ### A.6 Geolokasi dan Sudut Zenit Surya (SZA)
 - **Geolokasi Geostasioner Lama (`potong_lalo`):** `pipeline/olah_himawari_fm1.py` menyediakan `buat_px` dan `inv_px` serta `potong_lalo` (baris 283–345) yang memotong persegi dalam koordinat baris–kolom native dengan menjangkarkan baris pada `int(info["coff"])` (meridian sub-satelit $140{,}7^\circ\text{ BT}$) dan kolom pada `int(info["loff"])` (ekuator $0^\circ$), lalu meregangkannya tanpa rektifikasi per piksel. Akibatnya muncul pergeseran sistematis $\Delta y \approx -9\text{ s.d. }-10$ px ($\approx 10\text{ km}$) di Kalteng dan $\Delta x \approx -18$ px ($\approx 20\text{ km}$) di Riau. `pipeline/penjaga_kotak.py` (`latlon_dari_header`, `penjaga_kotak`) memverifikasi sudut kotak tersebut.
@@ -160,10 +176,23 @@ Parameter dicari dengan *Normalized Cross-Correlation* (NCC) sub-piksel pada jen
 Untuk menghilangkan distorsi kurvilinear proyeksi geostasioner, setiap pusat piksel grid $0{,}01^\circ$ dipetakan langsung ke koordinat native $(c, l)$ menggunakan persamaan *Normalized Geostationary Projection* dari **JMA Himawari Standard Data User's Guide (v1.3, Section 4.4–4.5)** (`https://www.data.jma.go.jp/mscweb/en/himawari89/support/support.html`) dan **CGMS LRIT/HRIT Global Specification (Section 4.4)** (`https://www.cgms-info.org/`): **[Literatur]**
 - **Parameter header HSD (`PROJ` Block 3):** `sub_lon` ($\lambda_{\text{sub}} = 140{,}7^\circ$), `COFF`, `LOFF`, `CFAC`, `LFAC`, jari-jari ekuator $r_{\text{eq}}$ (`a`), jari-jari kutub $r_{\text{pol}}$ (`b`), dan jarak satelit dari pusat bumi $R_s$ (`dist_center`).
 - **Rumus Geodetik $(\phi, \lambda) \to (c, l)$ (`latlon_ke_col_line`):**
-  $$\phi_g = \arctan\!\left(\frac{r_{\text{pol}}^2}{r_{\text{eq}}^2}\tan\phi\right), \quad r_e = \frac{r_{\text{pol}}}{\sqrt{1 - e^2\cos^2\phi_g}}, \quad \Delta\lambda = \lambda - \lambda_{\text{sub}}$$
-  $$r_1 = R_s - r_e\cos\phi_g\cos\Delta\lambda, \quad r_2 = -r_e\cos\phi_g\sin\Delta\lambda, \quad r_3 = r_e\sin\phi_g$$
-  $$x_{\text{deg}} = \operatorname{deg}\!\left(\arctan2(-r_2, r_1)\right), \quad y_{\text{deg}} = \operatorname{deg}\!\left(\arcsin\frac{-r_3}{\sqrt{r_1^2+r_2^2+r_3^2}}\right)$$
-  $$c_0 = (\text{COFF} - 1) + \frac{x_{\text{deg}}\cdot\text{CFAC}}{2^{16}}, \qquad l_0 = (\text{LOFF} - 1) + \frac{y_{\text{deg}}\cdot\text{LFAC}}{2^{16}} - \text{line}_0$$
+
+$$
+\phi_g = \arctan\!\left(\frac{r_{\text{pol}}^2}{r_{\text{eq}}^2}\tan\phi\right), \quad r_e = \frac{r_{\text{pol}}}{\sqrt{1 - e^2\cos^2\phi_g}}, \quad \Delta\lambda = \lambda - \lambda_{\text{sub}}
+$$
+
+$$
+r_1 = R_s - r_e\cos\phi_g\cos\Delta\lambda, \quad r_2 = -r_e\cos\phi_g\sin\Delta\lambda, \quad r_3 = r_e\sin\phi_g
+$$
+
+$$
+x_{\text{deg}} = \mathrm{deg}\!\left(\arctan2(-r_2, r_1)\right), \quad y_{\text{deg}} = \mathrm{deg}\!\left(\arcsin\frac{-r_3}{\sqrt{r_1^2+r_2^2+r_3^2}}\right)
+$$
+
+$$
+c_0 = (\text{COFF} - 1) + \frac{x_{\text{deg}}\cdot\text{CFAC}}{2^{16}}, \qquad l_0 = (\text{LOFF} - 1) + \frac{y_{\text{deg}}\cdot\text{LFAC}}{2^{16}} - \text{line}_0
+$$
+
 - **Hasil Terukur Korelasi Silang Gradien B04 vs `garis_pantai.png` ($T_{B13} \ge 280\ \text{K}$, rentang $\pm 25\text{ px}$):** **[Terukur]**
 
 | Adegan | Sebelum (`dx, dy` px) | Sesudah (`dx, dy` px) | $r_{\text{peak}}$ (2nd, selisih) |
@@ -271,12 +300,24 @@ Pada `pilot/model.py::get_unet_model`, model utama menggunakan `segmentation_mod
 
 ### B.3 Fungsi Loss Gabungan (`BCEDiceLoss`)
 Didefinisikan di `pilot/latih.py::BCEDiceLoss(ignore_index=255, bce_weight=0.5, smooth=1.0)`:
-$$\mathcal{L}_{\text{total}} = w_{\text{bce}} \cdot \mathcal{L}_{\text{BCE}} + (1 - w_{\text{bce}}) \cdot \mathcal{L}_{\text{Dice}}$$
+
+$$
+\mathcal{L}_{\text{total}} = w_{\text{bce}} \cdot \mathcal{L}_{\text{BCE}} + (1 - w_{\text{bce}}) \cdot \mathcal{L}_{\text{Dice}}
+$$
+
 dengan piksel bertanda `target == 255` (`ignore_index`) disaring keluar terlebih dahulu (`valid_mask = targets != 255`):
 1. **Binary Cross-Entropy with Logits:**
-   $$\mathcal{L}_{\text{BCE}} = -\frac{1}{N_v} \sum_{i \in V} \Big[ y_i \ln \sigma(z_i) + (1 - y_i) \ln(1 - \sigma(z_i)) \Big]$$
+
+$$
+\mathcal{L}_{\text{BCE}} = -\frac{1}{N_v} \sum_{i \in V} \Big[ y_i \ln \sigma(z_i) + (1 - y_i) \ln(1 - \sigma(z_i)) \Big]
+$$
+
 2. **Soft Dice Loss:** dengan $p_i = \sigma(z_i) = \frac{1}{1 + e^{-z_i}}$ dan $s = \text{smooth} = 1{,}0$:
-   $$\mathcal{L}_{\text{Dice}} = 1 - \frac{2 \sum_{i \in V} p_i y_i + s}{\sum_{i \in V} p_i + \sum_{i \in V} y_i + s}$$
+
+$$
+\mathcal{L}_{\text{Dice}} = 1 - \frac{2 \sum_{i \in V} p_i y_i + s}{\sum_{i \in V} p_i + \sum_{i \in V} y_i + s}
+$$
+
    dengan $z_i$ = logit, $y_i \in \{0, 1\}$ = label valid, $V$ = himpunan $N_v$ piksel valid. **[Literatur]**
 - *Contoh angka terhitung program (`BCEDiceLoss` PyTorch):* Untuk `logits = [2.0, -1.0, 1.0, -2.0, 0.5]` dan `targets = [1, 0, 0, 0, 255]`, piksel ke-5 diabaikan. Pada 4 piksel valid: $p = [0{,}8808, 0{,}2689, 0{,}7311, 0{,}1192]$, $\mathcal{L}_{\text{BCE}} = 0{,}4701$, $\mathcal{L}_{\text{Dice}} = 0{,}3096$, sehingga $\mathcal{L}_{\text{total}} = 0{,}5(0{,}4701) + 0{,}5(0{,}3096) = 0{,}3898$. **[Terukur]**
 
@@ -324,7 +365,11 @@ Metode Otsu mencari ambang intensitas $t^*$ yang memaksimalkan variansi antar-ke
 
 ### C.1 Metrik IoU, Dice, Presisi, Recall, dan Dua Skenario
 Dihitung pada mozaik penuh $460 \times 640$ (`pilot/metrik.py::evaluasi_mosaik_dua_skenario` dan `eval/metrik.py::hitung_metrik_biner`) dengan ambang probabilitas tetap $0{,}5$:
-$$\text{IoU} = \frac{\text{TP}}{\text{TP} + \text{FP} + \text{FN}}, \quad \text{Presisi} = \frac{\text{TP}}{\text{TP} + \text{FP}}, \quad \text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}, \quad \text{Dice (F1)} = \frac{2\,\text{TP}}{2\,\text{TP} + \text{FP} + \text{FN}}$$
+
+$$
+\text{IoU} = \frac{\text{TP}}{\text{TP} + \text{FP} + \text{FN}}, \quad \text{Presisi} = \frac{\text{TP}}{\text{TP} + \text{FP}}, \quad \text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}, \quad \text{Dice (F1)} = \frac{2\,\text{TP}}{2\,\text{TP} + \text{FP} + \text{FN}}
+$$
+
 - **Skenario (i) (*ragu = bukan asap*):** Piksel kelas `1` (pasti) = positif, kelas `0` dan `255` (ragu) = negatif; `luar_bingkai` selalu diabaikan.
 - **Skenario (ii) (*ragu diabaikan*):** Piksel kelas `255` (ragu) dan `luar_bingkai` dikeluarkan dari perhitungan. Karena itu $\text{IoU}_{(ii)} \ge \text{IoU}_{(i)}$ selalu berlaku.
 - *Contoh angka terhitung program:* Misal pada 6 piksel valid bingkai: prediksi $P = [1, 1, 0, 1, 0, 0]$ dan label $L = [1, 0, 1, 255, 0, 255]$.
@@ -699,17 +744,23 @@ Angka Upwind di bawah berasal dari laporan `docs/laporan/` (PR #14, PR #15, dan 
 
 ### 11.1 Kesepakatan dua himpunan: IoU dan Dice
 
-$$\mathrm{IoU}(A,B) = \frac{|A \cap B|}{|A \cup B|}, \qquad \mathrm{Dice}(A,B) = \frac{2\,|A \cap B|}{|A| + |B|}$$
+$$
+\mathrm{IoU}(A,B) = \frac{|A \cap B|}{|A \cup B|}, \qquad \mathrm{Dice}(A,B) = \frac{2\,|A \cap B|}{|A| + |B|}
+$$
 
 Hubungan keduanya:
 
-$$\mathrm{Dice} = \frac{2\,\mathrm{IoU}}{1 + \mathrm{IoU}}, \qquad \mathrm{IoU} = \frac{\mathrm{Dice}}{2 - \mathrm{Dice}}$$
+$$
+\mathrm{Dice} = \frac{2\,\mathrm{IoU}}{1 + \mathrm{IoU}}, \qquad \mathrm{IoU} = \frac{\mathrm{Dice}}{2 - \mathrm{Dice}}
+$$
 
 Dice selalu $\ge$ IoU, kecuali keduanya 0 atau 1. Contoh dari A vs B: IoU 0,3354 / 0,4685 / 0,6557 berpadanan dengan Dice 0,5023 / 0,6380 / 0,7921.
 
 **Batas atas akibat beda luas.** Bila satu himpunan berada penuh di dalam yang lain, $\mathrm{IoU} = |A|/|B|$. Secara umum:
 
-$$\mathrm{IoU}(A,B) \le \frac{\min(|A|,|B|)}{\max(|A|,|B|)}$$
+$$
+\mathrm{IoU}(A,B) \le \frac{\min(|A|,|B|)}{\max(|A|,|B|)}
+$$
 
 Bila B lebih luas $+62\%$, $+84\%$, $+27\%$ dari A (tafsiran: $|B|/|A| - 1$ **[Asumsi]**), IoU paling tinggi 0,617 / 0,543 / 0,787. IoU terukur 0,335 / 0,469 / 0,656 berada di bawah batas itu, jadi konsisten. Artinya sebagian ketidaksepakatan berasal dari **luas** (B konsisten lebih lebar), sebagian lagi dari **letak** batas.
 
@@ -736,7 +787,9 @@ Pemeriksaan partisi: $|1| + |\text{hanya-A}| + |\text{hanya-B}| + |0| = |\Omega_
 
 Misalkan $G = \{L = 1\}$ dan $V = \{L \ne 255\}$, sehingga $G \subset V$.
 
-$$\mathrm{IoU}_{(i)} = \frac{|P \cap G|}{|P \cup G|} \ \text{(ragu dianggap bukan asap)}, \qquad \mathrm{IoU}_{(ii)} = \frac{|P \cap G \cap V|}{|(P \cup G) \cap V|} \ \text{(ragu diabaikan)}$$
+$$
+\mathrm{IoU}_{(i)} = \frac{|P \cap G|}{|P \cup G|} \ \text{(ragu dianggap bukan asap)}, \qquad \mathrm{IoU}_{(ii)} = \frac{|P \cap G \cap V|}{|(P \cup G) \cap V|} \ \text{(ragu diabaikan)}
+$$
 
 Karena $G \subset V$, pembilangnya sama dan penyebut (ii) $\le$ penyebut (i). Jadi **$\mathrm{IoU}_{(ii)} \ge \mathrm{IoU}_{(i)}$ selalu** untuk prediksi yang sama. Ini terlihat di semua angka baseline Otsu.
 
@@ -746,7 +799,9 @@ Karena $G \subset V$, pembilangnya sama dan penyebut (ii) $\le$ penyebut (i). Ja
 
 Tepi bin $e_k = e_0 + k\Delta$, hitungan, probabilitas, dan densitas untuk kelas $K$:
 
-$$h_k = \bigl|\{p \in K : e_k \le x(p) < e_{k+1}\}\bigr|, \qquad p_k = \frac{h_k}{\sum_j h_j}, \qquad f_k = \frac{p_k}{\Delta}$$
+$$
+h_k = \bigl|\{p \in K : e_k \le x(p) < e_{k+1}\}\bigr|, \qquad p_k = \frac{h_k}{\sum_j h_j}, \qquad f_k = \frac{p_k}{\Delta}
+$$
 
 Bin tetap di Upwind **[Usulan desain]**: albedo $\Delta = 0{,}02$ pada $[0, 1)$ (50 bin ditambah satu bin overflow); TB13 $\Delta = 2$ K pada $[200, 330)$ (65 bin). Bin ditetapkan **sebelum** melihat hasil agar tidak disetel mengikuti data.
 
@@ -754,13 +809,17 @@ Histogram dinormalisasi per kelas karena ukuran kelas sangat berbeda (kelas 1 se
 
 **Fraksi piksel dingin** per kelas, dengan $\text{dingin} = \{TB_{13} < 265\ \mathrm{K}\}$:
 
-$$f_K^{dingin} = \frac{|K \cap \text{dingin}|}{|K|}$$
+$$
+f_K^{dingin} = \frac{|K \cap \text{dingin}|}{|K|}
+$$
 
 Contoh hanya-B 14 Sep: $8.035 / 62.300 = 12{,}90\%$.
 
 ### 11.5 Jarak Wasserstein-1 (W1) **[Literatur]**
 
-$$W_1(P,Q) = \inf_{\pi}\ \mathbb{E}_{(X,Y)\sim\pi}\,|X - Y| = \int_{-\infty}^{\infty} \lvert F_P(x) - F_Q(x)\rvert\,dx = \int_0^1 \lvert F_P^{-1}(u) - F_Q^{-1}(u)\rvert\,du$$
+$$
+W_1(P,Q) = \inf_{\pi}\ \mathbb{E}_{(X,Y)\sim\pi}\,|X - Y| = \int_{-\infty}^{\infty} \lvert F_P(x) - F_Q(x)\rvert\,dx = \int_0^1 \lvert F_P^{-1}(u) - F_Q^{-1}(u)\rvert\,du
+$$
 
 Untuk dua sampel berukuran sama $n$ yang diurutkan: $W_1 = \frac{1}{n}\sum_{i=1}^{n} \lvert x_{(i)} - y_{(i)}\rvert$.
 
@@ -776,7 +835,9 @@ Sifat penting:
 
 Untuk histogram probabilitas $p$, $q$ pada bin yang sama:
 
-$$BC(p,q) = \sum_k \sqrt{p_k\,q_k}\in[0,1], \qquad D_B = -\ln BC \in [0,\infty), \qquad H = \sqrt{1 - BC}\in[0,1]$$
+$$
+BC(p,q) = \sum_k \sqrt{p_k\,q_k}\in[0,1], \qquad D_B = -\ln BC \in [0,\infty), \qquad H = \sqrt{1 - BC}\in[0,1]
+$$
 
 Contoh: $p = (\tfrac12,\tfrac12,0,0)$, $q = (0,\tfrac12,\tfrac12,0)$ memberi $BC = 0{,}5$, $D_B = 0{,}693$, $H = 0{,}707$. Distribusi identik memberi $BC = 1$ dan $D_B = 0$.
 
@@ -791,15 +852,21 @@ W1 menjawab "seberapa jauh", $D_B$ menjawab "seberapa sedikit tumpang tindih". K
 
 Histogram dengan $L$ bin, probabilitas $p_i$, nilai pusat bin $x_i$. Untuk ambang $t$ (kelas bawah $i \le t$):
 
-$$\omega(t) = \sum_{i \le t} p_i, \quad \mu(t) = \sum_{i\le t} p_i x_i, \quad \mu_T = \mu(L)$$
+$$
+\omega(t) = \sum_{i \le t} p_i, \quad \mu(t) = \sum_{i\le t} p_i x_i, \quad \mu_T = \mu(L)
+$$
 
-$$\sigma_B^2(t) = \frac{\bigl(\mu_T\,\omega(t) - \mu(t)\bigr)^2}{\omega(t)\,\bigl(1 - \omega(t)\bigr)} = \omega_0\,\omega_1\,(\mu_0 - \mu_1)^2, \qquad t^* = \arg\max_t \sigma_B^2(t)$$
+$$
+\sigma_B^2(t) = \frac{\bigl(\mu_T\,\omega(t) - \mu(t)\bigr)^2}{\omega(t)\,\bigl(1 - \omega(t)\bigr)} = \omega_0\,\omega_1\,(\mu_0 - \mu_1)^2, \qquad t^* = \arg\max_t \sigma_B^2(t)
+$$
 
 Karena $\sigma_T^2 = \sigma_W^2 + \sigma_B^2$ dan $\sigma_T^2$ tetap, memaksimalkan variansi antar-kelas sama dengan meminimalkan variansi dalam-kelas.
 
 **Plato dan tie-break.** Bila ada bin kosong di antara dua modus, $\omega(t)$ dan $\mu(t)$ tidak berubah di bin kosong itu, sehingga $\sigma_B^2(t)$ **konstan** (plato). `argmax` biasa memilih bin paling kiri. Contoh yang dicek: dua titik massa di 0,1 dan 0,9 dengan 256 bin memberi plato kontigu dari bin 0 sampai 254. Bin pertama memberi ambang 0,102 (tepi kiri); titik tengah plato memberi 0,498, mendekati tengah celah. Aturan titik tengah yang dipakai Upwind (`eval/histogram_kelas.py::hitung_ambang_otsu`):
 
-$$T = \frac{1}{|K_{max}|}\sum_{k\in K_{max}} x_k, \qquad K_{max} = \{k : \sigma_B^2(k) \approx \max_j \sigma_B^2(j)\}$$
+$$
+T = \frac{1}{|K_{max}|}\sum_{k\in K_{max}} x_k, \qquad K_{max} = \{k : \sigma_B^2(k) \approx \max_j \sigma_B^2(j)\}
+$$
 
 Catatan verifikasi data riil Upwind: pada ke-12 kasus (3 adegan $\times$ 4 kanal), $|K_{max}|$ bernilai tepat 1 bin (tidak ada plato ganda atau celah kosong berbobot variansi identik). Oleh karena itu, aturan titik tengah plato tidak pernah aktif pada data riil Upwind dan tidak memengaruhi hasil sama sekali; implementasi ini murni pengaman analitis untuk mencegah bias pemilihan tepi kiri jika ada celah kosong.
 
@@ -812,11 +879,15 @@ Catatan verifikasi data riil Upwind: pada ke-12 kasus (3 adegan $\times$ 4 kanal
 
 Koordinat piksel di PNG anotasi $P$ dan di render baru $N$ (sama dengan patch) dihubungkan oleh:
 
-$$c_P = s_x\,c_N + t_x, \qquad r_P = s_y\,r_N + t_y$$
+$$
+c_P = s_x\,c_N + t_x, \qquad r_P = s_y\,r_N + t_y
+$$
 
 Parameter $(s_x, t_x, s_y, t_y)$ dicari dengan memaksimalkan kemiripan citra, misalnya korelasi Pearson:
 
-$$\rho = \frac{\sum (a - \bar a)(b - \bar b)}{\sqrt{\sum (a-\bar a)^2\ \sum (b - \bar b)^2}}$$
+$$
+\rho = \frac{\sum (a - \bar a)(b - \bar b)}{\sqrt{\sum (a-\bar a)^2\ \sum (b - \bar b)^2}}
+$$
 
 Di Upwind: skala $s_x \approx 0{,}980$, $s_y \approx 1{,}022$, dan korelasi naik dari 0,62 / 0,81 / 0,90 (hanya translasi) menjadi 0,993 / 0,997 / 0,998 (affine) untuk 5 Sep / 14 Sep / 23 Okt.
 
@@ -830,7 +901,9 @@ Di Upwind: skala $s_x \approx 0{,}980$, $s_y \approx 1{,}022$, dan korelasi naik
 
 Histogram kelas 1 vs 0 mencampur asap dengan jenis permukaan di bawahnya (laut, hutan, lahan terbuka). Selisih TB13 antar-kelas bisa berasal dari perbedaan permukaan, bukan dari asap (paradoks Simpson). Perbaikan yang mungkin: hitung W1 per stratum permukaan $s$ lalu gabungkan dengan bobot proporsi piksel:
 
-$$W_1^{strat} = \sum_s w_s\,W_1(P_s, Q_s), \qquad w_s = \frac{|\Omega_s|}{\sum_{s'}|\Omega_{s'}|}$$
+$$
+W_1^{strat} = \sum_s w_s\,W_1(P_s, Q_s), \qquad w_s = \frac{|\Omega_s|}{\sum_{s'}|\Omega_{s'}|}
+$$
 
 Syaratnya ada peta tutupan lahan atau garis pantai per piksel. Sumbernya belum dipilih. Dengan 3 adegan, semua hasil histogram tetap deskriptif, tanpa klaim sebab-akibat dan tanpa angka kinerja model.
 
@@ -970,7 +1043,11 @@ Pelajari berkas proyek secara bertahap dengan tiga pertanyaan latihan mandiri di
    Rasio perbandingan antara intensitas radiasi matahari yang dipantulkan oleh permukaan bumi kembali ke sensor satelit terhadap total radiasi matahari yang datang. Nilainya dinormalisasi antara 0,0 (menyerap seluruh cahaya / gelap sempurna) hingga 1,0 (memantulkan seluruh cahaya / putih cemerlang). Pada kanal optik (B01–B04), asap karhutla memiliki reflektansi sedang, sedangkan awan tebal memiliki reflektansi sangat tinggi. **[Literatur]**
 2. **Brightness Temperature (Suhu Kecerahan - TB):**
    Temperatur ekuivalen suatu benda hitam sempurna (*blackbody*) dalam satuan Kelvin ($K$) yang akan memancarkan jumlah radiasi termal yang sama pada panjang gelombang tertentu, dihitung menggunakan pembalikan persamaan Planck:
-   $$T_B = \frac{h \cdot c}{k \cdot \lambda \cdot \ln\left(\frac{2 \cdot h \cdot c^2}{\lambda^5 \cdot L_\lambda} + 1\right)}$$
+
+$$
+T_B = \frac{h \cdot c}{k \cdot \lambda \cdot \ln\left(\frac{2 \cdot h \cdot c^2}{\lambda^5 \cdot L_\lambda} + 1\right)}
+$$
+
    Di mana $L_\lambda$ adalah radiansi spektral yang diukur satelit. Kanal B13 (10,4 µm) mengukur suhu puncak awan atau permukaan bumi. **[Literatur]**
 3. **Topeng Awan Dingin (TB13 < 265 K):**
    Aturan penyaringan fisis yang menetapkan bahwa setiap piksel dengan suhu kecerahan inframerah termal kanal 13 di bawah 265 K (sekitar -8,15°C) dipastikan merupakan awan konvektif tinggi atau lapisan es puncak troposfer, bukan asap gambut dekat permukaan tanah tropis yang bersuhu hangat (>275 K). **[Usulan desain]**
@@ -979,7 +1056,11 @@ Pelajari berkas proyek secara bertahap dengan tiga pertanyaan latihan mandiri di
    - *Area-Averaging (Box Aggregation):* Menghitung nilai piksel baru berdasarkan rata-rata murni seluruh piksel asal yang berada di dalam luasan kotak target. Wajib digunakan saat memperkecil (*downsampling*) pita resolusi tajam (misal B03 0,5 km ke 1 km) agar energi pantulan radiometrik tetap lestari tanpa menghasilkan artefak interferensi (*aliasing*). **[Literatur]**
 5. **Intersection over Union (IoU) / Jaccard Index:**
    Metrik evaluasi standar untuk segmentasi citra yang mengukur rasio antara luas area perpotongan (*irisan*) prediksi dan label asli terhadap luas area gabungan (*union*) keduanya:
-   $$\text{IoU} = \frac{|A \cap B|}{|A \cup B|} = \frac{\text{TP}}{\text{TP} + \text{FP} + \text{FN}}$$
+
+$$
+\text{IoU} = \frac{|A \cap B|}{|A \cup B|} = \frac{\text{TP}}{\text{TP} + \text{FP} + \text{FN}}
+$$
+
 6. **Presisi (Precision), Recall, dan F1-Score:**
    - *Presisi (Precision):* Dari seluruh piksel yang diprediksi model sebagai asap, berapa persen yang benar-benar asap asli? $\text{Presisi} = \frac{\text{TP}}{\text{TP} + \text{FP}}$.
    - *Recall (Sensitivitas):* Dari seluruh piksel asap asli yang ada di lapangan, berapa persen yang berhasil ditemukan oleh model? $\text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}$.
