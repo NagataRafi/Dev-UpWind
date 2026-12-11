@@ -4,10 +4,10 @@ Modul Navigasi & Rektifikasi Geostasioner AHI Himawari-8/9 (NumPy Murni).
 
 Mengimplementasikan persamaan proyeksi geostasioner ternormalisasi (Normalized
 Geostationary Projection) sesuai dokumen resmi:
-- JMA Himawari Standard Data User's Guide (v1.3, Section 4.4–4.5):
-  https://www.data.jma.go.jp/mscweb/en/himawari89/support/support.html
-- CGMS LRIT/HRIT Global Specification (Section 4.4, Scaling & Navigation):
-  https://www.cgms-info.org/
+- JMA Himawari Standard Data User's Guide (v1.3, 3 Juli 2017, Section 3):
+  https://www.data.jma.go.jp/mscweb/en/himawari89/space_segment/hsd_sample/HS_D_users_guide_en_v13.pdf
+- CGMS LRIT/HRIT Global Specification (Issue 2.8, 30 Okt 2013, Section 4.4.3.2):
+  https://cgms-info.org/wp-content/uploads/2021/10/cgms-lrit-hrit-global-specification-(v2-8-of-30-oct-2013).pdf
 
 Konvensi indeks:
 - Di header HSD, COFF dan LOFF bernilai 1-berbasis (mis. 2750.5 untuk 5500 px).
