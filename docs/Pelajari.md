@@ -19,6 +19,8 @@ Label klaim yang digunakan di seluruh dokumen:
 - [5. Bab C — Evaluasi dan Protokol Eksperimen](#5-bab-c--evaluasi-dan-protokol-eksperimen)
 - [6. Bab D — Dasbor Web (`web/`)](#6-bab-d--dasbor-web-web)
 - [7. Bab E — Fungsi Publik, API Eksternal, dan Kontrak Data](#7-bab-e--fungsi-publik-api-eksternal-dan-kontrak-data)
+  - [E.3 Keluaran API: Format Nyata dan Hasil Pemantauan 24 Jam](#e3-keluaran-api-format-nyata-dan-hasil-pemantauan-24-jam)
+  - [E.4 Kontrak Data `SmokeFrame` dan Entitas Terkait](#e4-kontrak-data-smokeframe-dan-entitas-terkait)
 - [8. Bab F — Alur Masukan–Keluaran Ujung ke Ujung](#8-bab-f--alur-masukankeluaran-ujung-ke-ujung)
 - [9. Bab G — Keterbatasan dan Hal yang Sengaja Belum Dikerjakan](#9-bab-g--keterbatasan-dan-hal-yang-sengaja-belum-dikerjakan)
 - [10. Pelajaran Penting: Bahaya Normalisasi per Potongan](#10-pelajaran-penting-bahaya-normalisasi-per-potongan)
@@ -649,7 +651,65 @@ Inventaris lengkap seluruh API eksternal dan *endpoint* dasbor internal (paramet
 
 ---
 
-### E.3 Kontrak Data `SmokeFrame` dan Entitas Terkait
+### E.3 Keluaran API: Format Nyata dan Hasil Pemantauan 24 Jam
+
+Subbab ini merangkum bentuk keluaran nyata dari masing-masing API serta hasil pemantauan 24 jam yang dilaporkan pengguna (berkas `docs/laporan/2026-12-08_ringkasan-pantau-api.md` belum tersedia di repositori, sehingga angka pemantauan dikutip langsung dari laporan uji pengguna).
+
+#### A. NASA FIRMS (CSV `VIIRS_NOAA20_NRT`)
+Format CSV Area API (`https://firms.modaps.eosdis.nasa.gov/api/area/csv/...`) mengembalikan kolom berikut (**[Literatur]** / **[Terukur]**):
+
+| Kolom | Arti & Satuan | Contoh Terukur (`2026-12-09`, Riau `97.5,-2.6,106.5,2.4`) |
+| :--- | :--- | :--- |
+| `latitude`, `longitude` | Koordinat pusat piksel titik panas (derajat) | `-2.18305`, `102.88715` |
+| `bright_ti4` | Suhu kecerahan kanal I-4 VIIRS (Kelvin) | `336.04` |
+| `scan`, `track` | Ukuran piksel arah *scan* dan *track* (km) | `0.52`, `0.5` |
+| `acq_date`, `acq_time` | Tanggal (`YYYY-MM-DD`) dan waktu akuisisi `HHMM` UTC (`709` = `07:09 UTC`) | `2026-12-09`, `709` |
+| `satellite`, `instrument` | Kode satelit (`N20` = NOAA-20) dan instrumen (`VIIRS`) | `N20`, `VIIRS` |
+| `confidence`, `version` | Tingkat keyakinan (`l`/`n`/`h`) dan versi pemrosesan | `n`, `2.0NRT` |
+| `bright_ti5`, `frp` | Suhu kecerahan kanal I-5 (K) dan *Fire Radiative Power* (MW) | `287.32`, `5.34` |
+| `daynight` | Flag siang/malam (`D` / `N`) | `D` |
+
+Contoh baris mentah terukur (**[Terukur]**):
+`-2.18305,102.88715,336.04,0.52,0.5,2026-12-09,709,N20,VIIRS,n,2.0NRT,287.32,5.34,D`
+
+#### B. Open-Meteo (JSON `/v1/forecast`)
+Respons JSON memuat metadata lokasi (`latitude`, `longitude`, `elevation`), `current_units`, dan objek `current` (`time`, `interval`, `wind_speed_10m` dalam `km/h` bawaan atau `m/s` bila `wind_speed_unit=ms`, `wind_direction_10m` dalam derajat). Pada pemanggilan contoh untuk koordinat `(-1.5, 113)` sekitar pukul `13:28 UTC`, nilai `current.time` yang dikembalikan adalah `13:15Z` (**[Terukur]**).
+
+Menurut dokumentasi resmi Open-Meteo (`https://open-meteo.com/en/docs`), `wind_direction_10m` mengikuti konvensi meteorologi standar, yaitu arah **asal** tiupan angin dalam derajat searah jarum jam dari utara sejati ($0^\circ/360^\circ$ = utara, $90^\circ$ = timur, $180^\circ$ = selatan, $270^\circ$ = barat) (**[Literatur]**); sehingga asap bergerak ke arah berlawanan (`+180` derajat) — konvensi dan konversi gerak ini wajib diverifikasi ulang sebelum dipakai pada modul pemeringkatan hulu.
+
+#### C. AWS S3 Himawari-9 (`noaa-himawari9`)
+Endpoint listing S3 mengembalikan XML (`ListBucketResult`), sedangkan objek data berformat biner HSD (*Himawari Standard Data*) terkompresi `bzip2` dengan pola nama `HS_H09_YYYYMMDD_HHMM_Bnn_FLDK_Rnn_Sxxyy.DAT.bz2`. Contoh terukur: `HS_H09_20261209_1300_B01_FLDK_R10_S0110.DAT.bz2` (observasi `13:00 UTC`, kanal `B01`, cakupan penuh `FLDK`, segmen `01` dari `10`, ukuran tipikal ~1,6–2,3 MB, `LastModified` `13:10:55Z` sehingga tersedia ~11 menit setelah stempel observasi) (**[Terukur]**). Berdasarkan spesifikasi penamaan JMA HSD (`HS_aaa_yyyymmdd_hhnn_Bbb_cccc_Rjj_Skkll.DAT`), `Skkll` menyatakan nomor segmen `kk` dari total `ll` segmen dan `Rjj` menyatakan pengenal resolusi/wilayah proyeksi (**[Literatur]**). Berkas ini adalah **data radiometrik mentah**, bukan berkas gambar siap tampil; komposit RGB `B03/B02/B01` dibentuk oleh `pipeline/`.
+
+#### D. Hasil Pemantauan 24 Jam (Dilaporkan Pengguna)
+Pengukuran dilakukan pengguna pada server WSL via Tailscale mulai `2026-12-06T17:40Z` (**[Terukur]**, berkas `docs/laporan/2026-12-08_ringkasan-pantau-api.md` belum ada di repositori):
+
+| API | Sukses | Latensi Med / p95 (ms) | Tempo Min / Med / Maks (menit) | Kelambatan Med / p95 (menit) |
+| :--- | :---: | :---: | :---: | :---: |
+| `firms_noaa20` | `96/96` (`100%`) | `1273,0 / 2142,4` | `660,0 / 709,5 / 759,0` | `382,6 / 749,9` |
+| `himawari_s3` | `281/282` (`99,7%`) | `2268,9 / 5027,6` | `10,0 / 10,0 / 20,0` | `15,8 / 20,2` |
+| `open_meteo` | `94/96` (`97,9%`) | `1022,2 / 2064,8` | `15,0 / 15,0 / 30,0` | `12,0 / 13,0` |
+
+Keterbatasan pengukuran (**apa adanya**):
+1. Tempo `firms_noaa20` ~11–12,7 jam mencerminkan dua lintasan harian NOAA-20 serta ada-tidaknya titik panas pada musim hujan, bukan jadwal pembaruan server; "kelambatan" FIRMS bukan latensi pengiriman, dan latensi ketersediaan sejati memerlukan metrik "pertama-terlihat" (*pekerjaan lanjutan*, **[Belum Diverifikasi]**).
+2. Tempo `open_meteo` 15 menit adalah resolusi *slot* `current`, bukan jadwal pembaruan model NWP; klaim resmi pembaruan 6 jam (global) / 1–3 jam (regional) tidak diukur karena memerlukan stempel waktu *run* model dari metadata endpoint.
+3. Tempo `himawari_s3` 10 menit sesuai klaim resmi; nilai maksimum 20 menit kemungkinan berkaitan dengan jeda rutin JMA `02:40 UTC` (**[Belum Diverifikasi]**).
+4. Terdapat satu putaran sampel ekstra pada `2026-12-06T17:44Z` dari *instance* sesaat.
+5. Kegagalan sesaat (`open_meteo` 2 kali, `himawari_s3` 1 kali) berupa `ConnectionReset`.
+6. Pengukuran hanya pada satu lokasi uji; latensi bergantung pada kondisi jaringan.
+
+#### E. Ringkasan API dari `docs/DAFTAR_API.md`
+
+| API / Layanan | Masukan Utama | Keluaran | Format | Sifat / Akses |
+| :--- | :--- | :--- | :--- | :--- |
+| **NASA FIRMS** | `MAP_KEY`, `SOURCE`, `AREA`, `DAY_RANGE`, `DATE` | Titik panas (`latitude`, `longitude`, `acq_date`, `acq_time`, `frp`, `satellite`, dll.) | CSV | NRT/SP, batas 5.000 transaksi/10 mnt |
+| **Open-Meteo** | `latitude`, `longitude`, `current`/`hourly`, `wind_speed_unit`, `timezone` | Angin 10 m (`wind_speed_10m`, `wind_direction_10m`, `time`) | JSON | Publik non-komersial CC BY 4.0 (10.000/hari) |
+| **AWS S3 Himawari** | `bucket`, `prefix`, `list-type=2`, `max-keys` / kunci objek | Daftar objek XML / data mentah HSD | XML / `.DAT.bz2` | Publik anonim JMA/NOAA Open Data |
+| **Copernicus CDS ERA5** | `dataset`, `variable`, `year`/`month`/`day`/`time`, `area`, `format` | Angin reanalisis 10 m (`u10`, `v10`) | NetCDF / GRIB | Token CDS + antrean asinkron (~5 hari lag) |
+| **Dasbor Internal Upwind** | Rute `/?mode=mock`, `/?mode=model`, `/data/...`, `/hasil-model/...` | Status sistem, indeks bingkai, bundel `SmokeFrame`, overlay PNG | JSON / PNG | Lokal Vite dev server |
+
+---
+
+### E.4 Kontrak Data `SmokeFrame` dan Entitas Terkait
 
 Sumber: `web/src/types.ts` dan `ARSITEKTUR.md` Bagian 3.
 
@@ -1034,6 +1094,8 @@ Pelajari berkas proyek secara bertahap dengan tiga pertanyaan latihan mandiri di
    Audit langsung pada sampel SmokeViz (NeurIPS 2025) membuktikan: (a) hanya RGB 3-kanal tanpa kanal termal/temporal, (b) tanpa georeferensi EPSG, (c) label poligon 3 kelas (*Heavy, Medium, Light*) pada vegetasi Amerika Utara (GOES-16 ABI), dan (d) nilai piksel sudah mengalami *per-patch min-max stretch*. Hasil Fase 1b E2–E3 mengonfirmasi adanya *domain shift* kuat pada statistik Batch Normalization antar-sensor. **[Terukur]**
 6. **Kalibrasi Ambang Batas Topeng Awan Dingin Tropis:**
    Ambang $T_{B13} < 265\ \text{K}$ adalah aturan awal; awan sirus tipis tropis yang bertemperatur relatif hangat ($265\text{–}273\ \text{K}$) namun menyerupai asap tipis belum dievaluasi toleransinya secara kuantitatif. **[Usulan desain]**
+7. **Metrik Pemantauan API yang Masih Terbuka:**
+   Latensi ketersediaan sejati NASA FIRMS berbasis waktu "pertama-terlihat", waktu *run* model NWP pada Open-Meteo (untuk memverifikasi klaim 6 jam global / 1–3 jam regional), serta konfirmasi penyebab lonjakan tempo maksimum 20 menit pada `himawari_s3` (dugaan jeda JMA `02:40 UTC`) masih **[Belum Diverifikasi]**.
 
 ---
 
@@ -1069,3 +1131,8 @@ $$
    Aturan bahwa seluruh potongan adegan yang diambil pada **tanggal kalender yang sama** wajib diletakkan pada kelompok yang sama (semua masuk set latih ATAU semua masuk set uji; di `eval/test_split_integrity.py` diperkuat menjadi pengelompokan per kejadian dengan jarak $\le 3$ hari kalender). Bila potongan pada jam 03:00 UTC dimasukkan ke set latih dan potongan pada jam 04:00 UTC pada hari yang sama dimasukkan ke set uji, model akan "menyontek" pola cuaca, awan, dan bentuk gumpalan asap yang hampir identik. Ini disebut kebocoran data (*data leakage*), yang menyebabkan metrik evaluasi tampak tinggi di atas kertas namun gagal total saat diuji pada hari baru di dunia nyata. **[Literatur]**
 8. **Seed (Bilangan Pengacak Awal) dan Reproduksibilitas:**
    Nilai angka awal yang diberikan kepada pembangkit bilangan acak komputer (*pseudo-random number generator*) saat menginisialisasi bobot jaringan saraf tiruan atau mengocok urutan data. Dengan menetapkan nilai *seed* yang sama (misal *seed* 42), seluruh hasil eksperimen, bobot, dan kurva pelatihan dapat diulang (*reproduced*) secara identik oleh peneliti lain. Standar proyek Upwind mewajibkan pelaporan hasil sebagai rata-rata dan simpangan baku dari minimal tiga seed berbeda (misal seed 0, 1, 2 pada pilot). **[Usulan desain]**
+9. **`acq_time` (Acquisition Time):** Waktu akuisisi pengamatan satelit dalam format `HHMM` UTC tanpa tanda titik dua (misal `709` berarti `07:09 UTC`).
+10. **FRP (*Fire Radiative Power*):** Laju energi radiasi termal yang dipancarkan api dalam satuan megawatt (MW) pada deteksi titik panas FIRMS.
+11. **FLDK (*Full Disk*):** Mode pemindaian penuh cakram bumi yang terlihat oleh satelit geostasioner Himawari setiap 10 menit.
+12. **HSD (*Himawari Standard Data*):** Format berkas biner standar JMA untuk data radiometrik mentah instrumen AHI (terkompresi `.DAT.bz2` di AWS S3).
+13. **Slot `current` (Open-Meteo):** Stempel waktu kelipatan 15 menit yang dipakai endpoint `/v1/forecast?current=...` untuk melaporkan kondisi cuaca terkini hasil interpolasi/prakiraan, berbeda dari waktu pembaruan *run* model NWP.
