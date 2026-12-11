@@ -6,11 +6,14 @@ Dokumen ini menginventarisasi seluruh API eksternal dan *endpoint* internal yang
 
 ## 1. NASA FIRMS (*Fire Information for Resource Management System*)
 
-- **URL Dasar:** `https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/{SOURCE}/{AREA}/{DAYS}/{DATE}`
+- **URL Dasar:**
+  - Area CSV: `https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/{SOURCE}/{AREA}/{DAYS}/{DATE}`
+  - Ketersediaan Data (*Data Availability*): `https://firms.modaps.eosdis.nasa.gov/api/data_availability/csv/{MAP_KEY}/{SENSOR}` (mengembalikan CSV `data_id,min_date,max_date`).
 - **Fungsi di Proyek:** Pengambilan titik panas (*active fire / hotspot*) untuk wilayah Kalimantan Tengah (`111.0,-3.5,116.0,0.8`) dan Riau (`100.0,-1.1,104.0,2.5`) pada `pipeline/unduh_hotspot_firms.py`, `pipeline/analisis_kandidat_hari.py`, dan rancangan *smoke-to-source* (`docs/DESAIN_TITIK_PANAS_HULU.md`).
-- **Status Sensor (Pembaruan 2026):**
+- **Status Sensor & Sumber Valid (Pembaruan 2026):**
   - **Suomi NPP (`VIIRS_SNPP_NRT`):** Produksi dan pengiriman data *near-real-time* aktif api Suomi NPP VIIRS resmi **berhenti pada 2 November 2026 pukul 13:00 UTC** (arsip historis `VIIRS_SNPP_SP` tetap tersedia; sumber resmi NASA Earthdata/FIRMS: *"Production and delivery of new near-real-time active fire data, imagery, and related datasets from the Visible Infrared Imaging Radiometer Suite (VIIRS) aboard the Suomi National Polar-orbiting Partnership (Suomi NPP) satellite officially ceased at 13:00 UTC on November 2, 2026"*, `https://www.earthdata.nasa.gov/data/tools/firms/faq`). **[Literatur]**
-  - **NOAA-20 (`VIIRS_NOAA20_NRT`) & NOAA-21 (`VIIRS_NOAA21_NRT`):** Sensor penerus operasional untuk pemantauan NRT 375 m. Catatan: `pipeline/unduh_hotspot_firms.py` saat ini masih memakai `VIIRS_SNPP_NRT` sebagai *default* `>= 2025` dan perlu diarahkan ke `VIIRS_NOAA20_NRT` / `VIIRS_NOAA21_NRT` untuk data NRT pasca-2 November 2026 (`docs/DESAIN_TITIK_PANAS_HULU.md` hanya menyebut VIIRS/MODIS secara umum tanpa menyebut S-NPP).
+  - **NOAA-20 & NOAA-21 (`VIIRS_NOAA20_NRT`, `VIIRS_NOAA21_NRT`, `VIIRS_NOAA20_SP`, `VIIRS_NOAA21_SP`):** Sensor penerus operasional 375 m. `pipeline/unduh_hotspot_firms.py` kini otomatis memilih `VIIRS_NOAA20_NRT` + `VIIRS_NOAA21_NRT` untuk tanggal terkini (`>= 2025-01-01`) tanpa deduplikasi, serta `VIIRS_SNPP_SP` / sumber `*_SP` tersedia untuk arsip historis (`< 2025-01-01`). **[Literatur]**
+  - **Perbedaan NRT vs SP:** *Near Real-Time* (`*_NRT`) tersedia umumnya dalam `< 3` jam setelah lintas satelit hingga hari ini (`VIIRS_NOAA21_NRT` mulai `2024-01-17` s.d. kini; `VIIRS_NOAA20_NRT` mulai operasi awal/2020 s.d. kini), sedangkan *Standard Processing* (`*_SP`) adalah produk kualitas sains terkalibrasi dengan jeda pemrosesan sekitar **3–5 bulan** di belakang waktu nyata. **[Literatur]** (`https://firms.modaps.eosdis.nasa.gov/api/area/`)
 - **Input (Parameter):** `MAP_KEY` (kunci API), `SOURCE` (mis. `VIIRS_NOAA20_NRT`, `VIIRS_NOAA21_NRT`, `VIIRS_SNPP_SP`), `AREA` (`west,south,east,north`), `DAY_RANGE` (`1`–`5`), `DATE` (`YYYY-MM-DD`, opsional).
 - **Output (Format/Kolom):** CSV teks berisi `latitude`, `longitude`, `bright_ti4`, `scan`, `track`, `acq_date`, `acq_time`, `satellite`, `instrument`, `confidence`, `version`, `bright_ti5`, `frp`, `daynight`.
 - **Autentikasi:** `MAP_KEY` wajib melalui variabel lingkungan `FIRMS_MAP_KEY` (dibaca saat runtime, tidak pernah dicatat atau di-commit).

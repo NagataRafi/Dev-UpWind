@@ -36,8 +36,8 @@ Modul ini mengintegrasikan tiga sumber data masukan utama:
 | **Data Angin Copernicus CDS ERA5 / ERA5-Land** | ERA5: $0,25^\circ \times 0,25^\circ$; ERA5-Land: $0,1^\circ \times 0,1^\circ$; 1-jam | Penundaan harian ~5 hari (*Daily with ~5 days delay*) | CDS API / unduhan GRIB/NetCDF (khusus evaluasi retrospektif) | **Copernicus License (CC BY 4.0)** (`[Literatur]`). Atribusi wajib: *"[Generated using/Contains modified] Copernicus Climate Change Service information [year]. Neither EC nor ECMWF is responsible for any use..."* DOI: `10.24381/cds.adbb2d47` (ERA5) & `10.24381/cds.e2161bac` (ERA5-Land). |
 | **Mask Segmentasi & Vektor Gerak Asap Model** | Grid kanonis 1 km ($0,01^\circ/\text{px}$); 10-menit (siang) | Sasaran $<60$ menit (siang hari) | Keluaran inferensi model U-Net (`SmokeFrame` JSON + overlay PNG) | Hasil olahan internal Upwind berbasis citra Himawari-9 JMA/NOAA AWS Open Data (`[Usulan desain]`). |
 
-*Catatan Status Verifikasi Lisensi:*
-- NASA FIRMS: Diverifikasi pada 2026-11-30 via `https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-information-guidance` dan `https://www.earthdata.nasa.gov/data/tools/firms/faq`.
+*Catatan Status Verifikasi Lisensi & Sensor:*
+- NASA FIRMS: Diverifikasi pada 2026-11-30 via `https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-information-guidance` dan `https://www.earthdata.nasa.gov/data/tools/firms/faq`. Produksi dan pengiriman data *near-real-time* (NRT) VIIRS Suomi NPP (`VIIRS_SNPP_NRT`) resmi berhenti pada **2 November 2026 pukul 13:00 UTC** (`https://www.earthdata.nasa.gov/data/tools/firms/faq`); operasional NRT beralih ke **NOAA-20 (`VIIRS_NOAA20_NRT`)** dan **NOAA-21 (`VIIRS_NOAA21_NRT`)**. **[Literatur]**
 - Open-Meteo: Diverifikasi pada 2026-11-30 via `https://open-meteo.com/en/licence` dan `https://open-meteo.com/en/terms`.
 - Copernicus CDS: Diverifikasi pada 2026-11-29 via `https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels` dan `.../reanalysis-era5-land`.
 - Lapisan Peta Gambut (`is_peat`): Format spasial pasti peta tutupan gambut Riau/Kalteng belum diverifikasi dalam repositori `[Asumsi]`.
@@ -117,6 +117,7 @@ Sesuai `ARSITEKTUR.md` Bagian 4 dan `PRD.md` FR-S5, skor heuristik **wajib diban
 2. **Deteksi Hotspot Bukan Mutlak Sumber Asap:** Deteksi panas FIRMS dapat dipicu oleh pembakaran sampah, cerobong industri, atau permukaan tanah panas (*false alarm*), serta memiliki variasi pergeseran posisi (klaim BRIN 51,33% dalam radius 2 km belum diverifikasi sumber verbatimnya). **[Asumsi]**
 3. **Disparitas Angin Permukaan (10 m) vs Lapisan Asap (*Plume Elevation*):** Angin permukaan 10 m dari ERA5/Open-Meteo bisa memiliki arah dan kecepatan yang berbeda dibanding angin di lapisan perbatasan atmosfer (850 hPa ~ 1,5 km) tempat gumpalan asap tebal membumbung. **[Asumsi]**
 4. **Celah Waktu Satelit Polar vs Geostasioner:** Citra Himawari diperbarui setiap 10 menit (khusus siang hari, SZA $< 85^\circ$), sedangkan lintasan satelit polar VIIRS/MODIS hanya terjadi 2–4 kali sehari, menciptakan celah waktu antara deteksi titik panas dan pembentukan asap terbaru. **[Literatur]**
+5. **Duplikasi Lintas Satelit (NOAA-20 & NOAA-21):** Penggabungan deteksi dari `VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT` (`pipeline/unduh_hotspot_firms.py::gabung_hotspot_multisat`) mempertahankan seluruh deteksi beserta satelit asalnya tanpa deduplikasi otomatis karena titik panas yang sama dapat terdeteksi pada jam lewat satelit yang berbeda. Oleh karena itu, modul pemeringkat hulu harus memperhitungkan potensi duplikasi lintas satelit saat menghitung skor dan menampilkan kandidat teratas. **[Usulan desain]**
 
 ---
 
