@@ -49,7 +49,7 @@ Modul ini mengintegrasikan tiga sumber data masukan utama:
 ### 3.1 Konversi Konvensi Vektor Angin dan Gerak
 Terdapat perbedaan konvensi arah antara data meteorologi angin dan sistem koordinat kisi/gerak asap:
 - **Konvensi Gerak Asap (`motion.direction_deg`):** Arah azimuth *ke mana* asap bergerak (derajat searah jarum jam dari Utara, $0^\circ = \text{Utara}, 90^\circ = \text{Timur}$; komponen $u > 0, v > 0$ mengindikasikan gerak ke Timur Laut). Sesuai `docs/KONTRAK_DATA.md` Bagian 3.1. **[Usulan desain]**
-- **Konvensi Angin Meteorologi (`wind_direction_10m` Open-Meteo):** Arah azimuth *dari mana* angin bertiup ($180^\circ = \text{angin dari Selatan bertiup ke Utara}$).
+- **Konvensi Angin Meteorologi (`wind_direction_10m` Open-Meteo):** Arah azimuth *dari mana* angin bertiup ($180^\circ = \text{angin dari Selatan bertiup ke Utara}$), terverifikasi pada kode sumber resmi Open-Meteo (`https://raw.githubusercontent.com/open-meteo/open-meteo/main/Sources/App/Helper/Meteorology.swift`, `HTTP 200`, `atan2(u, v).radiansToDegrees + 180`). Peringkat hulu wajib memakai konvensi terverifikasi ini saat mengonversi ke arah gerak asap (`+180` derajat). **[Literatur]**
 - **Rumus Konversi Komponen Angin Zonal ($u$) dan Meridional ($v$):**
   $$u = -s \cdot \sin\left(\theta_{\text{met}} \cdot \frac{\pi}{180}\right), \quad v = -s \cdot \cos\left(\theta_{\text{met}} \cdot \frac{\pi}{180}\right)$$
   di mana $s$ adalah kecepatan angin ($\text{m/s}$) dan $\theta_{\text{met}}$ adalah arah angin meteorologi. **[Literatur]**
