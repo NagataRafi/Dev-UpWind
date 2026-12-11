@@ -653,7 +653,7 @@ Inventaris lengkap seluruh API eksternal dan *endpoint* dasbor internal (paramet
 
 ### E.3 Keluaran API: Format Nyata dan Hasil Pemantauan 24 Jam
 
-Subbab ini merangkum bentuk keluaran nyata dari masing-masing API serta hasil pemantauan 24 jam yang dilaporkan pengguna (berkas `docs/laporan/2026-12-08_ringkasan-pantau-api.md` belum tersedia di repositori, sehingga angka pemantauan dikutip langsung dari laporan uji pengguna).
+Subbab ini merangkum bentuk keluaran nyata dari masing-masing API serta hasil pemantauan 24 jam yang tercatat di [`docs/laporan/2026-12-08_ringkasan-pantau-api.md`](laporan/2026-12-08_ringkasan-pantau-api.md).
 
 #### A. NASA FIRMS (CSV `VIIRS_NOAA20_NRT`)
 Format CSV Area API (`https://firms.modaps.eosdis.nasa.gov/api/area/csv/...`) mengembalikan kolom berikut (**[Literatur]** / **[Terukur]**):
@@ -675,13 +675,13 @@ Contoh baris mentah terukur (**[Terukur]**):
 #### B. Open-Meteo (JSON `/v1/forecast`)
 Respons JSON memuat metadata lokasi (`latitude`, `longitude`, `elevation`), `current_units`, dan objek `current` (`time`, `interval`, `wind_speed_10m` dalam `km/h` bawaan atau `m/s` bila `wind_speed_unit=ms`, `wind_direction_10m` dalam derajat). Pada pemanggilan contoh untuk koordinat `(-1.5, 113)` sekitar pukul `13:28 UTC`, nilai `current.time` yang dikembalikan adalah `13:15Z` (**[Terukur]**).
 
-Menurut dokumentasi resmi Open-Meteo (`https://open-meteo.com/en/docs`), `wind_direction_10m` mengikuti konvensi meteorologi standar, yaitu arah **asal** tiupan angin dalam derajat searah jarum jam dari utara sejati ($0^\circ/360^\circ$ = utara, $90^\circ$ = timur, $180^\circ$ = selatan, $270^\circ$ = barat) (**[Literatur]**); sehingga asap bergerak ke arah berlawanan (`+180` derajat) — konvensi dan konversi gerak ini wajib diverifikasi ulang sebelum dipakai pada modul pemeringkatan hulu.
+Halaman dokumentasi resmi Open-Meteo (`https://open-meteo.com/en/docs`) hanya mencantumkan *"Wind direction at 10, 80, 120 or 180 meters above ground"* dalam satuan derajat (`°`) tanpa kalimat eksplisit mengenai arah asal tiupan; oleh karena itu, konvensi bahwa `wind_direction_10m` adalah arah **asal** angin (sehingga asap bergerak ke arah berlawanan `+180` derajat) ditandai **[Belum Diverifikasi]** dan wajib diverifikasi langsung sebelum dipakai pada modul pemeringkatan hulu.
 
 #### C. AWS S3 Himawari-9 (`noaa-himawari9`)
-Endpoint listing S3 mengembalikan XML (`ListBucketResult`), sedangkan objek data berformat biner HSD (*Himawari Standard Data*) terkompresi `bzip2` dengan pola nama `HS_H09_YYYYMMDD_HHMM_Bnn_FLDK_Rnn_Sxxyy.DAT.bz2`. Contoh terukur: `HS_H09_20261209_1300_B01_FLDK_R10_S0110.DAT.bz2` (observasi `13:00 UTC`, kanal `B01`, cakupan penuh `FLDK`, segmen `01` dari `10`, ukuran tipikal ~1,6–2,3 MB, `LastModified` `13:10:55Z` sehingga tersedia ~11 menit setelah stempel observasi) (**[Terukur]**). Berdasarkan spesifikasi penamaan JMA HSD (`HS_aaa_yyyymmdd_hhnn_Bbb_cccc_Rjj_Skkll.DAT`), `Skkll` menyatakan nomor segmen `kk` dari total `ll` segmen dan `Rjj` menyatakan pengenal resolusi/wilayah proyeksi (**[Literatur]**). Berkas ini adalah **data radiometrik mentah**, bukan berkas gambar siap tampil; komposit RGB `B03/B02/B01` dibentuk oleh `pipeline/`.
+Endpoint listing S3 mengembalikan XML (`ListBucketResult`), sedangkan objek data berformat biner HSD (*Himawari Standard Data*) terkompresi `bzip2` dengan pola nama `HS_H09_YYYYMMDD_HHMM_Bnn_FLDK_Rnn_Sxxyy.DAT.bz2`. Contoh terukur: `HS_H09_20261209_1300_B01_FLDK_R10_S0110.DAT.bz2` (observasi `13:00 UTC`, kanal `B01`, cakupan penuh `FLDK`, segmen `01` dari `10`, ukuran tipikal ~1,6–2,3 MB, `LastModified` `13:10:55Z` sehingga tersedia ~11 menit setelah stempel observasi) (**[Terukur]**). Arti kode `R` (resolusi spasial) dan `S` (nomor segmen `xx` dari `yy` segmen) menurut JMA *Himawari Standard Data User's Guide* ditandai **[Belum Diverifikasi]** karena halaman dokumentasi JMA (`www.data.jma.go.jp/mscweb/en/himawari89/...`) mengembalikan `HTTP 404` saat diakses langsung. Berkas ini adalah **data radiometrik mentah**, bukan berkas gambar siap tampil; komposit RGB `B03/B02/B01` dibentuk oleh `pipeline/`.
 
-#### D. Hasil Pemantauan 24 Jam (Dilaporkan Pengguna)
-Pengukuran dilakukan pengguna pada server WSL via Tailscale mulai `2026-12-06T17:40Z` (**[Terukur]**, berkas `docs/laporan/2026-12-08_ringkasan-pantau-api.md` belum ada di repositori):
+#### D. Hasil Pemantauan 24 Jam (`docs/laporan/2026-12-08_ringkasan-pantau-api.md`)
+Pengukuran dilakukan pengguna pada server WSL via Tailscale mulai `2026-12-06T17:40Z` (**[Terukur]**, sumber: [`docs/laporan/2026-12-08_ringkasan-pantau-api.md`](laporan/2026-12-08_ringkasan-pantau-api.md)):
 
 | API | Sukses | Latensi Med / p95 (ms) | Tempo Min / Med / Maks (menit) | Kelambatan Med / p95 (menit) |
 | :--- | :---: | :---: | :---: | :---: |
