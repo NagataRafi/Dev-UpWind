@@ -83,6 +83,13 @@ Alur pelatihan penuh memerlukan dataset `.npz` lokal atau Colab/Kaggle (tidak di
 
 ---
 
+## Tim Peneliti
+
+- Muhammad Rafi Nagata Afendi
+- Ferdilan Ramadhani
+
+---
+
 ## Ucapan Terima Kasih & Sitasi SmokeViz
 
 Terima kasih kepada para penulis dataset **SmokeViz** yang telah memberikan izin tertulis penggunaan dataset untuk riset akademik nonkomersial pada proyek ini ([`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md)). Repositori ini **tidak** mendistribusikan dataset asli SmokeViz maupun bobot pihak ketiga; pengguna yang membutuhkan dataset asli wajib mengunduhnya langsung dari sumber resmi (<https://noaa-gsl-experimental-pds.s3.amazonaws.com/index.html#SmokeViz/>).
