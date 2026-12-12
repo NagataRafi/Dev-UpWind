@@ -216,20 +216,41 @@ def _cari_geojson_anotasi(akar_paket: Path, penganotasi: str, wilayah: str, adeg
     return None, "tidak_ditemukan"
 
 
+def muat_daftar_pengecualian(path_json: str | Path) -> set[str]:
+    """Baca daftar ID adegan yang dikecualikan dari berkas JSON standar."""
+    with Path(path_json).open("r", encoding="utf-8") as f:
+        data = json.load(f)
+    hasil: set[str] = set()
+    for entri in data.get("pengecualian", data.get("daftar_pengecualian", [])):
+        if entri.get("status") == "dikecualikan" and entri.get("adegan"):
+            hasil.add(str(entri["adegan"]))
+    return hasil
+
+
 def evaluasi_paket_gelombang2(
     akar_paket: str | Path,
     dir_keluaran: str | Path | None = None,
+    kecualikan: set[str] | None = None,
 ) -> dict[str, Any]:
     """Jalankan inventaris, validasi, rasterisasi, dan perhitungan kesepakatan (read-only)."""
     akar = Path(akar_paket)
     out_dir = Path(dir_keluaran) if dir_keluaran else None
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
+    set_kecuali = set(kecualikan) if kecualikan else set()
 
     ada_readme = any((akar / n).exists() for n in ("README.md", "README.txt", "manifest.json"))
     hasil_adegan: list[dict[str, Any]] = []
 
     for wilayah, adegan in ADEGAN_GELOMBANG2:
+        if adegan in set_kecuali:
+            hasil_adegan.append({
+                "wilayah": wilayah,
+                "adegan": adegan,
+                "status": "dikecualikan",
+                "kesepakatan": None,
+            })
+            continue
         lebar, tinggi = UKURAN_GRID_WILAYAH[wilayah]
         info_ann: dict[str, Any] = {}
         masker_ann: dict[str, np.ndarray] = {}

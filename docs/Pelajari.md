@@ -556,7 +556,8 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `eval/kesepakatan_anotasi.py` | `bangun_mask_konsensus(mask_a, mask_b)` | 2×`ndarray` bool | `ndarray` uint8 (`0/1/255`) | Tidak ada |
 | `eval/kesepakatan_anotasi.py` | `hitung_cohens_kappa(mask_a, mask_b)` | 2×`ndarray` bool | `float \| None` | Tidak ada |
 | `eval/kesepakatan_anotasi.py` | `hitung_ringkasan_kesepakatan(mask_a, mask_b)` | 2×`ndarray` bool | `dict` metrik | Tidak ada |
-| `eval/kesepakatan_anotasi.py` | `evaluasi_paket_gelombang2(akar_paket, dir_keluaran=None)` | `Path`, `Path \| None` | `dict` ringkasan | Opsional menulis `.npz`/`.json` ke luar git |
+| `eval/kesepakatan_anotasi.py` | `muat_daftar_pengecualian(path_json)` | `Path` | `set[str]` ID adegan | Membaca JSON daftar pengecualian |
+| `eval/kesepakatan_anotasi.py` | `evaluasi_paket_gelombang2(akar_paket, dir_keluaran=None, kecualikan=None)` | `Path`, `Path \| None`, `set \| None` | `dict` ringkasan | Opsional menulis `.npz`/`.json` ke luar git |
 | `eval/konsensus.py` | `baca_pgw_fleksibel(pgw_input)` | `Path \| str` | `tuple` 6 float | Membaca `.pgw` |
 | `eval/konsensus.py` | `muat_mask_pasti_dan_ragu(geojson_path, pgw, lebar, tinggi)` | `Path`, `tuple`, `int`, `int` | `(ndarray pasti, ndarray ragu)` | Membaca GeoJSON |
 | `eval/konsensus.py` | `bangun_label_konsensus(path_a, path_b, path_pgw, lebar, tinggi)` | 3×`Path`, `int`, `int` | `dict` (`label`, statistik) | Tidak ada |
