@@ -12,6 +12,7 @@ from eval.kesepakatan_anotasi import (
     bangun_mask_konsensus,
     hitung_cohens_kappa,
     hitung_ringkasan_kesepakatan,
+    muat_daftar_pengecualian,
     validasi_berkas_geojson,
 )
 
@@ -102,3 +103,14 @@ def test_geometri_di_luar_grid(tmp_path):
     val = validasi_berkas_geojson(gj, pgw, lebar=640, tinggi=460)
     assert val["valid_keseluruhan"] is False
     assert len(val["di_luar_batas"]) == 1
+
+
+def test_muat_daftar_pengecualian(tmp_path):
+    p = tmp_path / "kecuali.json"
+    p.write_text(json.dumps({
+        "pengecualian": [
+            {"adegan": "riau_2019-08-12", "status": "dikecualikan"},
+            {"adegan": "kalteng_2023-10-02", "status": "aktif"},
+        ]
+    }), encoding="utf-8")
+    assert muat_daftar_pengecualian(p) == {"riau_2019-08-12"}
