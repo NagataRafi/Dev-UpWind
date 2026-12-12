@@ -78,3 +78,16 @@ Empat panel komposit `rgb.png` dengan kontur `penganotasi_A` (sian), `penganotas
 2. **Batas minimum asap tipis & lokasi gumpalan (`riau_2019-08-12`):** area `B saja` (`9.395` px) memiliki kecerahan rendah dan sangat sempit (`B03_R std = 5,53`, `p50 = 48`), sementara `A saja` (`52.730` px) jauh lebih luas dan lebih terang (`B03_R p50 = 66`); perlu verifikasi visual berdampingan pada panel kontur untuk menyamakan definisi kabut tipis vs permukaan gelap/vegetasi/bayangan.
 3. **Konfirmasi adegan negatif (`kalteng_2019-10-18`):** tinjau 1 poligon kecil (`46` px) milik B terhadap keputusan negatif A.
 4. **Koreksi administratif paket B (oleh pemilik/penganotasi):** pastikan nama berkas `2019-10-02_anotasi_asap.geojson` di folder `kalteng_2023-10-02` dan lokasi berkas Riau di luar subfolder dirapikan sebelum dipakai sebagai paket resmi.
+
+---
+
+## Koreksi (Erratum Konvensi `ragu=1`, 2026-12-12)
+
+Bagian ini ditambahkan sebagai erratum (tanpa mengubah teks riwayat di atas):
+
+- Angka kesepakatan `v2` yang dirujuk di dokumen ini dihitung dengan fitur `ragu=1` diperlakukan sebagai **asap** (`abaikan_ragu=False`), tidak sesuai dengan konvensi proyek di `eval/konsensus.py` (`ragu=255`).
+- **Angka `v2` menurut konvensi proyek:**
+  - `kalteng_2019-09-24`: fitur `penganotasi_B` indeks `2` (`162.532 px`) bertanda `ragu=1` → IoU asap pasti = **`0,8174`** (bukan `0,0488`).
+  - `riau_2019-08-12`: seluruh `4` fitur `penganotasi_A` (`53.286 px`) bertanda `ragu=1` → `penganotasi_A` tidak memiliki asap pasti (`0 px`), **IoU tak terdefinisi** (bukan `0,0089`).
+  - `kalteng_2023-10-02`: tidak ada fitur `ragu=1`; tidak berubah (`IoU = 0,5276`).
+- Dengan demikian, tafsir **"beda definisi asap"** pada diagnosis di atas sebagian besar merupakan **artefak konvensi `ragu=1`** (yang ikut memasukkan poligon ragu ke topeng asap). Meski demikian, **pengecualian adegan `riau_2019-08-12` tetap berlaku** berdasarkan pemeriksaan citra oleh pemilik (asap tipis dan tidak terlihat pada komposit).

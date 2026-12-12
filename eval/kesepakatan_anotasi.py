@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 
 from eval.kesepakatan import hitung_metrik_kesepakatan, muat_mask_geojson
+from eval.konsensus import bangun_label_konsensus, muat_mask_pasti_dan_ragu
 from eval.validasi_anotasi import (
     baca_pgw,
     batas_adengan,
@@ -231,8 +232,14 @@ def evaluasi_paket_gelombang2(
     akar_paket: str | Path,
     dir_keluaran: str | Path | None = None,
     kecualikan: set[str] | None = None,
+    perlakukan_ragu_sebagai_asap: bool = False,
 ) -> dict[str, Any]:
-    """Jalankan inventaris, validasi, rasterisasi, dan perhitungan kesepakatan (read-only)."""
+    """Jalankan inventaris, validasi, rasterisasi, dan perhitungan kesepakatan (read-only).
+
+    Secara bawaan mengikuti konvensi proyek (``eval.konsensus``): fitur ``ragu=1``
+    dipisahkan dari asap pasti dan diberi kode ``255`` pada topeng konsensus.
+    Set ``perlakukan_ragu_sebagai_asap=True`` hanya untuk mereproduksi angka lama.
+    """
     akar = Path(akar_paket)
     out_dir = Path(dir_keluaran) if dir_keluaran else None
     if out_dir is not None:
@@ -254,6 +261,9 @@ def evaluasi_paket_gelombang2(
         lebar, tinggi = UKURAN_GRID_WILAYAH[wilayah]
         info_ann: dict[str, Any] = {}
         masker_ann: dict[str, np.ndarray] = {}
+        masker_ragu: dict[str, np.ndarray] = {}
+        jalur_geojson: dict[str, Path] = {}
+        pgw_aktif: list[float] | None = None
 
         for ann in ("penganotasi_A", "penganotasi_B"):
             pgw_path = akar / ann / wilayah / adegan / "rgb.pgw"
@@ -263,12 +273,20 @@ def evaluasi_paket_gelombang2(
                 continue
 
             pgw = baca_pgw(str(pgw_path))
+            pgw_aktif = pgw
+            jalur_geojson[ann] = geojson_path
             val = validasi_berkas_geojson(geojson_path, pgw, lebar, tinggi)
             val["lokasi_berkas"] = lokasi
             val["pgw"] = pgw
-            mask = muat_mask_geojson(str(geojson_path), pgw, lebar=lebar, tinggi=tinggi)
+            if perlakukan_ragu_sebagai_asap:
+                mask = muat_mask_geojson(str(geojson_path), pgw, lebar=lebar, tinggi=tinggi, abaikan_ragu=False)
+                ragu_m = np.zeros((tinggi, lebar), dtype=bool)
+            else:
+                mask, ragu_m = muat_mask_pasti_dan_ragu(str(geojson_path), pgw, lebar=lebar, tinggi=tinggi)
             masker_ann[ann] = mask
+            masker_ragu[ann] = ragu_m
             val["piksel_asap"] = int(np.sum(mask))
+            val["piksel_ragu"] = int(np.sum(ragu_m))
             val["persen_asap"] = float(np.sum(mask) / (lebar * tinggi) * 100.0)
             info_ann[ann] = val
 
@@ -277,12 +295,26 @@ def evaluasi_paket_gelombang2(
             ma = masker_ann["penganotasi_A"]
             mb = masker_ann["penganotasi_B"]
             kesepakatan = hitung_ringkasan_kesepakatan(ma, mb)
+            if perlakukan_ragu_sebagai_asap:
+                kons_arr = bangun_mask_konsensus(ma, mb)
+            else:
+                kons_arr, _ = bangun_label_konsensus(
+                    str(jalur_geojson["penganotasi_A"]),
+                    str(jalur_geojson["penganotasi_B"]),
+                    pgw_aktif,
+                    lebar=lebar,
+                    tinggi=tinggi,
+                )
+                kesepakatan["konsensus_asap_px"] = int(np.sum(kons_arr == KODE_ASAP))
+                kesepakatan["konsensus_bukan_px"] = int(np.sum(kons_arr == KODE_BUKAN_ASAP))
+                kesepakatan["konsensus_ragu_px"] = int(np.sum(kons_arr == KODE_RAGU))
+                kesepakatan["ragu_fitur_px"] = int(np.sum(masker_ragu["penganotasi_A"] | masker_ragu["penganotasi_B"]))
             if out_dir is not None:
                 np.savez_compressed(
                     out_dir / f"{adegan}_topeng.npz",
                     mask_a=ma.astype(np.uint8),
                     mask_b=mb.astype(np.uint8),
-                    konsensus=bangun_mask_konsensus(ma, mb),
+                    konsensus=kons_arr,
                 )
 
         hasil_adegan.append({

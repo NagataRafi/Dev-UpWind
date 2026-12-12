@@ -114,3 +114,36 @@ def test_muat_daftar_pengecualian(tmp_path):
         ]
     }), encoding="utf-8")
     assert muat_daftar_pengecualian(p) == {"riau_2019-08-12"}
+
+
+def test_konvensi_ragu_proyek_vs_lama(tmp_path):
+    from eval.kesepakatan_anotasi import evaluasi_paket_gelombang2
+
+    pgw_txt = "0.01\n0.0\n0.0\n-0.01\n109.805\n-0.205\n"
+    poly_pasti = {
+        "type": "Feature",
+        "properties": {"name": "1", "ragu": 0},
+        "geometry": {"type": "Polygon", "coordinates": [[[110.0, -1.0], [110.2, -1.0], [110.2, -1.2], [110.0, -1.2], [110.0, -1.0]]]},
+    }
+    poly_ragu = {
+        "type": "Feature",
+        "properties": {"name": "2", "ragu": 1},
+        "geometry": {"type": "Polygon", "coordinates": [[[111.0, -1.0], [111.2, -1.0], [111.2, -1.2], [111.0, -1.2], [111.0, -1.0]]]},
+    }
+    for ann, feats in (("penganotasi_A", [poly_pasti]), ("penganotasi_B", [poly_pasti, poly_ragu])):
+        d = tmp_path / ann / "kalteng" / "kalteng_2019-09-24"
+        d.mkdir(parents=True)
+        (d / "rgb.pgw").write_text(pgw_txt, encoding="utf-8")
+        (d / "anotasi.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": feats}), encoding="utf-8")
+
+    # Konvensi proyek (default): poly_ragu dipisah sebagai 255, sehingga IoU asap pasti = 1.0
+    res_baru = evaluasi_paket_gelombang2(tmp_path, perlakukan_ragu_sebagai_asap=False)
+    k_baru = res_baru["adegan"][0]["kesepakatan"]
+    assert k_baru["iou"] == 1.0
+    assert k_baru["ragu_fitur_px"] > 0
+    assert k_baru["konsensus_ragu_px"] == k_baru["ragu_fitur_px"]
+
+    # Opsi lama: poly_ragu dianggap asap, sehingga IoU turun drastis
+    res_lama = evaluasi_paket_gelombang2(tmp_path, perlakukan_ragu_sebagai_asap=True)
+    k_lama = res_lama["adegan"][0]["kesepakatan"]
+    assert k_lama["iou"] < 0.6
