@@ -6,11 +6,12 @@
 
 ## 1. Cakupan Lisensi Repositori
 
-- **Kode sumber dan dokumentasi** buatan proyek Upwind di repositori ini dilisensikan di bawah **[MIT License](LICENSE)** (`Copyright (c) 2026 Muhammad Rafi Nagata Afendi`).
+- **Kode sumber dan dokumentasi** buatan proyek Upwind di repositori ini dilisensikan di bawah **[MIT License](LICENSE)**.
+- Lisensi MIT **tidak mencakup** bobot model hasil pelatihan anggota tim maupun data **SmokeViz**.
 - Repositori ini **tidak memuat dan tidak mendistribusikan**:
   - Dataset **SmokeViz** (berkas TIFF mentah, *shard* turunan, maupun paket olahan).
   - Data mentah satelit **Himawari-8/9** atau arsip `.npz`/`.DAT.bz2`.
-  - **Bobot model** hasil pelatihan pihak ketiga (`.pt` / `.pth`).
+  - **Bobot model** hasil pelatihan anggota tim maupun pihak ketiga (`.pt` / `.pth`).
 
 ---
 
