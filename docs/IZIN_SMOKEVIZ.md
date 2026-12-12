@@ -2,7 +2,7 @@
 
 Dokumen ini mencatat izin tertulis dari penulis dataset **SmokeViz** yang diterima melalui balasan email oleh pemilik proyek Upwind. **Salinan email asli disimpan oleh pengguna di luar repositori ini.**
 
-- **Status Izin:** Diterima (`diterima: [isi pengguna]`)
+- **Status Izin:** Diterima (`diterima: 2026-12-12`)
 - **Bukti Korespondensi:** Balasan email penulis SmokeViz (disimpan pengguna di luar repo; tanpa mencantumkan alamat/nama pengirim di repositori publik).
 
 ---

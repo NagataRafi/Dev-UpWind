@@ -69,7 +69,7 @@ Catatan ini memuat lisensi, sumber, dan sifat penggunaan komponen pihak ketiga y
   ```
 
   Sub-prefiks `data/` dan `truth/` hanya berisi folder tahun 2018–2023 masing-masing, tanpa berkas lisensi.)
-- **Izin Penggunaan (`docs/IZIN_SMOKEVIZ.md`):** **IZIN TERTULIS PENULIS DITERIMA** melalui balasan email kepada pemilik proyek (`diterima: [isi pengguna]`, salinan email disimpan pengguna di luar repositori):
+- **Izin Penggunaan (`docs/IZIN_SMOKEVIZ.md`):** **IZIN TERTULIS PENULIS DITERIMA** melalui balasan email kepada pemilik proyek (`diterima: 2026-12-12`, salinan email disimpan pengguna di luar repositori):
   1. Boleh dipakai untuk riset akademik nonkomersial (termasuk pralatih U-Net sebelum *fine-tuning* pada adegan Himawari) dengan syarat kredit dan sitasi kepada penulis dan makalah mereka.
   2. Boleh membagikan bobot pralatih dan dasbor relawan yang menampilkan prediksi, asalkan mencantumkan sitasi.
   3. **Dilarang mendistribusikan ulang dataset asli SmokeViz** (berkas TIFF mentah, *shard*, maupun salinan dataset).
