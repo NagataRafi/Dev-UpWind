@@ -66,3 +66,16 @@ Aturan konsensus tetap yang diterapkan: **asap (`1`)** hanya jika `A & B`; **buk
 1. **Pengukuran ulang / peninjauan `kalteng_2019-10-18` (belum selesai):** `penganotasi_A` menandai adegan ini negatif (`0` piksel), sedangkan `penganotasi_B` menandai 1 poligon (`46` piksel); perlu keputusan/peninjauan ulang sebelum penetapan label konsensus.
 2. **Pemindahan label lama ke raster terkoreksi:** Label gelombang 1 (`dataset_p3a_label_v1`) masih berada pada georeferensi raster lama dan perlu dipindahkan ke raster terkoreksi (`dataset_p3c_fisik_v1`).
 3. **Adegan yang belum dianotasi & perapian paket:** Keempat adegan `GELOMBANG2_SCENES` sudah terisi oleh A dan B, namun kandidat adegan tambahan di luar 4 adegan tersebut belum dianotasi; selain itu, `penganotasi_B` perlu perapian nama berkas `2019-10-02_anotasi_asap.geojson` di `kalteng_2023-10-02` dan pemindahan berkas Riau ke subfolder `riau_2019-08-12/`, serta peninjauan 2 fitur yang sedikit melampaui batas selatan kotak grid.
+
+---
+
+## Koreksi (Erratum Konvensi `ragu=1`, 2026-12-12)
+
+Bagian ini ditambahkan sebagai erratum (tanpa mengubah teks riwayat di atas):
+
+- Angka kesepakatan `v2` di Bagian 3 dihitung ketika `eval/kesepakatan_anotasi.py` memanggil `muat_mask_geojson` dengan bawaan `abaikan_ragu=False` (`eval/kesepakatan.py` baris 19, 44–47), sehingga fitur bertanda `ragu=1` diperlakukan sebagai **asap**. Hal tersebut **tidak sesuai** dengan konvensi proyek di `eval/konsensus.py` (baris 6–8, 66–75, 103–122) yang menetapkan fitur `ragu=1` sebagai kode **`255` (ragu)**.
+- **Angka `v2` yang benar menurut konvensi proyek (`ragu=1` dipisahkan dari asap pasti):**
+  - `kalteng_2019-09-24`: `penganotasi_B` indeks `2` (`162.532 px`) bertanda `ragu=1`; tanpa fitur ragu, luas asap pasti `A = 9.282 px`, `B = 9.457 px`, **IoU = `0,8174`** (bukan `0,0488`).
+  - `riau_2019-08-12`: seluruh `4` fitur `penganotasi_A` (`53.286 px`) bertanda `ragu=1`, sehingga **`penganotasi_A` tidak memiliki asap pasti (`0 px`)** dan **IoU tak terdefinisi** (bukan `0,0089`). Pengecualian Riau tetap berlaku berdasarkan pemeriksaan citra oleh pemilik.
+  - `kalteng_2023-10-02`: tidak ada fitur `ragu=1`; angka tidak berubah (`IoU = 0,5276`).
+  - `kalteng_2019-10-18`: tidak ada fitur `ragu=1`; tetap adegan negatif (`A = 0 px`, `B = 46 px`).
