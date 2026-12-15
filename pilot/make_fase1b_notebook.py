@@ -144,7 +144,7 @@ def generate_fase1b_notebook(output_path: Path) -> Path:
                 "    'dataset.py': '46484bffe5cba72f1054f6bab0fe4a1c9991b850272533e8ac7655f2e33689f2',\n",
                 "    'model.py': '3e9ad2ea0e3fb6071d41a7de22d8478fbe22d59a37713e24d6b94210971d7ae3',\n",
                 "    'metrik.py': '2182bca3961791bbf9ff32b7f0e256fccfac38389c1292b65eec1fb3cbe776ec',\n",
-                "    'latih.py': '11f76ff04ddb406f71ddc909a795aac7698fbd99f0471ed73c68be27b874caef',\n",
+                "    'latih.py': 'a8d72d2ec4821f0e41195d6c2bc9f9529e97889781f0ea9b66f48e2d091d0811',\n",
                 "    'fase1b.py': '290749f3e5aa2560729f2e5db135f3b98b38643f8cd4e75e67ab2f64daf1e21b',\n",
                 "    'tile_terkecualikan_nol.json': 'd67982fcf7f92abb77383a1ca0452fcd05067b65bcc9819f1021d834b3b176f0',\n",
                 "}\n",
