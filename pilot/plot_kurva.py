@@ -239,6 +239,79 @@ def plot_kurva_grid(
     return out_path
 
 
+def plot_perbandingan_eksternal_g2(
+    ringkasan_atau_path: Union[Dict[str, Any], str, Path],
+    out_png: Union[str, Path],
+    laporan_pembanding_path: Optional[Union[str, Path]] = None,
+) -> Path:
+    """
+    Plot batang sederhana: Skenario A (latih semua G1, langkah akhir) vs Otsu B01 vs C2 argmax
+    per adegan dataset_g2_v3 untuk IoU (ii), disertai tanda khusus untuk adegan negatif.
+    """
+    from pilot.latih import SCENES_G2_AKTIF, muat_pembanding_g2_dari_laporan
+
+    if isinstance(ringkasan_atau_path, (str, Path)):
+        ringkasan = json.loads(Path(ringkasan_atau_path).read_text(encoding="utf-8"))
+    else:
+        ringkasan = ringkasan_atau_path
+
+    pembanding = ringkasan.get("pembanding_dari_laporan")
+    if pembanding is None and laporan_pembanding_path is not None:
+        pembanding = muat_pembanding_g2_dari_laporan(laporan_pembanding_path)
+    if pembanding is None:
+        pembanding = muat_pembanding_g2_dari_laporan()
+
+    agregat = ringkasan["agregasi_per_adegan"]
+    scenes = list(SCENES_G2_AKTIF)
+    x = np.arange(len(scenes), dtype=np.float64)
+    lebar = 0.25
+
+    a_vals, a_errs, o_vals, c_vals = [], [], [], []
+    neg_notes: List[Tuple[int, str]] = []
+    for idx, sid in enumerate(scenes):
+        ad = agregat[sid]
+        ob1 = pembanding.get("Otsu B01", {}).get(sid, {})
+        c2v = pembanding.get("C2 (argmax)", {}).get(sid, {})
+        if ad.get("is_negatif"):
+            a_vals.append(0.0)
+            a_errs.append(0.0)
+            o_vals.append(0.0)
+            c_vals.append(0.0)
+            fp_a = ad["persen_positif_palsu"]["mean"]
+            fp_o = ob1.get("persen_positif_palsu", 0.0)
+            fp_c = c2v.get("persen_positif_palsu", 0.0)
+            neg_notes.append((idx, f"NEGATIF\n(IoU N/A)\nFP: A={fp_a:.1f}%\nOtsu={fp_o:.1f}%\nC2={fp_c:.1f}%"))
+        else:
+            a_vals.append(float(ad["skenario_ii"]["iou"]["mean"]))
+            a_errs.append(float(ad["skenario_ii"]["iou"]["sd"]))
+            o_vals.append(float(ob1["skenario_ii"]["iou"]) if "skenario_ii" in ob1 else 0.0)
+            c_vals.append(float(c2v["skenario_ii"]["iou"]) if "skenario_ii" in c2v else 0.0)
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.bar(x - lebar, a_vals, width=lebar, yerr=a_errs, capsize=4, color="#1f77b4", label="Skenario A (G1 300 langkah)")
+    ax.bar(x, o_vals, width=lebar, color="#2ca02c", label="Otsu B01 (ii)")
+    ax.bar(x + lebar, c_vals, width=lebar, color="#d62728", label="C2 argmax (ii)")
+
+    for idx, note in neg_notes:
+        ax.axvspan(idx - 0.42, idx + 0.42, facecolor="#eeeeee", hatch="//", edgecolor="#888888", zorder=0)
+        ax.text(idx, 0.25, note, ha="center", va="center", fontsize=8, bbox=dict(boxstyle="round", facecolor="white", edgecolor="#666666"))
+
+    ax.set_xticks(x)
+    ax.set_xticklabels([f"{s}\n(negatif)" if agregat[s].get("is_negatif") else s for s in scenes], fontsize=9)
+    ax.set_ylabel("IoU Skenario (ii) (ragu diabaikan)")
+    ax.set_ylim(0.0, 1.0)
+    ax.set_title("Evaluasi Eksternal dataset_g2_v3: Skenario A vs Otsu B01 vs C2 (IoU (ii))")
+    ax.grid(True, axis="y", linestyle=":", alpha=0.5)
+    ax.legend(loc="upper left", fontsize=8.5)
+    fig.tight_layout()
+
+    out_path = Path(out_png)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+    return out_path
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="Plot kurva belajar pilot 3-fold (diagnostik).")
     parser.add_argument("--kurva-dir", type=Path, default=DEFAULT_KURVA_DIR, help="Direktori berisi kurva_*.json")

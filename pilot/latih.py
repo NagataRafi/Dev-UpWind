@@ -41,6 +41,15 @@ from pilot.metrik import (
     rakit_mosaik_label_460x640,
     evaluasi_mosaik_dua_skenario,
 )
+from eval.metrik import hitung_metrik_biner
+
+SCENES_G2_AKTIF: Tuple[str, ...] = (
+    "kalteng_2019-09-24",
+    "kalteng_2019-10-18",
+    "kalteng_2023-10-02",
+)
+LANGKAH_DIAGNOSTIK_G2: Tuple[int, ...] = (50, 100, 200, 300)
+DEFAULT_LAPORAN_G2_V3 = Path(__file__).resolve().parent.parent / "docs" / "laporan" / "2026-12-12_dataset-g2-v3.md"
 
 DEFAULT_KURVA_DIR = Path(r"D:\upwind_data\pilot_hasil\kurva")
 CATATAN_METODOLOGI_KURVA = (
@@ -1199,3 +1208,420 @@ def periksa_kelengkapan_hasil(output_dir: Union[str, Path], config: Dict[str, An
         print("SEMUA BERKAS EKSEKUSI LENGKAP 100%!")
 
     return is_complete, missing
+
+
+def _parse_angka_id(teks: str) -> float:
+    """Konversi angka desimal format koma/titik & pemisah ribuan titik menjadi float."""
+    bersih = teks.strip().replace("`", "").replace("*", "").replace("%", "").strip()
+    if "," in bersih:
+        bersih = bersih.replace(".", "").replace(",", ".")
+    return float(bersih)
+
+
+def _parse_int_id(teks: str) -> int:
+    bersih = teks.strip().replace("`", "").replace("*", "").replace(".", "").replace(",", "").strip()
+    return int(bersih)
+
+
+def muat_pembanding_g2_dari_laporan(
+    laporan_path: Union[str, Path] = DEFAULT_LAPORAN_G2_V3,
+) -> Dict[str, Any]:
+    """Membaca angka baseline Otsu B01/B03 dan C2 (argmax) dari laporan dataset-g2-v3."""
+    path = Path(laporan_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Berkas laporan pembanding tidak ditemukan: {path}")
+
+    hasil: Dict[str, Any] = {
+        "sumber_laporan": path.name,
+        "Otsu B01": {},
+        "Otsu B03": {},
+        "C2 (argmax)": {},
+    }
+    alias = {
+        "Otsu B01": "Otsu B01",
+        "Otsu B03": "Otsu B03",
+        "C2 (`argmax`)": "C2 (argmax)",
+        "C2 (argmax)": "C2 (argmax)",
+    }
+
+    bagian = ""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        if s.startswith("### 2.1"):
+            bagian = "positif"
+            continue
+        if s.startswith("### 2.2"):
+            bagian = "negatif"
+            continue
+        if s.startswith("### 2.3") or s.startswith("## 3."):
+            bagian = ""
+            continue
+        if not s.startswith("|") or s.startswith("| :---") or s.startswith("| Metode"):
+            continue
+        cols = [c.strip() for c in s.strip("|").split("|")]
+        if bagian == "positif" and len(cols) >= 11:
+            metode_raw = cols[0].replace("**", "").strip()
+            metode = alias.get(metode_raw)
+            if not metode:
+                continue
+            adegan_raw = cols[1].replace("**", "").replace("`", "").strip()
+            kunci = "rata_rata_positif" if "Rata-rata" in adegan_raw else adegan_raw
+            hasil[metode][kunci] = {
+                "skenario_i": {
+                    "iou": _parse_angka_id(cols[3]),
+                    "dice": _parse_angka_id(cols[4]),
+                    "presisi": _parse_angka_id(cols[5]),
+                    "recall": _parse_angka_id(cols[6]),
+                },
+                "skenario_ii": {
+                    "iou": _parse_angka_id(cols[7]),
+                    "dice": _parse_angka_id(cols[8]),
+                    "presisi": _parse_angka_id(cols[9]),
+                    "recall": _parse_angka_id(cols[10]),
+                },
+            }
+        elif bagian == "negatif" and len(cols) >= 5:
+            metode_raw = cols[0].replace("**", "").strip()
+            metode = alias.get(metode_raw)
+            if not metode:
+                continue
+            hasil[metode]["kalteng_2019-10-18"] = {
+                "is_negatif": True,
+                "positif_palsu_px": _parse_int_id(cols[2]),
+                "total_piksel": _parse_int_id(cols[3]),
+                "persen_positif_palsu": _parse_angka_id(cols[4]),
+                "iou": None,
+                "dice": None,
+            }
+    return hasil
+
+
+def _rangkum_seed_g2(vals: List[float]) -> Dict[str, float]:
+    """Hitung mean dan SD sampel (ddof=1 bila n>=2) antar-seed."""
+    if not vals:
+        return {"mean": 0.0, "sd": 0.0, "n": 0}
+    arr = np.asarray(vals, dtype=np.float64)
+    sd = float(np.std(arr, ddof=1)) if len(vals) >= 2 else 0.0
+    return {"mean": round(float(np.mean(arr)), 4), "sd": round(sd, 4), "n": len(vals)}
+
+
+def evaluasi_eksternal_g2(
+    model: nn.Module,
+    g2_dir: Optional[Union[str, Path]],
+    device: torch.device,
+    threshold: float = 0.5,
+    scenes: Tuple[str, ...] = SCENES_G2_AKTIF,
+    synthetic_g2: Optional[Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]]] = None,
+) -> Dict[str, Any]:
+    """
+    Evaluasi model pada dataset_g2_v3 (3 adegan Kalteng aktif; Riau dikecualikan)
+    menggunakan `eval.metrik.hitung_metrik_biner` untuk skenario (i) dan (ii).
+    Adegan negatif hanya melaporkan piksel positif palsu dan persentasenya (tanpa IoU).
+    """
+    from pilot.dataset import render_himawari_rgb
+
+    model.eval()
+    g2_path = Path(g2_dir) if g2_dir is not None else None
+    fisik_g2 = (g2_path / "fisik") if g2_path is not None else None
+    label_g2 = (g2_path / "label") if g2_path is not None else None
+
+    per_adegan: Dict[str, Any] = {}
+    pos_sids: List[str] = []
+
+    with torch.no_grad():
+        for scene_id in scenes:
+            patch_probs: List[np.ndarray] = []
+            patch_labels: List[np.ndarray] = []
+            patch_lbs: List[np.ndarray] = []
+
+            for idx in range(6):
+                pid = f"patch_{scene_id}_kalteng_p0{idx}"
+                if synthetic_g2 and pid in synthetic_g2:
+                    arr_img, raw_lbl, raw_lb = synthetic_g2[pid]
+                    if arr_img.shape[0] == 15:
+                        rgb = render_himawari_rgb(arr_img)
+                    else:
+                        rgb = arr_img.astype(np.float32)
+                else:
+                    if fisik_g2 is None or label_g2 is None:
+                        raise ValueError("g2_dir wajib diisi bila synthetic_g2 tidak disediakan.")
+                    npz_fis = np.load(fisik_g2 / f"{pid}.npz", allow_pickle=False)
+                    npz_lbl = np.load(label_g2 / f"{pid}.npz", allow_pickle=False)
+                    rgb = render_himawari_rgb(npz_fis["features"])
+                    raw_lbl = npz_lbl["label"]
+                    raw_lb = npz_lbl["luar_bingkai"]
+
+                x = torch.from_numpy(rgb).float().unsqueeze(0).to(device)
+                logits = model(x)
+                probs = torch.sigmoid(logits).squeeze().cpu().numpy()
+                patch_probs.append(probs)
+                patch_labels.append(raw_lbl)
+                patch_lbs.append(raw_lb)
+
+            mosaik_prob = rakit_mosaik_prediksi_460x640(patch_probs)
+            lbl_mosaik, lb_mosaik = rakit_mosaik_label_460x640(patch_labels, patch_lbs)
+
+            y_true = (lbl_mosaik == 1).astype(np.uint8)
+            valid_mask = (lb_mosaik == 0).astype(np.uint8)
+            ragu_mask_ii = ((lbl_mosaik == 255) | (lbl_mosaik == 2) | (lbl_mosaik == 3)).astype(np.uint8)
+
+            met_i = hitung_metrik_biner(
+                mosaik_prob, y_true, threshold=threshold, ragu_mask=None, valid_mask=valid_mask
+            )
+            met_ii = hitung_metrik_biner(
+                mosaik_prob, y_true, threshold=threshold, ragu_mask=ragu_mask_ii, valid_mask=valid_mask
+            )
+
+            if met_i["iou"] is None:
+                per_adegan[scene_id] = {
+                    "is_negatif": True,
+                    "positif_palsu_px": int(met_i["fp"]),
+                    "total_piksel_valid": int(met_i["total_piksel_valid"]),
+                    "persen_positif_palsu": round(float(met_i["laju_luas_positif_palsu"]) * 100.0, 4),
+                    "iou": None,
+                    "dice": None,
+                }
+            else:
+                pos_sids.append(scene_id)
+                per_adegan[scene_id] = {
+                    "is_negatif": False,
+                    "skenario_i": {
+                        "iou": round(float(met_i["iou"]), 4),
+                        "dice": round(float(met_i["f1"]), 4),
+                        "presisi": round(float(met_i["presisi"]), 4),
+                        "recall": round(float(met_i["recall"]), 4),
+                    },
+                    "skenario_ii": {
+                        "iou": round(float(met_ii["iou"]), 4),
+                        "dice": round(float(met_ii["f1"]), 4),
+                        "presisi": round(float(met_ii["presisi"]), 4),
+                        "recall": round(float(met_ii["recall"]), 4),
+                    },
+                }
+
+    rata_rata_positif: Dict[str, Any] = {}
+    if pos_sids:
+        for sk in ("skenario_i", "skenario_ii"):
+            rata_rata_positif[sk] = {
+                m: round(float(np.mean([per_adegan[s][sk][m] for s in pos_sids])), 4)
+                for m in ("iou", "dice", "presisi", "recall")
+            }
+
+    return {
+        "per_adegan": per_adegan,
+        "rata_rata_positif": rata_rata_positif,
+        "adegan_positif": pos_sids,
+    }
+
+
+def jalankan_skenario_a_eksternal_g2(
+    config: Dict[str, Any],
+    device: torch.device,
+    label_dir: Optional[Union[str, Path]] = None,
+    fisik_dir: Optional[Union[str, Path]] = None,
+    g2_dir: Optional[Union[str, Path]] = None,
+    patch_list: Optional[List[Dict]] = None,
+    synthetic_train: Optional[Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]]] = None,
+    synthetic_g2: Optional[Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]]] = None,
+    laporan_pembanding: Optional[Union[str, Path]] = None,
+) -> Dict[str, Any]:
+    """
+    Latih Skenario A (U-Net ResNet18 scratch) pada SELURUH 18 patch berlabel Gelombang 1
+    (tanpa validasi atau pemilihan langkah) lalu evaluasi eksternal pada dataset_g2_v3.
+
+    ANGKA UTAMA = langkah terakhir (`target_steps`, bawaan 300).
+    Metrik di `langkah_diagnostik` (50/100/200/300) hanya DIAGNOSTIK saja.
+    """
+    import hashlib
+
+    output_dir = Path(config.get("output_dir", "./upwind_pilot/eksternal_g2"))
+    ckpt_dir = Path(config.get("checkpoint_dir", output_dir / "checkpoints"))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+
+    lbl_path = Path(label_dir or config.get("label_dir", "")) if (label_dir or config.get("label_dir")) else None
+    fis_path = Path(fisik_dir or config.get("fisik_dir", "")) if (fisik_dir or config.get("fisik_dir")) else None
+    ext_path = Path(g2_dir or config.get("g2_dir", "")) if (g2_dir or config.get("g2_dir")) else None
+
+    expected_hash = str(config.get("manifest_label_hash", "d5fa1260d3ea6d335485802592591718b23d143d33d5f5253f478d8b797cdc37"))
+    if lbl_path is not None and (lbl_path / "manifest.json").is_file():
+        actual_hash = hashlib.sha256((lbl_path / "manifest.json").read_bytes()).hexdigest()
+        if actual_hash.lower() != expected_hash.lower():
+            raise RuntimeError(
+                f"SHA256 manifest label Gelombang 1 ({actual_hash}) tidak cocok dengan manifest_label_hash ({expected_hash})!"
+            )
+
+    if patch_list is None:
+        patch_list = [
+            {"patch_id": f"patch_{scene}_kalteng_p0{idx}", "scene_id": scene, "patch_idx": idx}
+            for scene in SCENES_PILOT
+            for idx in range(6)
+        ]
+
+    # Pastikan TIDAK ADA adegan G2 yang bocor ke data latih (hanya SCENES_PILOT Gelombang 1)
+    set_g2 = set(SCENES_G2_AKTIF) | {"riau_2019-08-12"}
+    train_patches = [p for p in patch_list if p.get("scene_id") in SCENES_PILOT]
+    bocor = [p for p in train_patches if p.get("scene_id") in set_g2]
+    if bocor or not train_patches:
+        raise ValueError(f"Kebocoran/kekosongan data latih Gelombang 1 terdeteksi: bocor={bocor}, total={len(train_patches)}")
+
+    seeds = [int(s) for s in config.get("seeds", [0, 1, 2])]
+    target_steps = int(config.get("target_steps", config.get("num_epochs", 300)))
+    batch_size = int(config.get("batch_size", 16))
+    lr = float(config.get("lr_scratch", 1e-3))
+    threshold = float(config.get("threshold", 0.5))
+    encoder_name = str(config.get("encoder_name", "resnet18"))
+    langkah_diag = tuple(sorted(set(int(s) for s in config.get("langkah_diagnostik", LANGKAH_DIAGNOSTIK_G2) if int(s) <= target_steps)))
+
+    per_seed: Dict[str, Any] = {}
+    for seed in seeds:
+        torch.manual_seed(seed)
+        np.random.seed(seed)
+
+        ds_train = HimawariPilotDataset(
+            train_patches,
+            label_dir=lbl_path,
+            fisik_dir=fis_path,
+            scenario="ragu_bukan",
+            augment=True,
+            synthetic_data=synthetic_train,
+        )
+        loader_train = DataLoader(ds_train, batch_size=batch_size, shuffle=True)
+
+        model = get_unet_model(encoder_name=encoder_name, encoder_weights=None).to(device)
+        optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+        criterion = BCEDiceLoss()
+
+        step_count = 0
+        epoch = 0
+        diagnostik_per_langkah: Dict[str, Any] = {}
+        t_mulai = time.time()
+
+        while step_count < target_steps:
+            epoch += 1
+            model.train()
+            for batch in loader_train:
+                images = batch["image"].to(device)
+                targets = batch["target"].to(device)
+                optimizer.zero_grad()
+                logits = model(images)
+                loss = criterion(logits, targets)
+                loss.backward()
+                optimizer.step()
+                step_count += 1
+
+                if step_count in langkah_diag:
+                    diag_ev = evaluasi_eksternal_g2(
+                        model=model, g2_dir=ext_path, device=device, threshold=threshold, synthetic_g2=synthetic_g2
+                    )
+                    diag_ev["catatan"] = "DIAGNOSTIK SAJA — dilarang dipakai untuk memilih langkah terbaik"
+                    diagnostik_per_langkah[str(step_count)] = diag_ev
+
+                if step_count >= target_steps:
+                    break
+
+        eval_akhir = (
+            diagnostik_per_langkah[str(target_steps)]
+            if str(target_steps) in diagnostik_per_langkah
+            else evaluasi_eksternal_g2(model=model, g2_dir=ext_path, device=device, threshold=threshold, synthetic_g2=synthetic_g2)
+        )
+
+        final_ckpt = ckpt_dir / f"skenario_a_g1_semua_steps{target_steps}_seed{seed}_final.pt"
+        torch.save({"model_state_dict": model.state_dict(), "seed": seed, "target_steps": target_steps, "epochs": epoch}, final_ckpt)
+
+        seed_payload = {
+            "mode": "latih_g1_semua_evaluasi_eksternal_g2",
+            "scenario": "A",
+            "seed": seed,
+            "jumlah_patch_latih": len(train_patches),
+            "adegan_latih": list(SCENES_PILOT),
+            "adegan_uji_g2": list(SCENES_G2_AKTIF),
+            "manifest_label_hash": expected_hash,
+            "hyperparams": {"encoder_name": encoder_name, "encoder_weights": None, "lr": lr, "batch_size": batch_size, "target_steps": target_steps, "epochs_tercapai": epoch, "threshold": threshold},
+            "durasi_detik": round(time.time() - t_mulai, 3),
+            "angka_utama_langkah_akhir": eval_akhir,
+            "diagnostik_per_langkah": diagnostik_per_langkah,
+            "catatan_metodologi": "ANGKA UTAMA = langkah terakhir. Metrik langkah 50/100/200/300 hanya DIAGNOSTIK.",
+        }
+        seed_json = output_dir / f"eksternal_g2_skenario_a_seed{seed}.json"
+        seed_json.write_text(json.dumps(seed_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        per_seed[str(seed)] = seed_payload
+
+    # Agregasi antar-seed pada angka utama (langkah akhir)
+    agregasi_per_adegan: Dict[str, Any] = {}
+    for sid in SCENES_G2_AKTIF:
+        samp_first = per_seed[str(seeds[0])]["angka_utama_langkah_akhir"]["per_adegan"][sid]
+        if samp_first["is_negatif"]:
+            fp_vals = [per_seed[str(s)]["angka_utama_langkah_akhir"]["per_adegan"][sid]["positif_palsu_px"] for s in seeds]
+            pct_vals = [per_seed[str(s)]["angka_utama_langkah_akhir"]["per_adegan"][sid]["persen_positif_palsu"] for s in seeds]
+            agregasi_per_adegan[sid] = {
+                "is_negatif": True,
+                "positif_palsu_px": _rangkum_seed_g2([float(x) for x in fp_vals]),
+                "persen_positif_palsu": _rangkum_seed_g2(pct_vals),
+                "iou": None,
+                "dice": None,
+            }
+        else:
+            agregasi_per_adegan[sid] = {"is_negatif": False}
+            for sk in ("skenario_i", "skenario_ii"):
+                agregasi_per_adegan[sid][sk] = {
+                    m: _rangkum_seed_g2([per_seed[str(s)]["angka_utama_langkah_akhir"]["per_adegan"][sid][sk][m] for s in seeds])
+                    for m in ("iou", "dice", "presisi", "recall")
+                }
+
+    agregasi_rata_positif: Dict[str, Any] = {}
+    for sk in ("skenario_i", "skenario_ii"):
+        agregasi_rata_positif[sk] = {
+            m: _rangkum_seed_g2([per_seed[str(s)]["angka_utama_langkah_akhir"]["rata_rata_positif"][sk][m] for s in seeds])
+            for m in ("iou", "dice", "presisi", "recall")
+        }
+
+    pembanding = None
+    lap_path = Path(laporan_pembanding) if laporan_pembanding else DEFAULT_LAPORAN_G2_V3
+    if lap_path.is_file():
+        pembanding = muat_pembanding_g2_dari_laporan(lap_path)
+
+    ringkasan = {
+        "mode": "latih_g1_semua_evaluasi_eksternal_g2",
+        "target_steps": target_steps,
+        "seeds": seeds,
+        "manifest_label_hash": expected_hash,
+        "catatan_sd": "SD (ddof=1) hanya mencerminkan variansi antar-seed, bukan variansi adegan.",
+        "agregasi_per_adegan": agregasi_per_adegan,
+        "agregasi_rata_positif": agregasi_rata_positif,
+        "pembanding_dari_laporan": pembanding,
+        "berkas_per_seed": [f"eksternal_g2_skenario_a_seed{s}.json" for s in seeds],
+    }
+    (output_dir / "eksternal_g2_ringkasan.json").write_text(json.dumps(ringkasan, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    # Tulis tabel Markdown ringkas
+    baris_md = [
+        "# Ringkasan Evaluasi Eksternal `dataset_g2_v3` (Skenario A G1 Semua, Langkah Akhir)",
+        "",
+        "| Adegan | Skenario A IoU (i) (mean ± SD) | Skenario A IoU (ii) (mean ± SD) | Otsu B01 (i) / (ii) | C2 argmax (i) / (ii) |",
+        "| :--- | :---: | :---: | :---: | :---: |",
+    ]
+    for sid in SCENES_G2_AKTIF:
+        ad = agregasi_per_adegan[sid]
+        ob1 = pembanding["Otsu B01"].get(sid, {}) if pembanding else {}
+        c2v = pembanding["C2 (argmax)"].get(sid, {}) if pembanding else {}
+        if ad["is_negatif"]:
+            fp_m = ad["positif_palsu_px"]
+            pc_m = ad["persen_positif_palsu"]
+            o_str = f"{ob1.get('positif_palsu_px', '-')} px ({ob1.get('persen_positif_palsu', '-')}%)" if ob1 else "-"
+            c_str = f"{c2v.get('positif_palsu_px', '-')} px ({c2v.get('persen_positif_palsu', '-')}%)" if c2v else "-"
+            baris_md.append(f"| `{sid}` *(negatif)* | FP: {fp_m['mean']:.1f} ± {fp_m['sd']:.1f} px ({pc_m['mean']:.2f}%) | FP: sama (IoU tak terdefinisi) | FP: {o_str} | FP: {c_str} |")
+        else:
+            s1, s2 = ad["skenario_i"]["iou"], ad["skenario_ii"]["iou"]
+            o_str = f"{ob1['skenario_i']['iou']:.4f} / {ob1['skenario_ii']['iou']:.4f}" if "skenario_i" in ob1 else "-"
+            c_str = f"{c2v['skenario_i']['iou']:.4f} / {c2v['skenario_ii']['iou']:.4f}" if "skenario_i" in c2v else "-"
+            baris_md.append(f"| `{sid}` | {s1['mean']:.4f} ± {s1['sd']:.4f} | {s2['mean']:.4f} ± {s2['sd']:.4f} | {o_str} | {c_str} |")
+    r1, r2 = agregasi_rata_positif["skenario_i"]["iou"], agregasi_rata_positif["skenario_ii"]["iou"]
+    ro = pembanding["Otsu B01"].get("rata_rata_positif", {}) if pembanding else {}
+    rc = pembanding["C2 (argmax)"].get("rata_rata_positif", {}) if pembanding else {}
+    ro_str = f"{ro['skenario_i']['iou']:.4f} / {ro['skenario_ii']['iou']:.4f}" if "skenario_i" in ro else "-"
+    rc_str = f"{rc['skenario_i']['iou']:.4f} / {rc['skenario_ii']['iou']:.4f}" if "skenario_i" in rc else "-"
+    baris_md.append(f"| **Rata-rata (2 positif)** | **{r1['mean']:.4f} ± {r1['sd']:.4f}** | **{r2['mean']:.4f} ± {r2['sd']:.4f}** | {ro_str} | {rc_str} |")
+    (output_dir / "eksternal_g2_tabel.md").write_text("\n".join(baris_md) + "\n", encoding="utf-8")
+
+    return ringkasan
