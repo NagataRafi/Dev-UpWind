@@ -14,7 +14,7 @@ flowchart TD
   D3 --> L2["Anotasi B, 3 adegan"]:::selesai
   L1 --> L3["Kesepakatan A vs B dihitung"]:::selesai
   L2 --> L3
-  L3 --> L4["Uji alas dan salinan poligon"]:::jalan
+  L3 --> L4["Uji alas dan salinan poligon"]:::selesai
   L3 --> LC["Label konsensus A dan B"]:::selesai
   LC --> LR["Registrasi PNG ke patch"]:::selesai
   LR --> LP["Label konsensus di patch"]:::selesai
@@ -22,17 +22,26 @@ flowchart TD
   L4 --> L5["Reviu independen, G2"]:::selesai
   HK --> L5
   N1["Tambah adegan, 22 kandidat"]:::jalan --> L6
+  N1 --> G2K["Kurasi G2 v3 dan dataset_g2_v3"]:::selesai
   L5 --> L6["Label pilot terkunci"]:::selesai
   L6 --> M1["Pilot Colab: dari nol, pralatih, zero-shot"]:::selesai
   S2 --> M1
   D3 --> M1
-  M1 --> M1b["Fase 1b: eksplorasi anggaran dan BN"]:::selesai --> M2["Model: ambang, RF, U-Net"]:::belum
+  M1 --> M1b["Fase 1b: eksplorasi anggaran dan BN"]:::selesai --> M2["Model: Otsu dan U-Net; RF tidak dikerjakan"]:::jalan
   M1 --> WMod["Tampilan hasil model terlatih di dasbor web (mode=model)"]:::selesai
-  M2 --> M3["Evaluasi leave-one-event-out"]:::belum
-  H1["Hotspot FIRMS"]:::belum --> H3
-  H2["Angin ERA5 atau Open-Meteo"]:::belum --> H3
+  M2 --> M3["Evaluasi leave-one-event-out"]:::selesai
+  S2 --> C2E["Evaluasi zero-shot C2 model rekan"]:::selesai
+  L6 --> C2E
+  G2K --> C2E
+  M1b --> EG2["Evaluasi eksternal Skenario A di G2"]:::selesai
+  G2K --> EG2
+  C2E --> EG2
+  H1["Hotspot FIRMS"]:::jalan --> H3
+  H2["Angin ERA5 atau Open-Meteo"]:::jalan --> H3
+  H1 --> API24["Pantau API 24 jam dan migrasi FIRMS"]:::selesai
+  H2 --> API24
   M3 --> H3["Peringkat titik panas hulu asap"]:::jalan
-  H3 --> W["Dashboard relawan"]:::belum
+  H3 --> W["Dashboard relawan"]:::jalan
   classDef selesai fill:#2e7d32,color:#fff
   classDef jalan fill:#f9a825,color:#000
   classDef belum fill:#9e9e9e,color:#000
@@ -50,7 +59,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-11-30 07:30 WIB | commit 5574bb9
+Terakhir diperbarui: 2026-12-16 08:07 WIB | commit b7df36d
 
 ---
 
@@ -82,8 +91,8 @@ Penganotasi B telah menyelesaikan delineasi poligon asap untuk 3 adegan pilot ya
 ### L3: Kesepakatan A vs B dihitung (`selesai`)
 Perhitungan kuantitatif metrik kesepakatan antara penganotasi A dan B telah diimplementasikan dalam skrip `eval/kesepakatan.py` dan dilaporkan secara komprehensif dalam `docs/laporan/2026-11-01_kesepakatan-A-vs-B.md` (cabang `laptop1/kesepakatan`, commit `2a40086` dan `09d36cf`), menghasilkan metrik IoU dasar (0,3354; 0,4685; 0,6557) dan sensitivitas pergeseran $[-12, 12]$.
 
-### L4: Uji alas dan salinan poligon (`jalan`)
-Investigasi akar masalah disparitas anotasi dan potensi anomali alas citra sedang berjalan aktif di cabang `laptop1/kesepakatan` (commit `09d36cf`): telah dihasilkan panel overlay visual 3x3 dan overlay AB di `D:\upwind_data\anotasi_pilot\kesepakatan\`, analisis matriks luminans dan suhu terang terhadap ketiga citra `rgb.png` historis, pengujian pergeseran piksel integer, serta pelaporan tumpang tindih tinggi (IoU antar-adegan 0,5251 pada A dan 0,6763 pada B) antara adegan 14 Sep dan 23 Okt yang masih dalam tahap pembuktian penyebabnya.
+### L4: Uji alas dan salinan poligon (`selesai`)
+Reviu kesepakatan penganotasi A vs B (`docs/laporan/2026-11-01_kesepakatan-A-vs-B.md`), registrasi spasial affine P ke N (`eval/registrasi_label.py`, `docs/laporan/2026-11-07_registrasi-label.md`), dan reviu independen gerbang G2 (`docs/laporan/2026-11-07_reviu-g1-label-pilot.md`) telah selesai serta digabungkan ke `origin/main` sebelum penguncian label pilot (`L6`). Catatan terbuka mengenai kemiripan spasial 14 Sep vs 23 Okt terdokumentasi eksplisit dalam laporan kesepakatan dan G1 sehingga tahap investigasi ini selesai ditutup pada fase G1.
 
 ### LC: Label konsensus A dan B (`selesai`)
 Penyusunan label konsensus biner-teranotasi dengan partisi 3-kelas (1: asap pasti, 255: ragu, 0: bukan asap) diimplementasikan pada skrip [`eval/konsensus.py`](file:///c:/Users/ADMIN/labelpatch/eval/konsensus.py) dan diuji secara analitik di [`eval/test_konsensus.py`](file:///c:/Users/ADMIN/labelpatch/eval/test_konsensus.py). Hasil label 3 adegan pilot disimpan di `D:\upwind_data\anotasi_pilot\konsensus\` beserta laporan metodologi dan batasannya di [`docs/laporan/2026-11-02_label-konsensus.md`](file:///c:/Users/ADMIN/labelpatch/docs/laporan/2026-11-02_label-konsensus.md), serta telah digabungkan ke cabang utama `origin/main` via PR #12 (commit `1347e9a`).
@@ -113,8 +122,35 @@ Fase eksploratori penyelidikan dampak pembesaran anggaran langkah gradien (100 d
 ### WMod: Tampilan hasil model terlatih di dasbor web (?mode=model) (`selesai`)
 Pengembangan mode inspeksi hasil model terlatih pada antarmuka web Upwind (`?mode=model` atau tab utama "Hasil Model (data nyata, adegan historis)"). Menampilkan hasil inferensi 18 run model pilot U-Net ResNet18 (skenario A dan B, 3 adegan LOEO Kalteng, 3 seed) pada kisi mosaik kanonikal $460 \times 640$ dengan verifikasi gerbang reproduksi IoU ($|\Delta \text{IoU}| \le 1\times 10^{-3}$), 4 lapisan overlay interaktif, kartu metrik komparatif baseline univariat, spanduk permanen kewaspadaan, serta penambahan bagian baru Galeri Anotasi dan Prediksi (panel 6 citra per adegan berskala sama dan grid 18 patch lengkap p00-p05). Status diubah menjadi `selesai` (hijau) pasca-merge PR #40 dan PR #41.
 
+### M2: Model: Otsu dan U-Net; RF tidak dikerjakan (`jalan`)
+Model ambang univariat **Otsu (B01/B03)** (`eval/histogram_kelas.py`) dan model **U-Net ResNet18 3-kanal** (`pilot/model.py`, `pilot/latih.py`, `pilot/fase1b.py`) telah dibangun dan dievaluasi. Sebaliknya, model pembanding **Random Forest (`model/baseline_rf.py`)** serta variasi 15-kanal (`model/unet_multi.py`, `model/segformer.py`) **tidak dikerjakan** (`0` berkas di `pipeline/`, `eval/`, `pilot/`, `web/`; berstatus `BELUM ADA` di `docs/Pelajari.md`). Status diubah menjadi `jalan` karena komponen ambang dan U-Net 3-kanal sudah berjalan namun lingkup RF dan model multi-temporal belum lengkap.
+
+### M3: Evaluasi leave-one-event-out (`selesai`)
+Evaluasi *Leave-One-Event-Out* (LOEO) 3 adegan Kalimantan Tengah telah selesai dijalankan pada pilot (`docs/laporan/2026-11-10_pilot-hasil.md`), Fase 1b E1–E4 (`eval/analisis_fase1b.py`, `eval/analisis_e4.py`, `eval/ringkasan_fase1_1b.py`, `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`), serta kurva belajar multi-seed (`pilot/plot_kurva.py`). Tes integritas pemisahan kejadian `eval/test_split_integrity.py` juga lulus.
+
+### H1: Hotspot FIRMS (`jalan`)
+Pengambilan titik panas NASA FIRMS telah dimigrasikan dari `VIIRS_SNPP_NRT` ke `VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT` pada `pipeline/unduh_hotspot_firms.py` (mendukung pemilihan sumber berbasis tanggal, `cek_ketersediaan_firms`, `gabung_hotspot_multisat` tanpa deduplikasi, serta 3 tes offline di `eval/test_unduh_hotspot_firms.py`), serta dipantau selama 24 jam lewat `tools/uji_api/` (`96/96` panggilan lulus). Belum tersambung langsung ke modul pemeringkatan `pipeline/smoke_to_source.py` maupun dasbor operasional live.
+
+### H2: Angin ERA5 atau Open-Meteo (`jalan`)
+Konvensi vektor angin `wind_direction_10m` Open-Meteo telah diverifikasi dari kode sumber resmi `Meteorology.swift` (`docs/DAFTAR_API.md`, `docs/DESAIN_TITIK_PANAS_HULU.md`) dan dipantau berkala via `tools/uji_api/pantau_api.py` (`94/96` panggilan sukses dalam 24 jam). Sumber historis ERA5/ERA5-Land masih berbentuk spesifikasi desain (belum diunduh otomatis atau disambungkan ke `pipeline/smoke_to_source.py`).
+
 ### H3: Peringkat titik panas hulu asap (`jalan`)
-Rancangan spesifikasi teknis dan metodologi pemeringkatan titik panas hulu asap (*smoke-to-source*) telah disusun dalam dokumen desain [`docs/DESAIN_TITIK_PANAS_HULU.md`](file:///c:/Users/ADMIN/upwind_desain_titik_panas_wt/docs/DESAIN_TITIK_PANAS_HULU.md). Dokumen mencakup penetapan pengguna sasaran dan batasan klaim (bukan prediksi penjalaran api), spesifikasi sumber masukan (NASA FIRMS VIIRS/MODIS NRT, Open-Meteo CC BY 4.0, ERA5/ERA5-Land reanalisis, mask model Himawari), konversi konvensi vektor angin meteorologi ke gerak kisi, formula skor heuristik dan tabel parameter belum terkalibrasi, rencana evaluasi jujur 3 adegan pilot Kalteng terhadap dua baseline pembanding, keterbatasan operasional, serta pemetaan antarmuka kontrak data `RankedSource`/`Hotspot`/`WindSample` di `web/src/types.ts`. Status diubah menjadi `jalan` (kuning) untuk menandai fase perancangan aktif sebelum implementasi algoritma heuristik pada Fase P4.
+Rancangan spesifikasi teknis dan metodologi pemeringkatan titik panas hulu asap (*smoke-to-source*) telah disusun dalam dokumen desain [`docs/DESAIN_TITIK_PANAS_HULU.md`](DESAIN_TITIK_PANAS_HULU.md) dan tipe antarmuka `RankedSource`/`Hotspot`/`WindSample` tersedia di `web/src/types.ts`, sedangkan `web/src/components/UpwindPanel.tsx` baru menampilkan data tiruan (`?mode=mock`, `is_mock: true`). Kode implementasi Python `pipeline/smoke_to_source.py` dan evaluasi retrospektif `eval/eval_hulu_asap.py` **belum ada** di repositori.
+
+### W: Dashboard relawan (`jalan`)
+Antarmuka web React (`web/src/App.tsx` beserta 14 komponen di `web/src/components/`) telah aktif melayani dua mode: mode bawaan **Hasil Model (`?mode=model`)** yang menampilkan prediksi U-Net nyata 3 adegan pilot (`WMod` `selesai`), serta mode operasional **`?mode=mock`** yang masih menggunakan bundel data tiruan (`is_mock: true` dengan spanduk peringatan `StatusBanner.tsx`). Alur *end-to-end* operasional *real-time* dari satelit + FIRMS + Open-Meteo ke dasbor relawan belum tersambung.
 
 ### N1: Tambah adegan, 22 kandidat (`jalan`)
-Tahap seleksi 6 adegan baru (3 Kalimantan Tengah: `kalteng_2023-10-02`, `kalteng_2019-10-04`, `kalteng_2019-10-18`; 3 Riau: `riau_2019-08-12`, `riau_2019-08-10`, `riau_2019-01-17`) dari 22 kandidat pada `docs/kandidat_hari_asap.md` telah dilaporkan dalam `docs/laporan/seleksi_adegan_baru.md` beserta verifikasi listing/HEAD AWS S3 dan perhitungan SZA terprogram. Belum dilakukan pengunduhan berkas maupun pembuatan dataset/anotasi (menunggu persetujuan pemilik dan inspeksi Worldview).
+Dari 22 kandidat pada `docs/kandidat_hari_asap.md`, 6 adegan terseleksi di `docs/laporan/seleksi_adegan_baru.md` dan 4 adegan Gelombang 2 telah diunduh serta direktifikasi via `pipeline/navigasi_ahi.py` (`dataset_p3c_fisik_v1`, 56 *patch*), kemudian dianotasi A & B (`anotasi_gelombang2_v2` dan `v3`). Sebanyak 18 kandidat sisanya belum diolah, dan `riau_2019-08-12` dikecualikan pada `v3` berdasarkan pemeriksaan citra.
+
+### API24: Pantau API 24 jam dan migrasi FIRMS (`selesai`)
+Audit daftar API (`docs/DAFTAR_API.md`), alat uji & pantau berkala (`tools/uji_api/uji_api.py`, `pantau_api.py`, `ringkas_pantau.py`), ringkasan pemantauan 24 jam (`docs/laporan/2026-12-08_ringkasan-pantau-api.md`), serta migrasi `pipeline/unduh_hotspot_firms.py` ke NOAA-20/NOAA-21 telah selesai dan tergabung ke `main`.
+
+### G2K: Kurasi G2 v3 dan dataset_g2_v3 (`selesai`)
+Validasi kesepakatan G2 `v2`, diagnosis ketidaksepakatan, kurasi paket `v3` (pembersihan fitur `ragu=1` raksasa idx 2 pada `kalteng_2019-09-24` dan pengecualian `riau_2019-08-12` di `eval/daftar_pengecualian_g2.json`), penyelarasan `eval/kesepakatan_anotasi.py`, serta pembangunan 18 *patch* `dataset_g2_v3` dari raster terkoreksi `dataset_p3c_fisik_v1` telah selesai (`docs/laporan/2026-12-12_kurasi-anotasi-g2.md`, `docs/laporan/2026-12-12_dataset-g2-v3.md`).
+
+### C2E: Evaluasi zero-shot C2 model rekan (`selesai`)
+Evaluasi *zero-shot* model `smp.Unet` (`efficientnet-b4`, 4 kelas, pralatih SmokeViz) dijalankan tanpa pelatihan ulang lewat `eval/evaluasi_c2.py` pada 18 *patch* Gelombang 1 (`docs/laporan/2026-12-11_c2-model-rekan.md`) dan kemudian pada `dataset_g2_v3` (`docs/laporan/2026-12-12_dataset-g2-v3.md`), berdampingan dengan *baseline* Otsu B01/B03.
+
+### EG2: Evaluasi eksternal Skenario A di G2 (`selesai`)
+Mode latih seluruh 18 *patch* Gelombang 1 (300 langkah, 3 *seed*) dan evaluasi eksternal pada `dataset_g2_v3` ditambahkan pada `pilot/latih.py` dan `pilot/eval_eksternal_g2_kaggle.ipynb`, lalu hasil eksekusi Kaggle pengguna didokumentasikan secara jujur pada `docs/laporan/2026-12-15_hasil-eksternal-g2.md` (rata-rata 2 positif IoU ≤ 0,12 untuk A, Otsu B01, dan C2; positif palsu 20–30% pada `kalteng_2019-10-18`).
