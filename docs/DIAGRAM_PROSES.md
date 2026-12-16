@@ -59,7 +59,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-12-16 08:07 WIB | commit b7df36d
+Terakhir diperbarui: 2026-12-16 09:27 WIB | commit 81ae0be
 
 ---
 
@@ -129,13 +129,13 @@ Model ambang univariat **Otsu (B01/B03)** (`eval/histogram_kelas.py`) dan model 
 Evaluasi *Leave-One-Event-Out* (LOEO) 3 adegan Kalimantan Tengah telah selesai dijalankan pada pilot (`docs/laporan/2026-11-10_pilot-hasil.md`), Fase 1b E1–E4 (`eval/analisis_fase1b.py`, `eval/analisis_e4.py`, `eval/ringkasan_fase1_1b.py`, `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`), serta kurva belajar multi-seed (`pilot/plot_kurva.py`). Tes integritas pemisahan kejadian `eval/test_split_integrity.py` juga lulus.
 
 ### H1: Hotspot FIRMS (`jalan`)
-Pengambilan titik panas NASA FIRMS telah dimigrasikan dari `VIIRS_SNPP_NRT` ke `VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT` pada `pipeline/unduh_hotspot_firms.py` (mendukung pemilihan sumber berbasis tanggal, `cek_ketersediaan_firms`, `gabung_hotspot_multisat` tanpa deduplikasi, serta 3 tes offline di `eval/test_unduh_hotspot_firms.py`), serta dipantau selama 24 jam lewat `tools/uji_api/` (`96/96` panggilan lulus). Belum tersambung langsung ke modul pemeringkatan `pipeline/smoke_to_source.py` maupun dasbor operasional live.
+Pengambilan titik panas NASA FIRMS telah dimigrasikan dari `VIIRS_SNPP_NRT` ke `VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT` pada `pipeline/unduh_hotspot_firms.py` (mendukung pemilihan sumber berbasis tanggal, `cek_ketersediaan_firms`, `gabung_hotspot_multisat` tanpa deduplikasi, serta 3 tes offline di `eval/test_unduh_hotspot_firms.py`), serta dipantau selama 24 jam lewat `tools/uji_api/` (`96/96` panggilan lulus). Data cache `VIIRS_SNPP_SP` kini sudah dipakai oleh studi kasus kualitatif `eval/studi_kasus_hulu.py`, namun pemanggilan live untuk alur operasional dasbor masih belum aktif.
 
 ### H2: Angin ERA5 atau Open-Meteo (`jalan`)
-Konvensi vektor angin `wind_direction_10m` Open-Meteo telah diverifikasi dari kode sumber resmi `Meteorology.swift` (`docs/DAFTAR_API.md`, `docs/DESAIN_TITIK_PANAS_HULU.md`) dan dipantau berkala via `tools/uji_api/pantau_api.py` (`94/96` panggilan sukses dalam 24 jam). Sumber historis ERA5/ERA5-Land masih berbentuk spesifikasi desain (belum diunduh otomatis atau disambungkan ke `pipeline/smoke_to_source.py`).
+Konvensi vektor angin `wind_direction_10m` Open-Meteo telah diverifikasi dari kode sumber resmi `Meteorology.swift` (`docs/DAFTAR_API.md`, `docs/DESAIN_TITIK_PANAS_HULU.md`) dan dipantau berkala via `tools/uji_api/pantau_api.py` (`94/96` panggilan sukses dalam 24 jam). Endpoint Open-Meteo Archive (`/v1/archive`) kini terverifikasi dan digunakan langsung pada studi kasus `eval/studi_kasus_hulu.py` (`kalteng_2019-09-24` & `kalteng_2023-10-02`), sedangkan integrasi operasional live maupun arsip ERA5 masih belum disambungkan.
 
 ### H3: Peringkat titik panas hulu asap (`jalan`)
-Rancangan spesifikasi teknis dan metodologi pemeringkatan titik panas hulu asap (*smoke-to-source*) telah disusun dalam dokumen desain [`docs/DESAIN_TITIK_PANAS_HULU.md`](DESAIN_TITIK_PANAS_HULU.md) dan tipe antarmuka `RankedSource`/`Hotspot`/`WindSample` tersedia di `web/src/types.ts`, sedangkan `web/src/components/UpwindPanel.tsx` baru menampilkan data tiruan (`?mode=mock`, `is_mock: true`). Kode implementasi Python `pipeline/smoke_to_source.py` dan evaluasi retrospektif `eval/eval_hulu_asap.py` **belum ada** di repositori.
+Modul inti murni [`pipeline/smoke_to_source.py`](../pipeline/smoke_to_source.py) telah diimplementasikan (geodesik WGS84, ekstraksi `tepi_hulu` & sentroid, filter waktu/sudut/jarak, skor terkunci eksperimental, dan pembangun JSON skema `RankedSource`), teruji lewat 7 tes sintetis *offline* (`eval/test_smoke_to_source.py`), dan dijalankan sebagai studi kasus kualitatif pada dua adegan positif `dataset_g2_v3` ([`docs/laporan/2026-12-16_studi-kasus-hulu.md`](laporan/2026-12-16_studi-kasus-hulu.md), keluaran ringkas di `web/public/hulu/studi_kasus_g2.json`). Status tetap `jalan` karena evaluasi kuantitatif terhadap *ground truth* / *baseline* (`eval/eval_hulu_asap.py`) dan operasional live belum dikerjakan.
 
 ### W: Dashboard relawan (`jalan`)
 Antarmuka web React (`web/src/App.tsx` beserta 14 komponen di `web/src/components/`) telah aktif melayani dua mode: mode bawaan **Hasil Model (`?mode=model`)** yang menampilkan prediksi U-Net nyata 3 adegan pilot (`WMod` `selesai`), serta mode operasional **`?mode=mock`** yang masih menggunakan bundel data tiruan (`is_mock: true` dengan spanduk peringatan `StatusBanner.tsx`). Alur *end-to-end* operasional *real-time* dari satelit + FIRMS + Open-Meteo ke dasbor relawan belum tersambung.
