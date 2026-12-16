@@ -68,7 +68,7 @@ Seluruh pekerjaan resmi berada di repositori lokal `upwind_proj` (dan *worktree*
 | `pipeline/unduh_himawari_fm1.py` | Skrip pengunduh berkas uji kelayakan asap FM-1 dari repositori AWS Open Data. | **ADA** |
 | `pipeline/unduh_hotspot_firms.py` | Mengunduh data titik panas sensor VIIRS dari NASA FIRMS API dan memetakan ke skema kontrak data Upwind. | **ADA** |
 | `pipeline/unduh_pilot_8_adegan.py` | Mengunduh 135 berkas data Himawari-8 & Himawari-9 untuk 8 adegan pilot dengan multithreading dan resume unduhan. | **ADA** |
-| `pipeline/smoke_to_source.py` | Modul estimasi vektor gerak asap, proyeksi kerucut hulu, dan perangkingan titik panas pemicu asap (FR-S). | **BELUM ADA** |
+| `pipeline/smoke_to_source.py` | Modul inti murni pemeringkatan titik panas hulu asap eksperimental (WGS84 Vincenty, tepi hulu, filter waktu/sudut/jarak, skor terkunci) beserta studi kasus kualitatif G2 (`eval/studi_kasus_hulu.py`). | **ADA** |
 | `eval/test_split_integrity.py` | Menguji aturan bahwa pembagian set latih dan set uji wajib dipisah per kejadian ($\le 3$ hari) untuk mencegah kebocoran data. | **ADA** |
 | `eval/uji_dataset_p3a.py` | Memvalidasi dimensi tumpukan fitur (15, 256, 256), tipe data `float32`, dan statistik awan pada dataset P3a. | **ADA** |
 | `pilot/latih.py`, `pilot/model.py`, `pilot/dataset.py` | Pelatihan & evaluasi pilot U-Net ResNet18 3-kanal RGB (Skenario A/B/C, 3 fold LOEO × 3 seed). | **ADA** |
@@ -92,7 +92,7 @@ Ringkasan capaian terverifikasi dari `Changelog.md`, `docs/DIAGRAM_PROSES.md`, d
 - **P2 (Pipeline Data Asli):** Pembacaan biner HSD (`pipeline/hsd_header.py`), kalibrasi radiometrik (`pipeline/olah_himawari_fm1.py`), pengunduhan 8 adegan pilot (`pipeline/unduh_pilot_8_adegan.py`), pembuatan dataset fisik murni 15 kanal `dataset_p3a_fisik_v3` (`pipeline/pembuat_dataset.py`), dan verifikasi NASA FIRMS (`pipeline/unduh_hotspot_firms.py`).
 - **P3a–P3b (Anotasi, Konsensus, & Registrasi):** Anotasi A dan B pada 3 adegan Kalimantan Tengah, pengukuran kesepakatan (`eval/kesepakatan.py`), label konsensus 4-kelas (`eval/konsensus.py`), registrasi affine (`eval/registrasi_label.py`), histogram & baseline Otsu (`eval/histogram_kelas.py`), serta analisis sensitivitas rasterisasi R0 vs R1 (`eval/analisis_rasterisasi.py`). Label pilot dikunci via reviu independen G2.
 - **Pilot Fase 1 & Fase 1b (`pilot/`):** Pelatihan dan evaluasi U-Net ResNet18 (`encoder_weights=None`) pada 3 lipatan LOEO × 3 seed (Skenario A, B, C), eksperimen eksploratori E0–E4 (`pilot/fase1b.py`), serta pencatatan & visualisasi kurva belajar (`pilot/plot_kurva.py`, `docs/KURVA_BELAJAR.md`).
-- **P4 (Desain Smoke-to-Source):** Spesifikasi teknis dan metodologi pemeringkatan hulu asap selesai dirancang di `docs/DESAIN_TITIK_PANAS_HULU.md` (implementasi kode `pipeline/smoke_to_source.py` belum dikerjakan).
+- **P4 (Inti Smoke-to-Source & Studi Kasus Kualitatif):** Spesifikasi teknis di `docs/DESAIN_TITIK_PANAS_HULU.md` dilengkapi modul inti murni `pipeline/smoke_to_source.py`, 7 uji *offline* `eval/test_smoke_to_source.py`, serta studi kasus kualitatif 2 adegan G2 v3 (`eval/studi_kasus_hulu.py`, `docs/laporan/2026-12-16_studi-kasus-hulu.md`); evaluasi kuantitatif `eval/eval_hulu_asap.py` belum dikerjakan.
 - **P5 (Mode Hasil Model di Web):** Dasbor mode `?mode=model` (`web/src/`) menampilkan 18 run model pilot (`pipeline/inferensi_hasil_dasbor.py`) dan Galeri Anotasi & Prediksi (`pipeline/galeri_hasil_dasbor.py`) tanpa bergantung CDN eksternal untuk CSS/JS Leaflet & Tailwind.
 
 ---
@@ -527,6 +527,7 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `pipeline/galeri_hasil_dasbor.py` | `hasilkan_galeri_semua(out_base)` | `Path` | `dict` indeks galeri | Menulis PNG & `index_galeri.json` |
 | `pipeline/navigasi_ahi.py` | `latlon_ke_col_line(info, lat, lon)`, `col_line_ke_latlon(info, col, line)`, `resampel_ke_grid(info, plane, bbox, grid_shape, metode="bilinear")`, `penjaga_grid_rektifikasi(info, grid_shape, bbox, ambang_deg=0.01, label="")` | `dict`, `ndarray`/koordinat, `tuple` | `(col, line, valid)` / `(lat, lon, valid)` / `ndarray` / `dict` | Tidak ada (NumPy murni) |
 | `pipeline/gelombang2.py` | `siapkan_paket_anotasi_wilayah(sc, out_root)`, `jalankan_gelombang2()`, `main()` | `dict`, `Path` | `dict` / `Path` | Unduh 4 adegan, bangun `dataset_p3b_fisik_v1` & paket QGIS A/B |
+| `pipeline/smoke_to_source.py` | `arah_gerak_asap_deg`, `selisih_sudut_deg`, `jarak_dan_bearing_wgs84`, `ekstrak_titik_asap_dari_topeng`, `ekstrak_titik_asap_dari_geojson`, `cari_tepi_hulu`, `parse_waktu_firms_utc`, `peringkat_hotspot_hulu`, `bangun_json_dasbor_hulu` | topeng/GeoJSON, hotspot, angin km/h & arah asal | `float` / `tuple` / `dict` (`RankedSource`) | Tidak ada (fungsi murni tanpa jaringan) |
 
 #### Modul `eval/`
 
@@ -604,6 +605,7 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `eval/analisis_e4.py` | `hitung_sha256`, `hitung_mean_std`, `verifikasi_keutuhan_pra_e4`, `muat_data_pilot`, `tentukan_status_fraksi`, `analisis_18_run_e4`, `buat_tabel_18_run`, `buat_tabel_ringkasan_per_fold`, `buat_tabel_fraksi_prediksi`, `buat_tabel_perbandingan_fraksi`, `buat_tabel_pembanding_baseline`, `buat_tabel_e4_vs_e1_b_fold1`, `main()` | parameter manifest E4 & pilot | `dict` / `str` / `None` | Verifikasi integritas & tulis tabel |
 | `eval/ringkasan_fase1_1b.py` | `hitung_mean_std`, `muat_data_lengkap`, `buat_tabel_hasil_utama`, `buat_tabel_e0`, `buat_tabel_e1`, `buat_tabel_e2`, `buat_tabel_e3`, `buat_tabel_e4`, `buat_tabel_kesepakatan`, `buat_tabel_sensitivitas_rasterisasi`, `buat_tabel_pernyataan`, `buat_dokumen_lengkap`, `simpan_laporan`, `main()` | `Path` dir pilot & fase1b | `str` / `None` | Menulis laporan ringkasan |
 | `eval/evaluasi_c2.py` | `muat_checkpoint_aman`, `bangun_dan_muat_model_c2`, `konversi_logit_ke_varian_c2`, `evaluasi_c2_pada_kalteng`, `main()` | `Path`, `dict`, `ndarray`, `Module` | `dict` / `int` | Evaluasi *zero-shot* C2 & tulis JSON lokal |
+| `eval/studi_kasus_hulu.py` | `muat_topeng_konsensus_g2`, `muat_hotspot_cache_csv`, `ambil_angin_open_meteo_archive`, `jalankan_studi_kasus_hulu`, `main()` | `Path`, `str`, koordinat sentroid | `ndarray` / `list` / `dict` / `int` | Panggil Open-Meteo Archive, tulis JSON/PNG lokal & `web/public/hulu/studi_kasus_g2.json` |
 | `eval/analisis_flagged.py` | `check_flagged()` | - | `None` | Audit berkas flagged |
 | `eval/cari_kosong.py` | `cari_potongan_kosong()` | - | `None` | Cek patch kosong |
 | `eval/siapkan_purge.py` | `siapkan_referensi_dan_manifest()` | - | `None` | Menulis manifest purge |

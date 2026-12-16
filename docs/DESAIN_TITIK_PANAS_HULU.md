@@ -134,3 +134,20 @@ Rancangan modul *Smoke-to-Source* mematuhi sepenuhnya skema tipe TypeScript pada
 | `RankedSourceFactors` | `distance_to_upwind_edge_km`, `angle_difference_deg`, `hotspot_confidence`, `peat_factor` | Rincian komponen penilaian ($d_i, \Delta \theta_i, c_i, p_i$) untuk transparansi dasbor. |
 
 *Konfirmasi Kontrak:* Seluruh struktur JSON dan bidang antarmuka di atas adalah 100% konsisten dengan `docs/KONTRAK_DATA.md` Bagian 3.4 dan `web/src/types.ts` baris 56–73. Tidak ada usulan perubahan bidang kontrak data yang diajukan. **[Usulan desain]**
+
+---
+
+## 7. Implementasi dan Keterbatasan (`[Usulan desain]` / `[Asumsi]`)
+
+Implementasi inti murni (tanpa jaringan) ditambahkan pada [`pipeline/smoke_to_source.py`](../pipeline/smoke_to_source.py) beserta uji sintetis *offline* pada [`eval/test_smoke_to_source.py`](../eval/test_smoke_to_source.py) dan studi kasus kualitatif pada [`docs/laporan/2026-12-16_studi-kasus-hulu.md`](laporan/2026-12-16_studi-kasus-hulu.md). Bagian rancangan awal 1–6 di atas dipertahankan apa adanya sebagai acuan historis desain.
+
+### 7.1 Definisi Eksplisit yang Mengunci Celah Desain (`[Asumsi]`)
+- **Titik acuan geometris (`tepi_hulu` & `sentroid`):** Dari topeng biner grid $0{,}01^\circ$ atau GeoJSON, sentroid area asap dan titik `tepi_hulu` (titik tepi dengan proyeksi maksimum searah ASAL angin) diekstrak secara deterministik; jarak dan *bearing* diukur dari `tepi_hulu` ke hotspot memakai elipsoid **WGS84 (*Vincenty inverse*)**.
+- **Batas jarak dinamis ($d_{\max}$):** Menggantikan angka statis awal `20 km` pada studi kasus, modul memakai $d_{\max} = \max(0,\ v_{\text{angin\_km/h}}) \times T$ dengan $T = 12\text{ jam}$ dan $\Delta\theta = \pm 45^\circ$. Apabila $v = 0\text{ km/h}$, seluruh kandidat ditolak (`d_maks = 0`).
+- **Jendela waktu & skor multiplikatif terkunci:** Rentang `±12 jam UTC` terhadap waktu citra; skor kandidat lolos dihitung sebagai $(\text{FRP}/\text{FRP}_{\max}) \times \cos(\Delta\theta_i) \times \exp(-d_i / d_{\text{skala}})$ dengan $d_{\text{skala}} = 20\text{ km}$. Seluruh parameter dikunci di `PARAMETER_HULU_DEFAULT` tanpa penyetelan pada data studi kasus.
+- **Lapisan gambut (`is_peat`):** Karena berkas peta gambut belum terverifikasi di repositori, `peat_factor` disetel `1.0` (`is_peat = False`) pada studi kasus G2.
+
+### 7.2 Keterbatasan Implementasi Saat Ini
+1. **Belum ada evaluasi kuantitatif *ground truth* / *baseline* pembanding:** Modul `eval/eval_hulu_asap.py` (MRR/Hit@K terhadap parut luka bakar Sentinel-2/Landsat-8 serta *baseline* jarak terdekat dan acak) belum diimplementasikan.
+2. **Studi kasus baru 2 adegan Kalteng (`dataset_g2_v3`):** Menghasilkan peringkat kandidat kualitatif tanpa klaim akurasi atau atribusi kausal (`kalteng_2019-09-24`: `22` kandidat; `kalteng_2023-10-02`: `6` kandidat).
+3. **Sensitivitas titik `tepi_hulu` tunggal pada gumpalan terpencar & keterbatasan angin 10 m / VIIRS ~2 lintasan per hari** tetap berlaku sebagaimana dirinci pada laporan studi kasus.
