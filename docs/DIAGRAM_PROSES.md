@@ -59,7 +59,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-12-16 10:15 WIB | commit 234f965
+Terakhir diperbarui: 2026-12-16 14:10 WIB | commit 0cd2ff5
 
 ---
 
@@ -138,7 +138,7 @@ Konvensi vektor angin `wind_direction_10m` Open-Meteo telah diverifikasi dari ko
 Modul inti murni [`pipeline/smoke_to_source.py`](../pipeline/smoke_to_source.py) telah diimplementasikan (geodesik WGS84, ekstraksi `tepi_hulu` & sentroid, filter waktu/sudut/jarak, skor terkunci eksperimental, dan pembangun JSON skema `RankedSource`), teruji lewat 7 tes sintetis *offline* (`eval/test_smoke_to_source.py`), dijalankan pada dua adegan positif `dataset_g2_v3` ([`docs/laporan/2026-12-16_studi-kasus-hulu.md`](laporan/2026-12-16_studi-kasus-hulu.md)), diuji sensitivitasnya via [`eval/sensitivitas_hulu.py`](../eval/sensitivitas_hulu.py) ([`docs/laporan/2026-12-16_sensitivitas-hulu.md`](laporan/2026-12-16_sensitivitas-hulu.md): tidak stabil terhadap batas keras), serta dihubungkan ke alur satu-kali [`pipeline/jalankan_terkini.py`](../pipeline/jalankan_terkini.py). Status tetap `jalan` karena evaluasi kuantitatif terhadap *ground truth* *burn scars* (`eval/eval_hulu_asap.py`) belum dikerjakan.
 
 ### W: Dashboard relawan (`jalan`)
-Antarmuka web React (`web/src/App.tsx` beserta 14 komponen di `web/src/components/`) melayani tiga mode: mode bawaan **Hasil Model (`?mode=model`)** (`WMod` `selesai`), mode eksperimental **Hulu Asap (`?mode=hulu` & `?mode=hulu&sumber=terkini`)** (studi kasus statis `studi_kasus_g2.json` maupun JSON satu-kali eksperimental `terkini.json` dengan Otsu B01 tak tervalidasi, teruji build `npm run build` dan 6 grup asersi `web/tests/test_hulu_render.tsx`), serta mode **Rancangan Operasional (`?mode=mock`, `is_mock: true`)**. Status tetap `jalan` karena dasbor belum menjadi sistem pemantauan operasional berkelanjutan untuk relawan.
+Antarmuka web React (`web/src/App.tsx` beserta 14 komponen di `web/src/components/`) memiliki empat tab (`Hulu Asap Terkini (eksperimental)`, `Hasil Model (data nyata, adegan historis)`, `Hulu Asap (eksperimental)`, dan `Rancangan Operasional (data contoh)`). Tanpa parameter `?mode=`, rute awal `resolveInitialRoute` membuka `?mode=hulu&sumber=terkini` bila `/hulu/terkini.json` ada dan valid, atau jatuh ke mode `model` (bukan `mock`), tanpa mencampurkan angka `mock` ke mode `terkini`/`model`, dan dilengkapi peringatan `data usang` (`> 24 jam`), `kemungkinan besar awan; topeng belum tervalidasi` (`> 10%`), status komponen, serta uji render `web/tests/test_hulu_render.tsx` (`10` grup asersi) + `npm run build` lulus. Status tetap `jalan` karena topeng terkini masih Otsu B01 tak tervalidasi dan belum merupakan layanan operasional berkelanjutan.
 
 ### N1: Tambah adegan, 22 kandidat (`jalan`)
 Dari 22 kandidat pada `docs/kandidat_hari_asap.md`, 6 adegan terseleksi di `docs/laporan/seleksi_adegan_baru.md` dan 4 adegan Gelombang 2 telah diunduh serta direktifikasi via `pipeline/navigasi_ahi.py` (`dataset_p3c_fisik_v1`, 56 *patch*), kemudian dianotasi A & B (`anotasi_gelombang2_v2` dan `v3`). Sebanyak 18 kandidat sisanya belum diolah, dan `riau_2019-08-12` dikecualikan pada `v3` berdasarkan pemeriksaan citra.

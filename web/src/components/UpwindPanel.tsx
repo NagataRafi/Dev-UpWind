@@ -10,6 +10,7 @@ interface UpwindPanelProps {
   isOpenMobile: boolean;
   onToggleMobile: () => void;
   scoreLabel?: string;
+  emptyMessage?: string;
 }
 
 export const UpwindPanel: React.FC<UpwindPanelProps> = ({
@@ -19,7 +20,8 @@ export const UpwindPanel: React.FC<UpwindPanelProps> = ({
   onSelectHotspot,
   isOpenMobile,
   onToggleMobile,
-  scoreLabel = 'Skor contoh:'
+  scoreLabel = 'Skor contoh:',
+  emptyMessage = 'Tidak ada titik panas aktif di sektor hulu untuk bingkai ini.'
 }) => {
   // Map hotspot ID ke objek hotspot untuk cepat mengambil FRP dan is_peat
   const hotspotMap = new Map(hotspots.map((h) => [h.id, h]));
@@ -69,7 +71,7 @@ export const UpwindPanel: React.FC<UpwindPanelProps> = ({
         {rankedSources.length === 0 ? (
           <div className="p-4 text-center text-slate-400 text-xs">
             <AlertCircle className="w-6 h-6 mx-auto mb-1.5 text-slate-500" />
-            <p>Tidak ada titik panas aktif di sektor hulu untuk bingkai ini.</p>
+            <p>{emptyMessage}</p>
           </div>
         ) : (
           rankedSources.map((item) => {
