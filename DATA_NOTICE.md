@@ -1,15 +1,15 @@
 # Pemberitahuan Data dan Lisensi Pihak Ketiga (`DATA_NOTICE.md`)
 
-> **English Summary:** This repository contains **code and documentation only**, licensed under the [MIT License](LICENSE). It does **not** include or redistribute the SmokeViz dataset, raw Himawari-8/9 satellite files, or third-party trained model weights. SmokeViz is used strictly for non-commercial academic research under written author permission (`docs/IZIN_SMOKEVIZ.md`), and users must obtain the original dataset directly from its official source. Third-party satellite, fire-hotspot, weather, and map data remain subject to their respective licenses and attribution requirements detailed below and in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+> **English Summary:** This repository contains **code and documentation only**, licensed under the [MIT License](LICENSE). It does **not** include the SmokeViz dataset, raw Himawari-8/9 satellite files, or trained model weights in order to keep the repository lightweight. SmokeViz is released under the **Creative Commons Attribution 4.0 International License (CC BY 4.0)** (`docs/IZIN_SMOKEVIZ.md`), allowing academic, commercial, and operational use, modification, and redistribution with proper attribution and citation; users can obtain the dataset from its official source. Third-party satellite, fire-hotspot, weather, and map data remain subject to their respective licenses and attribution requirements detailed below and in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ---
 
 ## 1. Cakupan Lisensi Repositori
 
 - **Kode sumber dan dokumentasi** buatan proyek Upwind di repositori ini dilisensikan di bawah **[MIT License](LICENSE)**.
-- Lisensi MIT **tidak mencakup** bobot model hasil pelatihan anggota tim maupun data **SmokeViz**.
-- Repositori ini **tidak memuat dan tidak mendistribusikan**:
-  - Dataset **SmokeViz** (berkas TIFF mentah, *shard* turunan, maupun paket olahan).
+- Lisensi MIT proyek ini **hanya mencakup kode dan dokumentasi** buatan proyek Upwind, dan **tidak mencakup** bobot model pihak ketiga maupun dataset eksternal seperti **SmokeViz** (yang memiliki lisensinya sendiri di bawah **CC BY 4.0**).
+- Repositori ini **tidak menyertakan**:
+  - Dataset **SmokeViz** (berkas TIFF mentah, *shard* turunan, maupun paket olahan) karena alasan ukuran berkas dan agar repositori tetap ringan (**bukan** karena larangan hukum).
   - Data mentah satelit **Himawari-8/9** atau arsip `.npz`/`.DAT.bz2`.
   - **Bobot model** hasil pelatihan anggota tim maupun pihak ketiga (`.pt` / `.pth`).
 
@@ -17,11 +17,9 @@
 
 ## 2. Dataset SmokeViz
 
-- **Izin Penggunaan ([`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md)):** Penulis SmokeViz telah memberikan izin tertulis kepada pemilik proyek (`diterima: 2026-12-12`) untuk:
-  1. Penggunaan dalam **riset akademik nonkomersial**, termasuk pralatih (*pretraining*) U-Net sebelum *fine-tuning* pada adegan Himawari proyek Upwind.
-  2. Pembagian bobot pralatih dan dasbor relawan yang menampilkan prediksi, asalkan mencantumkan kredit dan sitasi resmi.
-- **Larangan Redistribusi:** Dataset asli SmokeViz **tidak boleh didistribusikan ulang** melalui repositori ini maupun salinan pihak ketiga. Pengguna lain yang ingin mereproduksi eksperimen SmokeViz harus mengambil dataset langsung dari sumber resminya dan mematuhi ketentuan penulis:
-  - **Sumber Resmi Dataset:** <https://noaa-gsl-experimental-pds.s3.amazonaws.com/index.html#SmokeViz/>
+- **Lisensi Resmi ([`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md)):** **Creative Commons Attribution 4.0 International License (CC BY 4.0)** (<https://creativecommons.org/licenses/by/4.0/>), dikonfirmasi melalui korespondensi penulis (`2026-12-16`, menggantikan catatan pembatasan nonkomersial `2026-12-12`) dan tercantum pada repositori GitHub resmi <https://github.com/reykoki/SmokeViz> *(catatan: berkas lisensi belum tercantum pada indeks S3 resmi)*.
+- **Ketentuan Penggunaan & Redistribusi:** Dataset boleh digunakan, dimodifikasi, dan didistribusikan ulang untuk keperluan **akademik, komersial, maupun operasional**, dengan syarat wajib memberikan **atribusi CC BY 4.0** (kredit pencipta, tautan lisensi, indikasi perubahan seperti paket *uint8* untuk pralatih Colab), menyertakan sitasi resmi makalah SmokeViz, serta mematuhi ketentuan materi pihak ketiga yang mendasarinya.
+- **Sumber Resmi Dataset:** <https://noaa-gsl-experimental-pds.s3.amazonaws.com/index.html#SmokeViz/> *(repositori Upwind tidak menyertakan berkas data karena ukuran; pengguna yang membutuhkan berkas asli dapat mengunduh dari sumber resmi atau salinan berlisensi CC BY 4.0 dengan atribusi yang sesuai)*.
 - **Sitasi Resmi Wajib (persis sesuai [`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md)):**
   - **Judul:** *SmokeViz: A Large-Scale Satellite Dataset for Wildfire Smoke Detection and Segmentation*
   - **Penulis:** Rey Koki, Michael McCabe, Dhruv Kedar, Josh Myers-Dean, Annabel Wade, Jebb Stewart, Christina Kumler-Bonfanti, Jed Brown
