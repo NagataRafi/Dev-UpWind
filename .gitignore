@@ -71,6 +71,10 @@ node_modules/
 # Berkas bantu GIS / QGIS
 *.aux.xml
 
+# Keluaran skrip terkini (tidak di-commit ke git)
+web/public/hulu/terkini.json
+web/dist/hulu/terkini.json
+
 # Berkas besar yang dilepas dari pohon kerja (8 Nov 2026)
 /_ne_coast.geojson
 /_gibs.xml

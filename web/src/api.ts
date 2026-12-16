@@ -87,3 +87,16 @@ export async function fetchHuluDataset(): Promise<HuluDataset> {
   }
   return res.json();
 }
+
+export async function fetchHuluTerkiniDataset(): Promise<HuluDataset> {
+  const res = await fetch('/hulu/terkini.json');
+  const ct = res.headers.get('content-type') || '';
+  if (!res.ok || !ct.includes('application/json')) {
+    throw new Error('Data terkini belum dihasilkan');
+  }
+  try {
+    return await res.json();
+  } catch {
+    throw new Error('Data terkini belum dihasilkan');
+  }
+}

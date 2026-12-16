@@ -263,9 +263,19 @@ export interface HuluSceneMetadata {
     citra: string;
     hotspot: string;
     angin: string;
+    topeng?: string;
   };
   label: string;
+  waktu_scene_utc?: string | null;
+  waktu_proses_utc?: string;
+  latensi_citra_menit?: number | null;
+  fraksi_area_asap?: number;
+  peringatan_kualitas?: string;
+  catatan_kelengkapan?: string[];
+  status_komponen?: Record<string, string>;
 }
+
+export type HuluSourceMode = 'g2' | 'terkini';
 
 export interface HuluSceneData {
   scene_id: string;
