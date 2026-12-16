@@ -9,6 +9,7 @@ interface UpwindPanelProps {
   onSelectHotspot: (id: string) => void;
   isOpenMobile: boolean;
   onToggleMobile: () => void;
+  scoreLabel?: string;
 }
 
 export const UpwindPanel: React.FC<UpwindPanelProps> = ({
@@ -17,7 +18,8 @@ export const UpwindPanel: React.FC<UpwindPanelProps> = ({
   selectedHotspotId,
   onSelectHotspot,
   isOpenMobile,
-  onToggleMobile
+  onToggleMobile,
+  scoreLabel = 'Skor contoh:'
 }) => {
   // Map hotspot ID ke objek hotspot untuk cepat mengambil FRP dan is_peat
   const hotspotMap = new Map(hotspots.map((h) => [h.id, h]));
@@ -116,9 +118,11 @@ export const UpwindPanel: React.FC<UpwindPanelProps> = ({
 
                   {/* Skor Heuristik */}
                   <div className="flex items-center gap-1 text-right">
-                    <span className="text-[10px] text-slate-400">Skor contoh:</span>
+                    <span className="text-[10px] text-slate-400">{scoreLabel}</span>
                     <span className="font-bold text-amber-400 font-mono text-xs">
-                      {Math.round(item.score * 100)}
+                      {scoreLabel.toLowerCase().includes('eksperimental')
+                        ? item.score.toFixed(3)
+                        : Math.round(item.score * 100)}
                     </span>
                     <span className="text-[10px] text-slate-400">(bukan probabilitas)</span>
                   </div>

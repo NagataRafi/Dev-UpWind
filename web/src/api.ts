@@ -3,7 +3,7 @@
  * Mengambil file JSON statis dari /data/ yang disediakan oleh generator mock atau pipeline data asli.
  */
 
-import { SystemStatus, FrameIndexItem, FrameBundle, RegionId, ModelIndex, ModelFrameBundle } from './types';
+import { SystemStatus, FrameIndexItem, FrameBundle, RegionId, ModelIndex, ModelFrameBundle, HuluDataset } from './types';
 
 // KEPUTUSAN 2026-10-23: Ambang usia data basi 60 menit (sama dengan
 // STALE_THRESHOLD_MINUTES di mock/generate_mock_data.py; ubah serentak).
@@ -76,6 +76,14 @@ export async function fetchModelBundle(bundleFile: string): Promise<ModelFrameBu
   const res = await fetch(`/hasil-model/${bundleFile}`);
   if (!res.ok) {
     throw new Error(`Gagal memuat bundel hasil model ${bundleFile}: ${res.statusText}`);
+  }
+  return res.json();
+}
+
+export async function fetchHuluDataset(): Promise<HuluDataset> {
+  const res = await fetch('/hulu/studi_kasus_g2.json');
+  if (!res.ok) {
+    throw new Error(`Gagal memuat data studi kasus hulu asap: ${res.statusText}`);
   }
   return res.json();
 }

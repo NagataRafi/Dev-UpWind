@@ -410,13 +410,13 @@ python -m pytest eval/ pilot/ -q
 
 ## 6. Bab D — Dasbor Web (`web/`)
 
-Dasbor web (`web/src/App.tsx`) memiliki dua mode utama yang dipilih melalui tab di `Header.tsx` atau parameter URL (`?mode=model` sebagai bawaan, dan `?mode=mock` untuk rancangan operasional).
+Dasbor web (`web/src/App.tsx`) memiliki tiga mode yang dipilih melalui tab di `Header.tsx` atau parameter URL (`?mode=model` sebagai bawaan, `?mode=hulu` untuk studi kasus kualitatif hulu asap eksperimental, dan `?mode=mock` untuk rancangan operasional).
 
 ### D.1 Daftar Lengkap Fitur dan Elemen UI
 
 | Fitur / Elemen UI | Apa yang Tampil | Asal Data (Berkas / Kontrak) | Komponen React & Berkas |
 | :--- | :--- | :--- | :--- |
-| **Tab Pemilihan Mode** | Dua tab: `Hasil Model (data nyata, adegan historis)` (bawaan) dan `Rancangan Operasional (data contoh)` (`?mode=mock`). | State `dashboardMode` & `window.location.search` | `Header` (`web/src/components/Header.tsx`), `App` (`web/src/App.tsx`) |
+| **Tab Pemilihan Mode** | Tiga tab: `Hasil Model (data nyata, adegan historis)` (bawaan), `Hulu Asap (eksperimental)` (`?mode=hulu`, memuat `/hulu/studi_kasus_g2.json` dan menampilkan label `EKSPERIMENTAL, bukan operasional, bukan atribusi kausal`), dan `Rancangan Operasional (data contoh)` (`?mode=mock`). | State `dashboardMode` & `window.location.search` | `Header` (`web/src/components/Header.tsx`), `App` (`web/src/App.tsx`), `StatusBanner`, `UpwindPanel` |
 | **Spanduk Data Contoh (FR-W10)** | Spanduk oranye permanen `DATA CONTOH, BUKAN DATA ASLI (FR-W10)` tanpa tombol tutup (saat `is_mock=true` di mode operasional). | `SystemStatus.is_mock` (`/data/status.json`) | `Header` (`web/src/components/Header.tsx`) |
 | **Spanduk Mode Hasil Model** | Spanduk ungu permanen `HASIL MODEL EKSPLORATIF PADA ADEGAN HISTORIS (UJI DI LUAR SAMPEL), BUKAN PEMANTAUAN REAL-TIME`. | Aktif otomatis saat `dashboardMode === 'model'` | `Header` (`web/src/components/Header.tsx`) |
 | **Kontrol Eksperimen Model** | Pemilih `Adegan` (Fold 0/1/2), `Model` (`A (Dari Nol)` / `B (Pralatih SmokeViz)`), `Seed` (`0, 1, 2`), serta `run_id` aktif. | `ModelIndex` (`/hasil-model/index.json`) | `ModelControlBar` (`web/src/components/ModelControlBar.tsx`) |
@@ -717,7 +717,7 @@ Keterbatasan pengukuran (**apa adanya**):
 | **Open-Meteo** | `latitude`, `longitude`, `current`/`hourly`, `wind_speed_unit`, `timezone` | Angin 10 m (`wind_speed_10m`, `wind_direction_10m`, `time`) | JSON | Publik non-komersial CC BY 4.0 (10.000/hari) |
 | **AWS S3 Himawari** | `bucket`, `prefix`, `list-type=2`, `max-keys` / kunci objek | Daftar objek XML / data mentah HSD | XML / `.DAT.bz2` | Publik anonim JMA/NOAA Open Data |
 | **Copernicus CDS ERA5** | `dataset`, `variable`, `year`/`month`/`day`/`time`, `area`, `format` | Angin reanalisis 10 m (`u10`, `v10`) | NetCDF / GRIB | Token CDS + antrean asinkron (~5 hari lag) |
-| **Dasbor Internal Upwind** | Rute `/?mode=mock`, `/?mode=model`, `/data/...`, `/hasil-model/...` | Status sistem, indeks bingkai, bundel `SmokeFrame`, overlay PNG | JSON / PNG | Lokal Vite dev server |
+| **Dasbor Internal Upwind** | Rute `/?mode=mock`, `/?mode=model`, `/?mode=hulu`, `/data/...`, `/hasil-model/...`, `/hulu/...` | Status sistem, indeks bingkai, bundel `SmokeFrame`, overlay PNG, JSON hulu G2 | JSON / PNG | Lokal Vite dev server |
 
 ---
 

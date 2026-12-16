@@ -228,3 +228,60 @@ export interface ModelLayerVisibility {
   selisih: boolean;
   selisihOpacity: number;
 }
+
+// ----------------------------------------------------
+// Mode Studi Kasus Hulu Asap Eksperimental (?mode=hulu)
+// ----------------------------------------------------
+export type DashboardMode = 'mock' | 'model' | 'hulu';
+
+export interface HuluSceneMetadata {
+  scene_id: string;
+  region_id: RegionId;
+  bbox: [number, number, number, number];
+  waktu_citra_utc: string;
+  status: string;
+  sentroid_asap: { lat: number; lon: number } | null;
+  tepi_hulu: { lat: number; lon: number } | null;
+  wind_speed_kmh: number;
+  wind_direction_from_deg: number;
+  arah_gerak_asap_deg: number;
+  d_maks_km: number;
+  smoke_pixels: number;
+  smoke_area_km2: number;
+  total_hotspot_masukan: number;
+  hotspot_dalam_jendela_12j: number;
+  jumlah_lolos: number;
+  ringkasan_penolakan?: Record<string, number>;
+  parameter_terkunci: {
+    delta_theta_deg: number;
+    durasi_transport_jam: number;
+    skala_jarak_km: number;
+    jendela_waktu_jam: number;
+    method_version: string;
+  };
+  sumber: {
+    citra: string;
+    hotspot: string;
+    angin: string;
+  };
+  label: string;
+}
+
+export interface HuluSceneData {
+  scene_id: string;
+  metadata: HuluSceneMetadata;
+  wind: WindSample[];
+  hotspots: Hotspot[];
+  ranked_sources: RankedSource[];
+}
+
+export interface HuluDataset {
+  label: string;
+  is_mock: boolean;
+  metadata_global?: {
+    maks_kandidat_ditampilkan_per_adegan?: number;
+    catatan?: string;
+    [key: string]: any;
+  };
+  scenes: HuluSceneData[];
+}
