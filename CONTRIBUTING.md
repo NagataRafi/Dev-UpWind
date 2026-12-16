@@ -43,7 +43,7 @@ python -m pytest eval/ pilot/ tools/ -q
 
 1. **DILARANG meng-commit data atau bobot model:** Jangan menyertakan dataset SmokeViz, berkas `.npz`, `.npy`, `.shp`, `.dbf`, `.shx`, `.prj`, `.qgz`, `.pt`, `.pth`, `.ckpt`, citra satelit mentah, atau folder `data/`.
 2. **DILARANG meng-commit rahasia atau path pribadi:** Jangan menyertakan kunci API (`FIRMS_MAP_KEY`, token, kata sandi), berkas `.env`, atau path mesin lokal (`C:\Users\...`, `D:\...`).
-3. **DILARANG mengunggah ulang data SmokeViz:** Data asli SmokeViz hanya boleh digunakan secara lokal sesuai izin akademik nonkomersial ([`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md)) dan tidak boleh didistribusikan ulang.
+3. **DILARANG meng-commit data SmokeViz ke repositori:** Dataset SmokeViz dirilis di bawah lisensi CC BY 4.0 ([`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md)), namun kebijakan proyek tetap melarang penyimpanan dataset mentah maupun paket olahan di repositori Git agar ukuran repositori tetap ringan. Untuk redistribusi eksternal, patuhi syarat atribusi CC BY 4.0 dan sitasi wajib SmokeViz.
 
 ---
 
