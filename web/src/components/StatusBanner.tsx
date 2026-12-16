@@ -37,24 +37,45 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({
         </div>
         {meta && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-slate-300">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Clock className="w-3.5 h-3.5 text-slate-400" />
               <span>
                 Waktu Data Citra: <strong className="text-white">{formatToWIB(meta.waktu_citra_utc)}</strong>
               </span>
+              {typeof meta.latensi_citra_menit === 'number' && (
+                <>
+                  <span className="text-slate-500">|</span>
+                  <span>
+                    Latensi: <strong className="text-sky-300">{meta.latensi_citra_menit.toFixed(1)} menit</strong>
+                  </span>
+                </>
+              )}
               <span className="text-slate-500">|</span>
               <span>
                 Asap Pasti: <strong className="text-white">{meta.smoke_pixels.toLocaleString()} px</strong>
+                {typeof meta.fraksi_area_asap === 'number' && (
+                  <span className="text-slate-400"> ({(meta.fraksi_area_asap * 100).toFixed(2)}% area)</span>
+                )}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-slate-300">
               <span className="text-slate-400">Sumber:</span>
-              <span>Himawari/G2 v3</span>
+              <span>{meta.sumber?.citra ?? 'Himawari/G2 v3'}</span>
               <span className="text-slate-600">•</span>
-              <span>NASA FIRMS (VIIRS_SNPP_SP)</span>
+              <span>{meta.sumber?.hotspot ?? 'NASA FIRMS (VIIRS_SNPP_SP)'}</span>
               <span className="text-slate-600">•</span>
-              <span>Open-Meteo Archive</span>
+              <span>{meta.sumber?.angin ?? 'Open-Meteo Archive'}</span>
             </div>
+            {meta.peringatan_kualitas && (
+              <div className="w-full mt-1 px-2 py-1 rounded bg-amber-950/70 border border-amber-500/40 text-amber-200 text-[11px]">
+                <strong>Peringatan topeng Otsu:</strong> {meta.peringatan_kualitas}
+              </div>
+            )}
+            {meta.catatan_kelengkapan && meta.catatan_kelengkapan.length > 0 && (
+              <div className="w-full mt-0.5 px-2 py-1 rounded bg-slate-900/90 border border-amber-500/30 text-amber-300 text-[11px]">
+                <strong>Data tidak lengkap ({meta.status}):</strong> {meta.catatan_kelengkapan.join(' | ')}
+              </div>
+            )}
           </div>
         )}
       </div>

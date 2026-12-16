@@ -69,6 +69,7 @@ Seluruh pekerjaan resmi berada di repositori lokal `upwind_proj` (dan *worktree*
 | `pipeline/unduh_hotspot_firms.py` | Mengunduh data titik panas sensor VIIRS dari NASA FIRMS API dan memetakan ke skema kontrak data Upwind. | **ADA** |
 | `pipeline/unduh_pilot_8_adegan.py` | Mengunduh 135 berkas data Himawari-8 & Himawari-9 untuk 8 adegan pilot dengan multithreading dan resume unduhan. | **ADA** |
 | `pipeline/smoke_to_source.py` | Modul inti murni pemeringkatan titik panas hulu asap eksperimental (WGS84 Vincenty, tepi hulu, filter waktu/sudut/jarak, skor terkunci) beserta studi kasus kualitatif G2 (`eval/studi_kasus_hulu.py`). | **ADA** |
+| `pipeline/jalankan_terkini.py` | Rantai satu-kali eksperimental kondisi terkini (Himawari-9 S3 terbaru, Otsu B01, FIRMS NRT, Open-Meteo Forecast → JSON dasbor lokal di luar Git; panduan di `docs/PANDUAN_TERKINI.md`). | **ADA** |
 | `eval/test_split_integrity.py` | Menguji aturan bahwa pembagian set latih dan set uji wajib dipisah per kejadian ($\le 3$ hari) untuk mencegah kebocoran data. | **ADA** |
 | `eval/uji_dataset_p3a.py` | Memvalidasi dimensi tumpukan fitur (15, 256, 256), tipe data `float32`, dan statistik awan pada dataset P3a. | **ADA** |
 | `pilot/latih.py`, `pilot/model.py`, `pilot/dataset.py` | Pelatihan & evaluasi pilot U-Net ResNet18 3-kanal RGB (Skenario A/B/C, 3 fold LOEO × 3 seed). | **ADA** |
@@ -416,7 +417,7 @@ Dasbor web (`web/src/App.tsx`) memiliki tiga mode yang dipilih melalui tab di `H
 
 | Fitur / Elemen UI | Apa yang Tampil | Asal Data (Berkas / Kontrak) | Komponen React & Berkas |
 | :--- | :--- | :--- | :--- |
-| **Tab Pemilihan Mode** | Tiga tab: `Hasil Model (data nyata, adegan historis)` (bawaan), `Hulu Asap (eksperimental)` (`?mode=hulu`, memuat `/hulu/studi_kasus_g2.json` dan menampilkan label `EKSPERIMENTAL, bukan operasional, bukan atribusi kausal`), dan `Rancangan Operasional (data contoh)` (`?mode=mock`). | State `dashboardMode` & `window.location.search` | `Header` (`web/src/components/Header.tsx`), `App` (`web/src/App.tsx`), `StatusBanner`, `UpwindPanel` |
+| **Tab Pemilihan Mode** | Tiga tab: `Hasil Model (data nyata, adegan historis)` (bawaan), `Hulu Asap (eksperimental)` (`?mode=hulu` memuat `/hulu/studi_kasus_g2.json`, atau `?mode=hulu&sumber=terkini` memuat `/hulu/terkini.json` dengan pesan `Data terkini belum dihasilkan` bila berkas belum ada, serta spanduk `EKSPERIMENTAL, bukan operasional, bukan atribusi kausal`), dan `Rancangan Operasional (data contoh)` (`?mode=mock`). | State `dashboardMode`, `huluSource`, & `window.location.search` | `Header` (`web/src/components/Header.tsx`), `App` (`web/src/App.tsx`), `StatusBanner`, `UpwindPanel` |
 | **Spanduk Data Contoh (FR-W10)** | Spanduk oranye permanen `DATA CONTOH, BUKAN DATA ASLI (FR-W10)` tanpa tombol tutup (saat `is_mock=true` di mode operasional). | `SystemStatus.is_mock` (`/data/status.json`) | `Header` (`web/src/components/Header.tsx`) |
 | **Spanduk Mode Hasil Model** | Spanduk ungu permanen `HASIL MODEL EKSPLORATIF PADA ADEGAN HISTORIS (UJI DI LUAR SAMPEL), BUKAN PEMANTAUAN REAL-TIME`. | Aktif otomatis saat `dashboardMode === 'model'` | `Header` (`web/src/components/Header.tsx`) |
 | **Kontrol Eksperimen Model** | Pemilih `Adegan` (Fold 0/1/2), `Model` (`A (Dari Nol)` / `B (Pralatih SmokeViz)`), `Seed` (`0, 1, 2`), serta `run_id` aktif. | `ModelIndex` (`/hasil-model/index.json`) | `ModelControlBar` (`web/src/components/ModelControlBar.tsx`) |
@@ -528,6 +529,7 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `pipeline/navigasi_ahi.py` | `latlon_ke_col_line(info, lat, lon)`, `col_line_ke_latlon(info, col, line)`, `resampel_ke_grid(info, plane, bbox, grid_shape, metode="bilinear")`, `penjaga_grid_rektifikasi(info, grid_shape, bbox, ambang_deg=0.01, label="")` | `dict`, `ndarray`/koordinat, `tuple` | `(col, line, valid)` / `(lat, lon, valid)` / `ndarray` / `dict` | Tidak ada (NumPy murni) |
 | `pipeline/gelombang2.py` | `siapkan_paket_anotasi_wilayah(sc, out_root)`, `jalankan_gelombang2()`, `main()` | `dict`, `Path` | `dict` / `Path` | Unduh 4 adegan, bangun `dataset_p3b_fisik_v1` & paket QGIS A/B |
 | `pipeline/smoke_to_source.py` | `arah_gerak_asap_deg`, `selisih_sudut_deg`, `jarak_dan_bearing_wgs84`, `ekstrak_titik_asap_dari_topeng`, `ekstrak_titik_asap_dari_geojson`, `cari_tepi_hulu`, `parse_waktu_firms_utc`, `peringkat_hotspot_hulu`, `bangun_json_dasbor_hulu` | topeng/GeoJSON, hotspot, angin km/h & arah asal | `float` / `tuple` / `dict` (`RankedSource`) | Tidak ada (fungsi murni tanpa jaringan) |
+| `pipeline/jalankan_terkini.py` | `pgw_dari_kotak`, `cari_scene_terbaru_h9`, `olah_h9_ke_grid_dan_otsu`, `ambil_angin_open_meteo_forecast`, `jalankan_terkini`, `main` | `wilayah`, `out_path`, `raw_dir`, argumen CLI | `dict` payload JSON (`RankedSource`) / kode keluar | Listing S3 H9, unduh HSD ke `DATA_ROOT`, Open-Meteo Forecast, FIRMS NRT (bila `FIRMS_MAP_KEY` tersedia), tulis JSON lokal |
 
 #### Modul `eval/`
 
@@ -718,7 +720,7 @@ Keterbatasan pengukuran (**apa adanya**):
 | **Open-Meteo** | `latitude`, `longitude`, `current`/`hourly`, `wind_speed_unit`, `timezone` | Angin 10 m (`wind_speed_10m`, `wind_direction_10m`, `time`) | JSON | Publik non-komersial CC BY 4.0 (10.000/hari) |
 | **AWS S3 Himawari** | `bucket`, `prefix`, `list-type=2`, `max-keys` / kunci objek | Daftar objek XML / data mentah HSD | XML / `.DAT.bz2` | Publik anonim JMA/NOAA Open Data |
 | **Copernicus CDS ERA5** | `dataset`, `variable`, `year`/`month`/`day`/`time`, `area`, `format` | Angin reanalisis 10 m (`u10`, `v10`) | NetCDF / GRIB | Token CDS + antrean asinkron (~5 hari lag) |
-| **Dasbor Internal Upwind** | Rute `/?mode=mock`, `/?mode=model`, `/?mode=hulu`, `/data/...`, `/hasil-model/...`, `/hulu/...` | Status sistem, indeks bingkai, bundel `SmokeFrame`, overlay PNG, JSON hulu G2 | JSON / PNG | Lokal Vite dev server |
+| **Dasbor Internal Upwind** | Rute `/?mode=mock`, `/?mode=model`, `/?mode=hulu`, `/?mode=hulu&sumber=terkini`, `/data/...`, `/hasil-model/...`, `/hulu/...` | Status sistem, indeks bingkai, bundel `SmokeFrame`, overlay PNG, JSON hulu G2/terkini (`docs/PANDUAN_TERKINI.md`) | JSON / PNG | Lokal Vite dev server |
 
 ---
 

@@ -11,7 +11,8 @@ import {
   ModelLayerVisibility,
   DashboardMode,
   HuluDataset,
-  HuluSceneData
+  HuluSceneData,
+  HuluSourceMode
 } from './types';
 import {
   fetchSystemStatus,
@@ -20,6 +21,7 @@ import {
   fetchModelIndex,
   fetchModelBundle,
   fetchHuluDataset,
+  fetchHuluTerkiniDataset,
   formatToWIB
 } from './api';
 import { Header } from './components/Header';
@@ -52,6 +54,10 @@ export const App: React.FC = () => {
     } else if (m === 'model') {
       setDashboardMode('model');
     }
+    const s = params.get('sumber');
+    if (s === 'terkini') {
+      setHuluSource('terkini');
+    }
   }, []);
 
   const handleModeChange = (mode: DashboardMode) => {
@@ -59,10 +65,32 @@ export const App: React.FC = () => {
     const url = new URL(window.location.href);
     if (mode === 'mock') {
       url.searchParams.set('mode', 'mock');
+      url.searchParams.delete('sumber');
     } else if (mode === 'hulu') {
       url.searchParams.set('mode', 'hulu');
+      if (huluSource === 'terkini') {
+        url.searchParams.set('sumber', 'terkini');
+      } else {
+        url.searchParams.delete('sumber');
+      }
     } else {
       url.searchParams.delete('mode'); // mode model adalah default
+      url.searchParams.delete('sumber');
+    }
+    window.history.replaceState({}, '', url.toString());
+  };
+
+  const handleHuluSourceChange = (src: HuluSourceMode) => {
+    setHuluSource(src);
+    setHuluDataset(null);
+    setHuluError(null);
+    setSelectedHuluHotspotId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set('mode', 'hulu');
+    if (src === 'terkini') {
+      url.searchParams.set('sumber', 'terkini');
+    } else {
+      url.searchParams.delete('sumber');
     }
     window.history.replaceState({}, '', url.toString());
   };
@@ -120,6 +148,7 @@ export const App: React.FC = () => {
   const [hideMockBasemap, setHideMockBasemap] = useState<boolean>(false);
 
   // State untuk Mode Studi Kasus Hulu Asap (?mode=hulu)
+  const [huluSource, setHuluSource] = useState<HuluSourceMode>('g2');
   const [huluDataset, setHuluDataset] = useState<HuluDataset | null>(null);
   const [selectedHuluSceneId, setSelectedHuluSceneId] = useState<string>('kalteng_2019-09-24');
   const [huluLoading, setHuluLoading] = useState<boolean>(false);
@@ -246,26 +275,26 @@ export const App: React.FC = () => {
       });
   }, [dashboardMode, currentModelRun]);
 
-  // 6. Muat Dataset Studi Kasus Hulu Asap saat Masuk Mode Hulu
+  // 6. Muat Dataset Studi Kasus / Terkini Hulu Asap saat Masuk Mode Hulu
   useEffect(() => {
     if (dashboardMode !== 'hulu') return;
-    if (!huluDataset) {
-      setHuluLoading(true);
-      setHuluError(null);
-      fetchHuluDataset()
-        .then((data) => {
-          setHuluDataset(data);
-          if (data.scenes.length > 0) {
-            setSelectedHuluSceneId(data.scenes[0].scene_id);
-          }
-          setHuluLoading(false);
-        })
-        .catch((err) => {
-          setHuluError(err.message);
-          setHuluLoading(false);
-        });
-    }
-  }, [dashboardMode, huluDataset]);
+    setHuluLoading(true);
+    setHuluError(null);
+    const loader = huluSource === 'terkini' ? fetchHuluTerkiniDataset : fetchHuluDataset;
+    loader()
+      .then((data) => {
+        setHuluDataset(data);
+        if (data.scenes.length > 0) {
+          setSelectedHuluSceneId(data.scenes[0].scene_id);
+        }
+        setHuluLoading(false);
+      })
+      .catch((err) => {
+        setHuluDataset(null);
+        setHuluError(err.message);
+        setHuluLoading(false);
+      });
+  }, [dashboardMode, huluSource]);
 
   const currentHuluScene: HuluSceneData | null = React.useMemo(() => {
     if (!huluDataset || huluDataset.scenes.length === 0) return null;
@@ -409,10 +438,36 @@ export const App: React.FC = () => {
             huluScene={currentHuluScene}
           />
 
-          {/* Bilah Kontrol Adegan & Parameter Terkunci */}
+          {/* Bilah Kontrol Sumber, Adegan & Parameter Terkunci */}
           <div className="bg-slate-900 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-slate-400 font-medium">Adegan G2 v3:</span>
+              <div className="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => handleHuluSourceChange('g2')}
+                  className={`px-2.5 py-1 rounded-md font-medium transition ${
+                    huluSource === 'g2'
+                      ? 'bg-sky-700 text-white'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-700'
+                  }`}
+                >
+                  Studi Kasus G2 v3
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleHuluSourceChange('terkini')}
+                  className={`px-2.5 py-1 rounded-md font-medium transition ${
+                    huluSource === 'terkini'
+                      ? 'bg-amber-700 text-white'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-700'
+                  }`}
+                >
+                  Terkini (Eksperimental)
+                </button>
+              </div>
+              <span className="text-slate-400 font-medium">
+                {huluSource === 'terkini' ? 'Adegan Terkini:' : 'Adegan G2 v3:'}
+              </span>
               <div className="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700">
                 {(huluDataset?.scenes ?? []).map((sc) => (
                   <button
@@ -454,10 +509,16 @@ export const App: React.FC = () => {
           <div className="relative flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
             <div className="relative flex-1 h-full w-full">
               {huluError ? (
-                <div className="flex items-center justify-center h-full text-red-400 p-4 text-center">
-                  <div>
-                    <p className="font-bold">Gagal memuat data hulu asap:</p>
-                    <p className="text-xs text-slate-400 mt-1">{huluError}</p>
+                <div className="flex items-center justify-center h-full text-slate-200 p-6 text-center">
+                  <div className="max-w-md bg-slate-900/95 border border-amber-500/40 rounded-lg p-5 space-y-2">
+                    <p className="font-bold text-amber-300">
+                      {huluSource === 'terkini' ? 'Data terkini belum dihasilkan' : 'Gagal memuat data hulu asap'}
+                    </p>
+                    <p className="text-xs text-slate-300">
+                      {huluSource === 'terkini'
+                        ? 'Jalankan skrip satu-kali `python -m pipeline.jalankan_terkini --wilayah kalteng` untuk menghasilkan /hulu/terkini.json secara lokal.'
+                        : huluError}
+                    </p>
                   </div>
                 </div>
               ) : (
@@ -499,7 +560,9 @@ export const App: React.FC = () => {
                       : '—'}
                   </div>
                   <div className="text-slate-400 text-[10px] pt-1 border-t border-slate-800">
-                    Menampilkan maksimal {huluDataset?.metadata_global?.maks_kandidat_ditampilkan_per_adegan ?? 30} kandidat teratas (data statis G2 v3, tanpa kebenaran dasar sumber).
+                    {huluSource === 'terkini'
+                      ? 'Menampilkan maksimal 30 kandidat teratas (hasil eksperimental satu-kali Otsu B01 + NRT, bukan jaminan penyebab).'
+                      : `Menampilkan maksimal ${huluDataset?.metadata_global?.maks_kandidat_ditampilkan_per_adegan ?? 30} kandidat teratas (data statis G2 v3, tanpa kebenaran dasar sumber).`}
                   </div>
                 </div>
               )}

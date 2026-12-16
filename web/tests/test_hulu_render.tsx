@@ -148,4 +148,40 @@ assert.ok(htmlFooter.includes('Weather data by Open-Meteo.com'));
 assert.ok(htmlFooter.includes('SmokeViz (CC BY 4.0)'));
 assert.ok(htmlFooter.includes('DOI: belum diverifikasi'));
 
-console.log('WEB_HULU_RENDER_TESTS_PASSED: 5 assertions groups OK');
+// 6. StatusBanner mode hulu sumber=terkini (peringatan Otsu + data tidak lengkap + latensi)
+const sampleTerkiniScene: HuluSceneData = {
+  ...sampleHuluScene,
+  scene_id: 'kalteng_terkini_2026-12-16T03-10Z',
+  metadata: {
+    ...sampleHuluScene.metadata,
+    scene_id: 'kalteng_terkini_2026-12-16T03-10Z',
+    waktu_citra_utc: '2026-12-16T03:10:00Z',
+    status: 'data tidak lengkap',
+    latensi_citra_menit: 20.5,
+    fraksi_area_asap: 0.2814,
+    peringatan_kualitas:
+      'topeng tidak tervalidasi; pada adegan berawan tanpa asap metode ini menandai 26–30% area',
+    catatan_kelengkapan: ['FIRMS_MAP_KEY tidak tersedia di environment; hotspot dikosongkan.'],
+    sumber: {
+      citra: 'Himawari-9 AWS Open Data (2026-12-16T03:10:00Z)',
+      hotspot: 'NASA FIRMS VIIRS NOAA-20 + NOAA-21 NRT (tanpa_kunci)',
+      angin: 'Open-Meteo Forecast (/v1/forecast, CC BY 4.0) (ok)'
+    }
+  },
+  hotspots: [],
+  ranked_sources: []
+};
+const htmlBannerTerkini = renderToStaticMarkup(
+  <StatusBanner
+    status={null}
+    currentFrame={null}
+    mode="hulu"
+    huluScene={sampleTerkiniScene}
+  />
+);
+assert.ok(htmlBannerTerkini.includes('20.5 menit'));
+assert.ok(htmlBannerTerkini.includes('28.14% area'));
+assert.ok(htmlBannerTerkini.includes('topeng tidak tervalidasi; pada adegan berawan tanpa asap metode ini menandai 26–30% area'));
+assert.ok(htmlBannerTerkini.includes('Data tidak lengkap (data tidak lengkap)'));
+
+console.log('WEB_HULU_RENDER_TESTS_PASSED: 6 assertions groups OK');
