@@ -149,7 +149,7 @@ $$
 
 ## F. Hasil Awal yang Sudah Ada (*Preliminary Pilot Results*)
 
-Seluruh angka berikut dikutip langsung dari [2026-11-22_ringkasan-fase1-1b.md](file:///c:/Users/ADMIN/upwind_proj/docs/laporan/2026-11-22_ringkasan-fase1-1b.md) dan **disajikan sebagai hasil pilot (3 adegan Kalteng, bukan kinerja final)**: **[Terukur]**
+Seluruh angka berikut dikutip langsung dari [2026-11-22_ringkasan-fase1-1b.md](laporan/2026-11-22_ringkasan-fase1-1b.md) dan **disajikan sebagai hasil pilot (3 adegan Kalteng, bukan kinerja final)**: **[Terukur]**
 
 | Lipatan / Adegan Uji | Metode / Skenario | $\mathrm{IoU}_{(i)}$ (mean $\pm$ SD) | $\mathrm{IoU}_{(ii)}$ (mean $\pm$ SD) | Catatan |
 | :--- | :--- | :---: | :---: | :--- |
