@@ -1,14 +1,66 @@
 import React from 'react';
-import { SystemStatus, SmokeFrame } from '../types';
+import { SystemStatus, SmokeFrame, DashboardMode, HuluSceneData } from '../types';
 import { formatToWIB, DATA_STALE_THRESHOLD_MINUTES } from '../api';
 import { Clock, Moon, CloudRain, AlertCircle, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 interface StatusBannerProps {
   status: SystemStatus | null;
   currentFrame: SmokeFrame | null;
+  mode?: DashboardMode;
+  huluScene?: HuluSceneData | null;
 }
 
-export const StatusBanner: React.FC<StatusBannerProps> = ({ status, currentFrame }) => {
+export const StatusBanner: React.FC<StatusBannerProps> = ({
+  status,
+  currentFrame,
+  mode = 'mock',
+  huluScene = null
+}) => {
+  if (mode === 'hulu') {
+    const meta = huluScene?.metadata ?? null;
+    return (
+      <div className="flex flex-col gap-1 px-3 py-1.5 bg-slate-800/95 text-slate-200 border-b border-slate-700 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 bg-orange-950/90 border border-orange-500/50 text-orange-200 px-2.5 py-1 rounded-md font-semibold">
+            <AlertTriangle className="w-3.5 h-3.5 text-orange-400" />
+            <span>EKSPERIMENTAL, bukan operasional, bukan atribusi kausal</span>
+          </div>
+          {meta && (
+            <div className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-700 text-slate-200 px-2.5 py-1 rounded-md">
+              <span>
+                Angin 10 m: <strong className="text-sky-300">dari {meta.wind_direction_from_deg}° ({meta.wind_speed_kmh} km/h)</strong>
+                {' '}→ gerak asap <strong className="text-amber-300">{meta.arah_gerak_asap_deg}°</strong>
+                {' '}(d_maks {meta.d_maks_km} km)
+              </span>
+            </div>
+          )}
+        </div>
+        {meta && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-slate-300">
+            <div className="flex items-center gap-2">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              <span>
+                Waktu Data Citra: <strong className="text-white">{formatToWIB(meta.waktu_citra_utc)}</strong>
+              </span>
+              <span className="text-slate-500">|</span>
+              <span>
+                Asap Pasti: <strong className="text-white">{meta.smoke_pixels.toLocaleString()} px</strong>
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-slate-300">
+              <span className="text-slate-400">Sumber:</span>
+              <span>Himawari/G2 v3</span>
+              <span className="text-slate-600">•</span>
+              <span>NASA FIRMS (VIIRS_SNPP_SP)</span>
+              <span className="text-slate-600">•</span>
+              <span>Open-Meteo Archive</span>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (!currentFrame) return null;
 
   const isMock = status?.is_mock ?? currentFrame.is_mock ?? true;

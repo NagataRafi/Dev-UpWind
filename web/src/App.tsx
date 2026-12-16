@@ -8,14 +8,19 @@ import {
   ModelIndex,
   ModelFrameBundle,
   ModelRunMeta,
-  ModelLayerVisibility
+  ModelLayerVisibility,
+  DashboardMode,
+  HuluDataset,
+  HuluSceneData
 } from './types';
 import {
   fetchSystemStatus,
   fetchFrameIndex,
   fetchFrameBundle,
   fetchModelIndex,
-  fetchModelBundle
+  fetchModelBundle,
+  fetchHuluDataset,
+  formatToWIB
 } from './api';
 import { Header } from './components/Header';
 import { StatusBanner } from './components/StatusBanner';
@@ -33,24 +38,29 @@ import { ModelLayerControl } from './components/ModelLayerControl';
 import { ModelGallery } from './components/ModelGallery';
 
 export const App: React.FC = () => {
-  // Mode dasbor: 'model' (default bawaan) atau 'mock' (?mode=mock)
-  const [dashboardMode, setDashboardMode] = useState<'mock' | 'model'>('model');
+  // Mode dasbor: 'model' (default bawaan), 'hulu' (?mode=hulu), atau 'mock' (?mode=mock)
+  const [dashboardMode, setDashboardMode] = useState<DashboardMode>('model');
 
   // Inisialisasi mode dari query string URL saat pertama dimuat
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('mode') === 'mock') {
+    const m = params.get('mode');
+    if (m === 'mock') {
       setDashboardMode('mock');
-    } else if (params.get('mode') === 'model') {
+    } else if (m === 'hulu') {
+      setDashboardMode('hulu');
+    } else if (m === 'model') {
       setDashboardMode('model');
     }
   }, []);
 
-  const handleModeChange = (mode: 'mock' | 'model') => {
+  const handleModeChange = (mode: DashboardMode) => {
     setDashboardMode(mode);
     const url = new URL(window.location.href);
     if (mode === 'mock') {
       url.searchParams.set('mode', 'mock');
+    } else if (mode === 'hulu') {
+      url.searchParams.set('mode', 'hulu');
     } else {
       url.searchParams.delete('mode'); // mode model adalah default
     }
@@ -108,6 +118,15 @@ export const App: React.FC = () => {
   const [isCompareMode, setIsCompareMode] = useState<boolean>(false);
   const [hideModelBasemap, setHideModelBasemap] = useState<boolean>(false);
   const [hideMockBasemap, setHideMockBasemap] = useState<boolean>(false);
+
+  // State untuk Mode Studi Kasus Hulu Asap (?mode=hulu)
+  const [huluDataset, setHuluDataset] = useState<HuluDataset | null>(null);
+  const [selectedHuluSceneId, setSelectedHuluSceneId] = useState<string>('kalteng_2019-09-24');
+  const [huluLoading, setHuluLoading] = useState<boolean>(false);
+  const [huluError, setHuluError] = useState<string | null>(null);
+  const [selectedHuluHotspotId, setSelectedHuluHotspotId] = useState<string | null>(null);
+  const [isHuluMobilePanelOpen, setIsHuluMobilePanelOpen] = useState<boolean>(false);
+  const [hideHuluBasemap, setHideHuluBasemap] = useState<boolean>(false);
 
   const handleToggleCompare = () => {
     setIsCompareMode((prev) => {
@@ -227,6 +246,67 @@ export const App: React.FC = () => {
       });
   }, [dashboardMode, currentModelRun]);
 
+  // 6. Muat Dataset Studi Kasus Hulu Asap saat Masuk Mode Hulu
+  useEffect(() => {
+    if (dashboardMode !== 'hulu') return;
+    if (!huluDataset) {
+      setHuluLoading(true);
+      setHuluError(null);
+      fetchHuluDataset()
+        .then((data) => {
+          setHuluDataset(data);
+          if (data.scenes.length > 0) {
+            setSelectedHuluSceneId(data.scenes[0].scene_id);
+          }
+          setHuluLoading(false);
+        })
+        .catch((err) => {
+          setHuluError(err.message);
+          setHuluLoading(false);
+        });
+    }
+  }, [dashboardMode, huluDataset]);
+
+  const currentHuluScene: HuluSceneData | null = React.useMemo(() => {
+    if (!huluDataset || huluDataset.scenes.length === 0) return null;
+    return (
+      huluDataset.scenes.find((s) => s.scene_id === selectedHuluSceneId) ??
+      huluDataset.scenes[0]
+    );
+  }, [huluDataset, selectedHuluSceneId]);
+
+  const currentHuluMapBundle: FrameBundle | null = React.useMemo(() => {
+    if (!currentHuluScene) return null;
+    const m = currentHuluScene.metadata;
+    return {
+      frame: {
+        timestamp_utc: m.waktu_citra_utc,
+        processed_utc: m.waktu_citra_utc,
+        region_id: m.region_id,
+        bbox: m.bbox,
+        mask_overlay: null,
+        probability_overlay: null,
+        uncertainty_overlay: null,
+        area_km2: m.smoke_area_km2,
+        motion: {
+          direction_deg: m.arah_gerak_asap_deg,
+          speed_kmh: m.wind_speed_kmh,
+          quality: 'moderate',
+          status_text: `Arah gerak asap ${m.arah_gerak_asap_deg}° dari angin Open-Meteo`
+        },
+        source_frames: [m.sumber.citra],
+        daylight: true,
+        cloud_cover_fraction: 0,
+        model_version: m.parameter_terkunci.method_version,
+        code_version: 'g2-v3',
+        is_mock: false
+      },
+      hotspots: currentHuluScene.hotspots,
+      wind: currentHuluScene.wind,
+      ranked_sources: currentHuluScene.ranked_sources
+    };
+  }, [currentHuluScene]);
+
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-slate-950 font-sans">
       {/* Header Utama dengan Toggle Mode */}
@@ -318,6 +398,132 @@ export const App: React.FC = () => {
             currentIndex={currentIndex}
             onSelectIndex={(idx) => setCurrentIndex(idx)}
           />
+        </>
+      ) : dashboardMode === 'hulu' ? (
+        /* MODE STUDI KASUS HULU ASAP EKSPERIMENTAL (?mode=hulu) */
+        <>
+          <StatusBanner
+            status={null}
+            currentFrame={null}
+            mode="hulu"
+            huluScene={currentHuluScene}
+          />
+
+          {/* Bilah Kontrol Adegan & Parameter Terkunci */}
+          <div className="bg-slate-900 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-slate-400 font-medium">Adegan G2 v3:</span>
+              <div className="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700">
+                {(huluDataset?.scenes ?? []).map((sc) => (
+                  <button
+                    key={sc.scene_id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedHuluSceneId(sc.scene_id);
+                      setSelectedHuluHotspotId(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-md font-medium transition ${
+                      currentHuluScene?.scene_id === sc.scene_id
+                        ? 'bg-orange-700 text-white'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-700'
+                    }`}
+                  >
+                    {sc.scene_id}
+                  </button>
+                ))}
+              </div>
+              {currentHuluScene && (
+                <span className="text-[11px] text-slate-300">
+                  Jendela ±{currentHuluScene.metadata.parameter_terkunci.jendela_waktu_jam}j UTC | Sektor ±
+                  {currentHuluScene.metadata.parameter_terkunci.delta_theta_deg}° | Lolos:{' '}
+                  <strong className="text-orange-300">{currentHuluScene.metadata.jumlah_lolos}</strong> dari{' '}
+                  {currentHuluScene.metadata.hotspot_dalam_jendela_12j} hotspot
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setHideHuluBasemap((v) => !v)}
+              className="text-[11px] px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300"
+            >
+              {hideHuluBasemap ? 'Tampilkan peta dasar' : 'Tanpa peta dasar'}
+            </button>
+          </div>
+
+          <div className="relative flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+            <div className="relative flex-1 h-full w-full">
+              {huluError ? (
+                <div className="flex items-center justify-center h-full text-red-400 p-4 text-center">
+                  <div>
+                    <p className="font-bold">Gagal memuat data hulu asap:</p>
+                    <p className="text-xs text-slate-400 mt-1">{huluError}</p>
+                  </div>
+                </div>
+              ) : (
+                <MapView
+                  regionId="kalteng"
+                  bundle={currentHuluMapBundle}
+                  layers={{
+                    smokeMask: false,
+                    smokeMaskOpacity: 0,
+                    smokeProb: false,
+                    smokeProbOpacity: 0,
+                    smokeUnc: false,
+                    smokeUncOpacity: 0,
+                    hotspots: true,
+                    wind: true,
+                    motionArrow: true
+                  }}
+                  selectedHotspotId={selectedHuluHotspotId}
+                  onSelectHotspot={(id) => setSelectedHuluHotspotId(id)}
+                  hideBasemap={hideHuluBasemap}
+                />
+              )}
+
+              {currentHuluScene && (
+                <div className="absolute top-3 left-3 z-[1000] max-w-xs bg-slate-900/90 border border-slate-700 rounded-lg p-2.5 text-[11px] text-slate-200 shadow-lg space-y-1">
+                  <div className="font-bold text-orange-300">
+                    {currentHuluScene.metadata.scene_id} ({formatToWIB(currentHuluScene.metadata.waktu_citra_utc)})
+                  </div>
+                  <div>
+                    Sentroid:{' '}
+                    {currentHuluScene.metadata.sentroid_asap
+                      ? `${currentHuluScene.metadata.sentroid_asap.lat}, ${currentHuluScene.metadata.sentroid_asap.lon}`
+                      : '—'}
+                  </div>
+                  <div>
+                    Tepi Hulu:{' '}
+                    {currentHuluScene.metadata.tepi_hulu
+                      ? `${currentHuluScene.metadata.tepi_hulu.lat}, ${currentHuluScene.metadata.tepi_hulu.lon}`
+                      : '—'}
+                  </div>
+                  <div className="text-slate-400 text-[10px] pt-1 border-t border-slate-800">
+                    Menampilkan maksimal {huluDataset?.metadata_global?.maks_kandidat_ditampilkan_per_adegan ?? 30} kandidat teratas (data statis G2 v3, tanpa kebenaran dasar sumber).
+                  </div>
+                </div>
+              )}
+
+              {huluLoading && (
+                <div className="absolute top-3 right-3 z-[1000] bg-slate-900/90 text-slate-200 text-xs px-2.5 py-1.5 rounded-lg border border-slate-700 shadow flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
+                  <span>Memuat studi kasus hulu...</span>
+                </div>
+              )}
+            </div>
+
+            {currentHuluScene && (
+              <UpwindPanel
+                rankedSources={currentHuluScene.ranked_sources}
+                hotspots={currentHuluScene.hotspots}
+                selectedHotspotId={selectedHuluHotspotId}
+                onSelectHotspot={(id) => setSelectedHuluHotspotId(id)}
+                isOpenMobile={isHuluMobilePanelOpen}
+                onToggleMobile={() => setIsHuluMobilePanelOpen(!isHuluMobilePanelOpen)}
+                scoreLabel="Skor eksperimental:"
+              />
+            )}
+          </div>
         </>
       ) : (
         /* MODE HASIL MODEL TERLATIH (EKSPLORATIF) */

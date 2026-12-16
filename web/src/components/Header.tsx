@@ -1,5 +1,5 @@
 import React from 'react';
-import { RegionId, SystemStatus } from '../types';
+import { RegionId, SystemStatus, DashboardMode } from '../types';
 import { Flame, Info, AlertTriangle, ShieldAlert } from 'lucide-react';
 
 interface HeaderProps {
@@ -7,8 +7,8 @@ interface HeaderProps {
   onRegionChange: (reg: RegionId) => void;
   status: SystemStatus | null;
   onOpenAbout: () => void;
-  mode?: 'mock' | 'model';
-  onModeChange?: (mode: 'mock' | 'model') => void;
+  mode?: DashboardMode;
+  onModeChange?: (mode: DashboardMode) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -21,11 +21,14 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const isMock = status?.is_mock ?? true;
   const isModelMode = mode === 'model';
+  const isHuluMode = mode === 'hulu';
+  const nextMobileMode: DashboardMode = isModelMode ? 'hulu' : isHuluMode ? 'mock' : 'model';
+  const nextMobileLabel = isModelMode ? 'Hulu Asap' : isHuluMode ? 'Data Contoh' : 'Hasil Model';
 
   return (
     <header className="bg-slate-900 text-white shadow-md z-30 flex-shrink-0 border-b border-slate-800">
       {/* FR-W10: Spanduk Permanen Data Tiruan (Hanya jika mode mock) */}
-      {!isModelMode && isMock && (
+      {mode === 'mock' && isMock && (
         <div 
           role="alert"
           className="bg-amber-600 text-amber-950 font-bold px-3 py-1 text-xs tracking-wider uppercase text-center flex items-center justify-center gap-1.5 shadow-inner"
@@ -44,6 +47,17 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <ShieldAlert className="w-4 h-4 text-purple-300 flex-shrink-0" />
           <span>HASIL MODEL EKSPLORATIF PADA ADEGAN HISTORIS (UJI DI LUAR SAMPEL), BUKAN PEMANTAUAN REAL-TIME</span>
+        </div>
+      )}
+
+      {/* Spanduk Permanen Mode Studi Kasus Hulu Asap */}
+      {isHuluMode && (
+        <div
+          role="alert"
+          className="bg-orange-900 text-orange-100 font-bold px-3 py-1 text-xs tracking-wider uppercase text-center flex items-center justify-center gap-1.5 shadow-inner border-b border-orange-800"
+        >
+          <ShieldAlert className="w-4 h-4 text-orange-300 flex-shrink-0" />
+          <span>EKSPERIMENTAL, BUKAN OPERASIONAL, BUKAN ATRIBUSI KAUSAL — STUDI KASUS HULU ASAP G2</span>
         </div>
       )}
 
@@ -67,12 +81,14 @@ export const Header: React.FC<HeaderProps> = ({
             <p className="text-[11px] sm:text-xs text-slate-300 truncate font-normal">
               {isModelMode
                 ? 'Inspeksi hasil model U-Net (Fase 1/1b) pada adegan historis Kalteng'
+                : isHuluMode
+                ? 'Studi kasus kualitatif kandidat titik panas hulu asap (eksperimental)'
                 : 'Pemantau asap karhutla dan titik panas hulu asap'}
             </p>
           </div>
         </div>
 
-        {/* Tab Pemilihan Mode: Hasil Model (Bawaan) vs Rancangan Operasional */}
+        {/* Tab Pemilihan Mode: Hasil Model (Bawaan), Hulu Asap, dan Rancangan Operasional */}
         {onModeChange && (
           <div className="hidden lg:flex bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs font-semibold">
             <button
@@ -88,9 +104,20 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => onModeChange('hulu')}
+              className={`px-3 py-1.5 rounded-md transition-all ${
+                isHuluMode
+                  ? 'bg-orange-700 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Hulu Asap (eksperimental)
+            </button>
+            <button
+              type="button"
               onClick={() => onModeChange('mock')}
               className={`px-3 py-1.5 rounded-md transition-all ${
-                !isModelMode
+                mode === 'mock'
                   ? 'bg-slate-700 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
@@ -103,7 +130,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Pilihan Wilayah (FR-W1) dan Tombol Tentang (FR-W13, FR-W14) */}
         <div className="flex items-center gap-2 flex-shrink-0">
           {/* FR-W1: Pilihan Wilayah (Hanya untuk mode mock/operasional) */}
-          {!isModelMode ? (
+          {mode === 'mock' ? (
             <div className="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs font-semibold">
               <button
                 type="button"
@@ -128,6 +155,10 @@ export const Header: React.FC<HeaderProps> = ({
                 Kalteng
               </button>
             </div>
+          ) : isHuluMode ? (
+            <div className="flex items-center gap-1.5 bg-slate-800 text-orange-300 px-2.5 py-1 rounded-lg border border-orange-800/60 text-xs font-medium">
+              <span>Studi Kasus: Kalteng (G2 v3)</span>
+            </div>
           ) : (
             <div className="flex items-center gap-1.5 bg-slate-800 text-purple-300 px-2.5 py-1 rounded-lg border border-purple-800/60 text-xs font-medium">
               <span>Wilayah: Kalteng (460×640)</span>
@@ -138,11 +169,11 @@ export const Header: React.FC<HeaderProps> = ({
           {onModeChange && (
             <button
               type="button"
-              onClick={() => onModeChange(isModelMode ? 'mock' : 'model')}
+              onClick={() => onModeChange(nextMobileMode)}
               className="lg:hidden flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-700 transition"
               title="Ganti Mode Dasbor"
             >
-              {isModelMode ? 'Rancangan Operasional' : 'Hasil Model'}
+              {nextMobileLabel}
             </button>
           )}
 
