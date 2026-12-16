@@ -8,7 +8,12 @@ from pathlib import Path
 
 import numpy as np
 
-from pipeline.jalankan_terkini import PERINGATAN_KUALITAS_OTSU, cari_scene_terbaru_h9, jalankan_terkini
+from pipeline.jalankan_terkini import (
+    PERINGATAN_KUALITAS_OTSU,
+    cari_scene_terbaru_h9,
+    jalankan_terkini,
+    saring_hotspot_24_jam,
+)
 
 
 class _FakeResp:
@@ -175,3 +180,61 @@ def test_jalankan_terkini_tanpa_kunci_dan_tanpa_bocor_rahasia(tmp_path, monkeypa
     assert rahasia_uji not in captured.err
     assert rahasia_uji not in captured.out
     assert "***" in isi_teks
+
+
+def test_saring_hotspot_24_jam_dan_days2(tmp_path):
+    now = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
+    dt_scene = datetime(2026, 12, 16, 11, 40, tzinfo=timezone.utc)
+
+    # Fixture sintetis berdasar acq_date + acq_time UTC:
+    # - 30 jam lalu: 2026-12-15 06:00 UTC -> dibuang
+    # - 24 jam + 1 menit lalu: 2026-12-15 11:59 UTC -> dibuang
+    # - tepat 24 jam lalu: 2026-12-15 12:00 UTC -> dipakai (inklusif)
+    # - 5 jam lalu: 2026-12-16 07:00 UTC -> dipakai
+    fixture_firms = [
+        {"id": "hp_30j", "acq_date": "2026-12-15", "acq_time": "600", "time_utc": "2026-12-15T06:00:00Z", "lat": -2.3, "lon": 112.6, "frp": 50.0},
+        {"id": "hp_24j1m", "acq_date": "2026-12-15", "acq_time": "1159", "time_utc": "2026-12-15T11:59:00Z", "lat": -2.3, "lon": 112.6, "frp": 40.0},
+        {"id": "hp_24j_tepat", "acq_date": "2026-12-15", "acq_time": "1200", "time_utc": "2026-12-15T12:00:00Z", "lat": -2.3, "lon": 112.6, "frp": 12.0},
+        {"id": "hp_5j", "acq_date": "2026-12-16", "acq_time": "700", "time_utc": "2026-12-16T07:00:00Z", "lat": -2.3, "lon": 112.6, "frp": 20.0},
+    ]
+
+    tersaring = saring_hotspot_24_jam(fixture_firms, now, jam_maks=24.0)
+    assert [h["id"] for h in tersaring] == ["hp_24j_tepat", "hp_5j"]
+
+    panggilan_firms = []
+    mask = np.zeros((460, 640), dtype=np.uint8)
+    mask[200:210, 300:310] = 1
+
+    def fake_firms_days2(region_id, date_str, days=1):
+        panggilan_firms.append((region_id, date_str, days))
+        return fixture_firms
+
+    out_json = tmp_path / "terkini_days2.json"
+    payload = jalankan_terkini(
+        wilayah="kalteng",
+        out_path=out_json,
+        raw_dir=tmp_path / "raw",
+        now_utc=now,
+        scene_finder=lambda now_utc=None, http_get=None: (dt_scene, {"status": "ok"}),
+        scene_downloader=lambda dt, band_list, seg_list, raw_dir: (str(tmp_path), [("a", "ok")]),
+        scene_processor=lambda f, w, dt: {
+            "mask_biner": mask,
+            "ambang_otsu_b01": 0.2,
+            "fraksi_area_asap": 0.0003,
+            "smoke_pixels": 100,
+        },
+        wind_fetcher=lambda lat, lon: {
+            "wind_speed_kmh": 8.0,
+            "wind_direction_from_deg": 120.0,
+            "time_utc": "2026-12-16T11:45:00Z",
+            "source": "Open-Meteo",
+        },
+        firms_fetcher=fake_firms_days2,
+    )
+
+    # Memastikan pemanggilan FIRMS memakai tanggal UTC kemarin dan days=2
+    assert panggilan_firms == [("kalteng", "2026-12-15", 2)]
+    m = payload["scenes"][0]["metadata"]
+    assert m["total_hotspot_mentah_days2"] == 4
+    assert m["total_hotspot_masukan"] == 2
+    assert m["parameter_terkunci"]["jendela_waktu_jam"] == 12.0
