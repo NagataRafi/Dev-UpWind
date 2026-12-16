@@ -227,7 +227,7 @@ Untuk menjaga integritas ilmiah pelaporan proyek Upwind, tabel berikut merangkum
 2. **Keterbatasan Wilayah Geografis Tunggal**: Seluruh adegan berada di Kalimantan Tengah; domain kebakaran lahan gambut di wilayah lain (seperti Riau dan Sumatera Selatan) belum pernah dilatih atau diuji.
 3. **Kesepakatan Label Dasar Rendah**: Nilai IoU antar-penganotasi manusia berkisar antara 0,3354 hingga 0,6557, menunjukkan adanya ambiguitas visual intrinsik pada tepi asap tipis yang membatasi ketepatan batas ground truth.
 4. **Penyimpanan Prediksi Inferensi**: Peta probabilitas inferensi mozaik kontinu model neural pilot/E4 tidak disimpan di disk lokal (hanya checkpoint `.pt` di Colab/Drive dan ringkasan skalar JSON yang tersedia), sehingga evaluasi ulang model terhadap label R1 tidak dapat dilakukan tanpa komputasi inferensi ulang.
-5. **Status Lisensi SmokeViz**: Repositori dataset SmokeViz tidak memiliki berkas lisensi resmi tertulis sehingga diperlakukan sebagai *All Rights Reserved*; penggunaan data dan bobot turunannya dibatasi ketat untuk riset internal akademik dan tidak didistribusikan secara publik tanpa izin tertulis.
+5. **Status Lisensi SmokeViz**: Repositori dataset SmokeViz tidak memiliki berkas lisensi resmi tertulis sehingga diperlakukan sebagai *All Rights Reserved*; penggunaan data dan bobot turunannya dibatasi ketat untuk riset internal akademik dan tidak didistribusikan secara publik tanpa izin tertulis. *[Catatan pembaruan 2026-12-16: status historis pada saat laporan fase 1b dibuat ini telah digantikan oleh rilis resmi CC BY 4.0 per `docs/IZIN_SMOKEVIZ.md` dan `THIRD_PARTY_NOTICES.md`.]*
 6. **Wilayah Riau Belum Berlabel**: Delineasi label wilayah Riau belum dilakukan dan secara resmi ditunda ke Fase V2.
 
 ---

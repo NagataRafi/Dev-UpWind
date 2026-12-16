@@ -92,7 +92,7 @@ Alur pelatihan penuh memerlukan dataset `.npz` lokal atau Colab/Kaggle (tidak di
 
 ## Ucapan Terima Kasih & Sitasi SmokeViz
 
-Terima kasih kepada para penulis dataset **SmokeViz** yang telah memberikan izin tertulis penggunaan dataset untuk riset akademik nonkomersial pada proyek ini ([`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md)). Repositori ini **tidak** mendistribusikan dataset asli SmokeViz maupun bobot pihak ketiga; pengguna yang membutuhkan dataset asli wajib mengunduhnya langsung dari sumber resmi (<https://noaa-gsl-experimental-pds.s3.amazonaws.com/index.html#SmokeViz/>).
+Terima kasih kepada para penulis dataset **SmokeViz** yang telah merilis dataset tersebut di bawah lisensi **CC BY 4.0** (<https://creativecommons.org/licenses/by/4.0/>, [`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md)). Demi menjaga ukuran repositori tetap ringan, repositori ini **tidak** menyertakan berkas data SmokeViz maupun bobot model; pengguna dapat mengunduh dataset resmi langsung dari sumbernya (<https://noaa-gsl-experimental-pds.s3.amazonaws.com/index.html#SmokeViz/>) dengan memenuhi syarat atribusi CC BY 4.0 dan sitasi di bawah.
 
 Sitasi resmi SmokeViz:
 > Rey Koki, Michael McCabe, Dhruv Kedar, Josh Myers-Dean, Annabel Wade, Jebb Stewart, Christina Kumler-Bonfanti, Jed Brown (2025). *SmokeViz: A Large-Scale Satellite Dataset for Wildfire Smoke Detection and Segmentation*. NeurIPS 2025. <https://neurips.cc/virtual/2025/poster/121682> (DOI: `[Belum Diverifikasi]`).
