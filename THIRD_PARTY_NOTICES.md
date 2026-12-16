@@ -55,25 +55,17 @@ Catatan ini memuat lisensi, sumber, dan sifat penggunaan komponen pihak ketiga y
 ## c. SmokeViz
 
 - **Makalah:** *SmokeViz: A Large-Scale Satellite Dataset for Wildfire Smoke Detection and Segmentation* — Rey Koki, Michael McCabe, Dhruv Kedar, Josh Myers-Dean, Annabel Wade, Jebb Stewart, Christina Kumler-Bonfanti, Jed Brown (NeurIPS 2025, `https://neurips.cc/virtual/2025/poster/121682`, `HTTP 200`; DOI: `[Belum Diverifikasi]`).
-- **Bucket S3:** <https://noaa-gsl-experimental-pds.s3.amazonaws.com/?prefix=SmokeViz/&delimiter=/> (Daftar prefix: hanya `SmokeViz/data/` dan `SmokeViz/truth/`; subprefiks tahun 2018–2023; `IsTruncated=false`. Tidak ada berkas README/LICENSE di tingkat teratas maupun subfolder data/ dan truth/. Hasil listing XML persis:
-
-  ```xml
-  <?xml version="1.0" encoding="UTF-8"?>
-  <ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
-    <Name>noaa-gsl-experimental-pds</Name>
-    <Prefix>SmokeViz/</Prefix>
-    ...
-    <CommonPrefixes><Prefix>SmokeViz/data/</Prefix></CommonPrefixes>
-    <CommonPrefixes><Prefix>SmokeViz/truth/</Prefix></CommonPrefixes>
-  </ListBucketResult>
-  ```
-
-  Sub-prefiks `data/` dan `truth/` hanya berisi folder tahun 2018–2023 masing-masing, tanpa berkas lisensi.)
-- **Izin Penggunaan (`docs/IZIN_SMOKEVIZ.md`):** **IZIN TERTULIS PENULIS DITERIMA** melalui balasan email kepada pemilik proyek (`diterima: 2026-12-12`, salinan email disimpan pengguna di luar repositori):
-  1. Boleh dipakai untuk riset akademik nonkomersial (termasuk pralatih U-Net sebelum *fine-tuning* pada adegan Himawari) dengan syarat kredit dan sitasi kepada penulis dan makalah mereka.
-  2. Boleh membagikan bobot pralatih dan dasbor relawan yang menampilkan prediksi, asalkan mencantumkan sitasi.
-  3. **Dilarang mendistribusikan ulang dataset asli SmokeViz** (berkas TIFF mentah, *shard*, maupun salinan dataset).
-- **Status:** **TERVERIFIKASI IZIN NONKOMERSIAL DENGAN SYARAT SITASI** (menggantikan status *All Rights Reserved* tanpa izin sebelumnya per `docs/IZIN_SMOKEVIZ.md`; data asli tetap tidak boleh didistribusikan ulang).
+- **Bucket S3:** <https://noaa-gsl-experimental-pds.s3.amazonaws.com/?prefix=SmokeViz/&delimiter=/> (Daftar prefix: hanya `SmokeViz/data/` dan `SmokeViz/truth/`; subprefiks tahun 2018–2023; `IsTruncated=false`. Tidak ada berkas README/LICENSE di tingkat teratas maupun subfolder `data/` dan `truth/`, termasuk pada pemeriksaan ulang `2026-12-16`.)
+- **Repositori GitHub Resmi Penulis:** <https://github.com/reykoki/SmokeViz> (`README.md`, bagian `## License`, dibuka `2026-12-16`, `HTTP 200`): memuat pernyataan eksplisit rilis di bawah **CC BY 4.0**.
+- **Lisensi Resmi Berlaku (`docs/IZIN_SMOKEVIZ.md`):** **Creative Commons Attribution 4.0 International (CC BY 4.0)** (<https://creativecommons.org/licenses/by/4.0/>, dibuka `2026-12-16`, `HTTP 200`), menggantikan ketentuan sementara korespondensi `2026-12-12` (riset akademik nonkomersial / tanpa redistribusi). Ketentuan CC BY 4.0 membolehkan penggunaan, modifikasi, dan redistribusi untuk aplikasi akademik, komersial, maupun operasional dengan atribusi yang sesuai dan menghormati ketentuan pihak ketiga.
+- **Kutipan Syarat Atribusi CC BY 4.0 (verbatim dari <https://creativecommons.org/licenses/by/4.0/>, diakses `2026-12-16`):**
+  > Attribution — You must give appropriate credit, provide a link to the license, and indicate if changes were made. You may do so in any reasonable manner, but in any way that suggests the licensor endorses you or your use.
+- **Teks Atribusi SmokeViz yang Dipenuhi Proyek Upwind:**
+  - *Pencipta:* Rey Koki, Michael McCabe, Dhruv Kedar, Josh Myers-Dean, Annabel Wade, Jebb Stewart, Christina Kumler-Bonfanti, dan Jed Brown (makalah NeurIPS 2025: *SmokeViz: A Large-Scale Satellite Dataset for Wildfire Smoke Detection and Segmentation*, <https://neurips.cc/virtual/2025/poster/121682>).
+  - *Tautan Lisensi:* <https://creativecommons.org/licenses/by/4.0/>
+  - *Indikasi Perubahan:* Untuk eksperimen *pilot* pralatih Colab di Upwind, citra SmokeViz dikonversi ke paket *uint8* 256x256 dan dipakai khusus untuk *pretraining* U-Net.
+  - *Catatan Teknis Repo:* Repositori ini tetap **tidak** meng-commit data mentah SmokeViz agar ukuran repo ringan (kebijakan teknis, bukan larangan hukum).
+- **Status:** **TERVERIFIKASI CC BY 4.0** (melalui email penulis `2026-12-16` dan `README.md` <https://github.com/reykoki/SmokeViz>; belum tercantum sebagai berkas terpisah pada indeks S3 resmi).
 
 ---
 
@@ -202,6 +194,26 @@ Versi paket diambil dari `web/package-lock.json`; lisensi dibaca langsung dari `
   > `<a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>`
 - **Sifat penggunaan:** Sumber data vektor angin prakiraan dan arsip ($u, v$ 10 m) untuk rancangan *Smoke-to-Source* (`docs/DESAIN_TITIK_PANAS_HULU.md`, `web/src/components/FooterBar.tsx`).
 - **Status:** **TEVERIFIKASI** (halaman Licence dan Terms dibuka 2026-11-30).
+
+---
+
+## k. Smoke_Semantic_Segmenation_Learning_Notebook (MIT) — Referensi Kajian Saja
+
+- **Repositori Resmi:** <https://github.com/reykoki/Smoke_Semantic_Segmenation_Learning_Notebook> *(ejaan asli penulis `Segmenation`)*, dirujuk pada commit `c3058075cbcf5392c44983b4d5d7725590ccb356` (diakses `2026-12-16`, `HTTP 200`).
+- **Lisensi:** **MIT License** — berkas resmi <https://raw.githubusercontent.com/reykoki/Smoke_Semantic_Segmenation_Learning_Notebook/c3058075cbcf5392c44983b4d5d7725590ccb356/LICENSE> (diakses `2026-12-16`, `HTTP 200`).
+- **Baris Hak Cipta & Kutipan Izin (verbatim):**
+  > MIT License
+  >
+  > Copyright (c) 2023 Rey
+  >
+  > Permission is hereby granted, free of charge, to any person obtaining a copy
+  > of this software and associated documentation files (the "Software"), to deal
+  > in the Software without restriction, including without limitation the rights
+  > to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  > copies of the Software, and to permit persons to whom the Software is
+  > furnished to do so, subject to the following conditions:
+- **Sifat Penggunaan di Proyek Upwind:** **Tidak ada kode yang disalin** ke repositori Upwind (terverifikasi `git grep` 0 kecocokan di `pipeline/`, `eval/`, `pilot/`, `web/`); repositori ini hanya dikaji secara *read-only* untuk memahami praproses resmi penulis SmokeViz (terutama `SmokeDataset` / `transforms.ToTensor()` skala `[0,1]` tanpa mean/std serta konversi *thermometer encoding* `data_dict.pkl` — berkas `.pkl` tidak pernah diunduh atau dimuat oleh proyek Upwind).
+- **Status:** **TEVERIFIKASI** (berkas `LICENSE` dibuka langsung pada `2026-12-16`).
 
 ---
 
