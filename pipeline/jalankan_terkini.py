@@ -42,8 +42,10 @@ from pipeline.pembuat_dataset import KOTAK_GRID, saring_sentinel
 from pipeline.pipeline_h9 import baca_segmen_hsd, gabung_segmen, unduh_h9_segmen
 from pipeline.smoke_to_source import (
     PARAMETER_HULU_DEFAULT,
+    _parse_iso_utc,
     bangun_json_dasbor_hulu,
     ekstrak_titik_asap_dari_topeng,
+    parse_waktu_firms_utc,
     peringkat_hotspot_hulu,
 )
 from pipeline.unduh_hotspot_firms import unduh_hotspot_firms
@@ -290,6 +292,40 @@ def _pusat_kotak(wilayah: str) -> Tuple[float, float]:
     return (0.5 * (ltu + lsl), 0.5 * (lob + lot))
 
 
+def saring_hotspot_24_jam(
+    hotspots: Sequence[Mapping[str, Any]],
+    waktu_acuan_utc: datetime,
+    jam_maks: float = 24.0,
+) -> List[Dict[str, Any]]:
+    """
+    Menyaring titik panas FIRMS ke jendela `[waktu_acuan_utc - jam_maks, waktu_acuan_utc]`
+    berdasarkan `acq_date` + `acq_time` (UTC) bila tersedia, atau `time_utc`.
+    Batas tepat `jam_maks` jam (`== 86400` detik untuk 24 jam) dipertahankan inklusif.
+    """
+    acuan = (
+        waktu_acuan_utc.astimezone(timezone.utc)
+        if waktu_acuan_utc.tzinfo
+        else waktu_acuan_utc.replace(tzinfo=timezone.utc)
+    )
+    batas_detik = float(jam_maks) * 3600.0
+    hasil: List[Dict[str, Any]] = []
+    for hp in hotspots:
+        try:
+            if hp.get("acq_date") and hp.get("acq_time") is not None:
+                dt_hp = parse_waktu_firms_utc(str(hp["acq_date"]), hp["acq_time"])
+            elif hp.get("time_utc"):
+                dt_hp = _parse_iso_utc(hp["time_utc"])
+            else:
+                continue
+        except (ValueError, TypeError):
+            continue
+
+        selisih_detik = (acuan - dt_hp).total_seconds()
+        if 0.0 <= selisih_detik <= batas_detik:
+            hasil.append(dict(hp))
+    return hasil
+
+
 def jalankan_terkini(
     wilayah: str = "kalteng",
     out_path: Path = DEFAULT_TERKINI_OUT,
@@ -382,7 +418,8 @@ def jalankan_terkini(
         status_komponen["open_meteo"] = "gagal"
         catatan_masalah.append(f"Open-Meteo Forecast gagal: {exc}")
 
-    # 3. Ambil NASA FIRMS 24 jam terakhir (NOAA-20 + NOAA-21 NRT)
+    # 3. Ambil NASA FIRMS dengan days=2 (tanggal UTC kemarin dan hari ini), lalu saring ke 24 jam terakhir
+    hotspots_mentah: List[Dict[str, Any]] = []
     hotspots: List[Dict[str, Any]] = []
     kunci_firms = get_firms_map_key()
     if not kunci_firms and firms_fetcher is None:
@@ -391,11 +428,14 @@ def jalankan_terkini(
     else:
         try:
             ff = firms_fetcher or unduh_hotspot_firms
-            hotspots = ff(region_id=wilayah, date_str=dt_scene_eff.strftime("%Y-%m-%d"), days=1)
+            tanggal_mulai_utc = (waktu_proses - timedelta(days=1)).strftime("%Y-%m-%d")
+            hotspots_mentah = ff(region_id=wilayah, date_str=tanggal_mulai_utc, days=2)
+            hotspots = saring_hotspot_24_jam(hotspots_mentah, waktu_proses, jam_maks=24.0)
         except Exception as exc:
             status_komponen["firms"] = "gagal"
             err_safe = samarkan_kunci(str(exc), kunci_firms)
             catatan_masalah.append(f"Unduhan FIRMS NRT gagal: {err_safe}")
+            hotspots_mentah = []
             hotspots = []
 
     # 4. Hitung peringkat hulu
@@ -453,6 +493,7 @@ def jalankan_terkini(
             "smoke_pixels": smoke_pixels,
             "smoke_area_km2": round(float(smoke_pixels) * 1.23, 2),
             "rgb_mean": rgb_mean,
+            "total_hotspot_mentah_days2": len(hotspots_mentah),
             "hotspot_dalam_jendela_12j": sum(
                 1
                 for ev in hasil_rank["semua_hotspot_dievaluasi"]
@@ -520,6 +561,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print(
         f"[{args.wilayah}] status={m['status']} scene={m['waktu_scene_utc']} "
         f"latensi_mnt={m['latensi_citra_menit']} fraksi_asap={m['fraksi_area_asap']} "
+        f"hotspot_mentah_2h={m.get('total_hotspot_mentah_days2', m['total_hotspot_masukan'])} "
         f"hotspot={m['total_hotspot_masukan']} kandidat={m['jumlah_lolos']}"
     )
     return 0

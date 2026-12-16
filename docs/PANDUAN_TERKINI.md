@@ -12,7 +12,7 @@
 1. Mencari slot waktu Himawari-9 Full Disk (`AHI-L1b-FLDK`) terbaru yang memiliki kelengkapan band `B01`, `B02`, `B03` dan segmen wilayah (`S05`, `S06`) di bucket publik AWS S3 `noaa-himawari9`.
 2. Mengunduh segmen HSD memakai `pipeline/pipeline_h9.py`, mengkalibrasi albedo fisik, menyusun statistik komposit RGB, dan merectifikasi ke grid proyek `0,01°` lewat `pipeline/navigasi_ahi.py`.
 3. Menghitung topeng asap sementara menggunakan `eval/histogram_kelas.py::hitung_ambang_otsu` pada kanal `B01` beserta sentroid dan titik tepi hulu asap.
-4. Mengunduh titik panas 24 jam terakhir dari NASA FIRMS (`VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT`) apabila `FIRMS_MAP_KEY` tersedia di variabel lingkungan, serta angin 10 m terkini dari Open-Meteo Forecast API (`/v1/forecast`).
+4. Mengunduh titik panas **NASA FIRMS** (`VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT`) dengan `days=2` mulai tanggal UTC kemarin agar mencakup hari ini dan kemarin (UTC), lalu menyaringnya ke **24 jam terakhir** dari waktu proses berdasarkan `acq_date` + `acq_time` (UTC) melalui `saring_hotspot_24_jam` apabila `FIRMS_MAP_KEY` tersedia di variabel lingkungan, serta angin 10 m terkini dari Open-Meteo Forecast API (`/v1/forecast`).
 5. Menghitung peringkat kandidat hulu lewat `pipeline/smoke_to_source.py` (parameter terkunci) dan menyimpan berkas statis ke `web/public/hulu/terkini.json` (di-`.gitignore`, tidak pernah di-*commit* ke Git) untuk ditampilkan oleh dasbor pada `?mode=hulu&sumber=terkini`.
 
 ---
