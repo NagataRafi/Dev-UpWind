@@ -1,0 +1,11 @@
+{
+  "versi": "v3",
+  "tanggal": "2026-12-12",
+  "pengecualian": [
+    {
+      "adegan": "riau_2019-08-12",
+      "status": "dikecualikan",
+      "alasan": "asap tipis dan tidak terlihat pada komposit; penganotasi tidak sepakat; dikecualikan berdasarkan pemeriksaan citra oleh pemilik"
+    }
+  ]
+}

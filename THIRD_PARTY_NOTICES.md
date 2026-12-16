@@ -54,7 +54,7 @@ Catatan ini memuat lisensi, sumber, dan sifat penggunaan komponen pihak ketiga y
 
 ## c. SmokeViz
 
-- **Makalah:** <https://neurips.cc/virtual/2025/poster/121682> (diakses 2026-11-22)
+- **Makalah:** *SmokeViz: A Large-Scale Satellite Dataset for Wildfire Smoke Detection and Segmentation* — Rey Koki, Michael McCabe, Dhruv Kedar, Josh Myers-Dean, Annabel Wade, Jebb Stewart, Christina Kumler-Bonfanti, Jed Brown (NeurIPS 2025, `https://neurips.cc/virtual/2025/poster/121682`, `HTTP 200`; DOI: `[Belum Diverifikasi]`).
 - **Bucket S3:** <https://noaa-gsl-experimental-pds.s3.amazonaws.com/?prefix=SmokeViz/&delimiter=/> (Daftar prefix: hanya `SmokeViz/data/` dan `SmokeViz/truth/`; subprefiks tahun 2018–2023; `IsTruncated=false`. Tidak ada berkas README/LICENSE di tingkat teratas maupun subfolder data/ dan truth/. Hasil listing XML persis:
 
   ```xml
@@ -68,10 +68,12 @@ Catatan ini memuat lisensi, sumber, dan sifat penggunaan komponen pihak ketiga y
   </ListBucketResult>
   ```
 
-  Sub-prefiks `data/` dan `truth/` hanya berisi folder tahun 2018–2023 masing-masing, tanpa berkas lisensi.
-- **Penggunaan dalam proyek ini:** internal akademik, tanpa distribusi data mentah maupun bobot model turunan, sesuai ketentuan pada `docs/PANDUAN_PILOT_COLAB.md` (larangan distribusi data/bobot; hanya pemrosesan internal).
-- **Penggunaan dalam proyek ini:** internal akademik; dilarang mendistribusikan data mentah, shard, maupun bobot terlatih turunan SmokeViz; tidak dibagikan di repo publik atau dashboard sebelum ada izin tertulis dari penulis. Data masukan sumber (produk NOAA) bersifat publik, tetapi status dataset hasil susunan SmokeViz tidak terverifikasi; jangan menulis domain publik.
-- **Status:** **TIDAK ADA LISENSI DITEMUKAN; diperlakukan sebagai All Rights Reserved milik penulis SmokeViz (keputusan pemilik proyek 2026-11-22)**. Pertahankan bukti pemeriksaan: makalah NeurIPS <https://neurips.cc/virtual/2025/poster/121682> (diakses 2026-11-22) tidak memuat pernyataan lisensi; bucket S3 <https://noaa-gsl-experimental-pds.s3.amazonaws.com/?prefix=SmokeViz/&delimiter=/> hanya berisi prefix `SmokeViz/data/` dan `SmokeViz/truth/` tahun 2018–2023 (`IsTruncated=false`); tidak ada berkas README/LICENSE di tingkat manapun.
+  Sub-prefiks `data/` dan `truth/` hanya berisi folder tahun 2018–2023 masing-masing, tanpa berkas lisensi.)
+- **Izin Penggunaan (`docs/IZIN_SMOKEVIZ.md`):** **IZIN TERTULIS PENULIS DITERIMA** melalui balasan email kepada pemilik proyek (`diterima: 2026-12-12`, salinan email disimpan pengguna di luar repositori):
+  1. Boleh dipakai untuk riset akademik nonkomersial (termasuk pralatih U-Net sebelum *fine-tuning* pada adegan Himawari) dengan syarat kredit dan sitasi kepada penulis dan makalah mereka.
+  2. Boleh membagikan bobot pralatih dan dasbor relawan yang menampilkan prediksi, asalkan mencantumkan sitasi.
+  3. **Dilarang mendistribusikan ulang dataset asli SmokeViz** (berkas TIFF mentah, *shard*, maupun salinan dataset).
+- **Status:** **TERVERIFIKASI IZIN NONKOMERSIAL DENGAN SYARAT SITASI** (menggantikan status *All Rights Reserved* tanpa izin sebelumnya per `docs/IZIN_SMOKEVIZ.md`; data asli tetap tidak boleh didistribusikan ulang).
 
 ---
 

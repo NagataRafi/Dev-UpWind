@@ -23,16 +23,35 @@
 #*.tif
 #*.tiff
 #
-## Bobot dan hasil pelatihan model
-#model/**/bobot/
-#model/**/weights/
-#*.pt
-#*.pth
-#*.ckpt
-#checkpoint*/
-#
-## Hasil build Python
-#__pycache__/
+# Bobot dan hasil pelatihan model
+*.pt
+*.pth
+*.ckpt
+checkpoint*/
+pilot_hasil/
+best_unet_smokeviz*/
+
+# Data SmokeViz, citra mentah, dan berkas GIS/array biner
+smokeviz*/
+*.npz
+*.npy
+*.nc
+*.tif
+*.tiff
+*.bz2
+*.DAT
+*.shp
+*.dbf
+*.shx
+*.prj
+*.qgz
+*.qgs
+data/raw/
+data/mentah/
+
+# Hasil build Python
+__pycache__/
+*.pyc
 #
 ## Codebase Memory MCP database dan artifacts lokal
 .codebase-memory/

@@ -67,3 +67,25 @@ python -m pilot.plot_kurva --kurva-dir /kaggle/working/upwind_hasil/kurva --out-
 
 ### Perkiraan Durasi
 Berdasarkan catatan eksekusi GPU Tesla T4 pada pilot sebelumnya (20 langkah per fold untuk 3 fold × 3 seed), pelatihan 3 seed membutuhkan waktu sekitar **~15–30 menit** di GPU T4 (tergantung apakah pralatih SmokeViz dijalankan ulang atau memakai *checkpoint* yang sudah ada, serta beban evaluasi `iou_latih` dan `iou_uji` per `kurva_interval`). **[Asumsi]**
+
+---
+
+## Evaluasi Eksternal pada `dataset_g2_v3` (Latih Semua Gelombang 1)
+
+Mode ini ditambahkan melalui `jalankan_skenario_a_eksternal_g2` (`pilot/latih.py`) dan `plot_perbandingan_eksternal_g2` (`pilot/plot_kurva.py`), serta notebook siap pakai di [`pilot/eval_eksternal_g2_kaggle.ipynb`](../pilot/eval_eksternal_g2_kaggle.ipynb).
+
+### Desain Pra-Registrasi
+- **Data latih (tetap & tanpa kebocoran):** model Skenario A (`smp.Unet` encoder `resnet18`, `encoder_weights=None`, `Adam` LR `1e-3`, `BCEDiceLoss`, `batch_size=16`, augmentasi flip/rotasi 90°) dilatih pada **seluruh 18 patch berlabel Gelombang 1** (3 adegan Kalteng `SCENES_PILOT`), dengan verifikasi SHA-256 `manifest_label_hash` tidak berubah dan jaminan tidak ada adegan Gelombang 2 yang masuk ke data latih.
+- **Angka utama (pra-registrasi):** evaluasi eksternal dilakukan **pada langkah terakhir (`target_steps=300`)** per `seed` (`[0, 1, 2]`), kemudian dirangkum sebagai rata-rata dan simpangan baku (`ddof=1`) antar-seed. **SD hanya mencerminkan variansi antar-seed, bukan variansi antar-adegan.**
+- **Diagnostik saja:** metrik pada langkah `50, 100, 200, 300` disimpan di JSON per seed berlabel `DIAGNOSTIK SAJA` dan **dilarang keras** dipakai untuk memilih langkah terbaik berdasarkan data `g2`.
+- **Protokol evaluasi `dataset_g2_v3`:** memakai `eval.metrik.hitung_metrik_biner` dengan ambang `0.5` pada 3 adegan aktif (`kalteng_2019-09-24`, `kalteng_2019-10-18`, `kalteng_2023-10-02`; `riau_2019-08-12` dikecualikan). Adegan negatif (`kalteng_2019-10-18`) **tidak menghasilkan IoU** dan hanya melaporkan jumlah serta persentase piksel positif palsu. Pembanding Otsu B01/B03 dan C2 dibaca langsung dari [`docs/laporan/2026-12-12_dataset-g2-v3.md`](laporan/2026-12-12_dataset-g2-v3.md) dengan pasangan Otsu(i) vs IoU(i) dan Otsu(ii) vs IoU(ii).
+
+### Cara Mengunggah `dataset_g2_v3` & Menjalankan di Kaggle
+1. Buat dataset privat baru di Kaggle dan unggah seluruh isi `dataset_g2_v3` (`fisik/*.npz`, `label/*.npz`, dan `manifest.json` di tingkat atas dataset).
+2. Lampirkan ke notebook Kaggle: (a) dataset kode (`pilot/`, `eval/`, `docs/laporan/2026-12-12_dataset-g2-v3.md`), (b) dataset Gelombang 1 (`fisik_v3_lama` dan `label_v1`), dan (c) dataset privat `dataset_g2_v3`.
+3. Buka dan jalankan sel 1–5 di [`pilot/eval_eksternal_g2_kaggle.ipynb`](../pilot/eval_eksternal_g2_kaggle.ipynb); Sel 2 mencari dataset secara otomatis berdasarkan isi folder di `/kaggle/input` (tidak bergantung pada nama *slug* tetap). Keluaran (JSON per seed, `eksternal_g2_ringkasan.json`, `eksternal_g2_tabel.md`, dan `plot_perbandingan_eksternal_g2.png`) tersimpan di `/kaggle/working/eksternal_g2`.
+
+### Keterbatasan & Caveat Wajib
+1. **Ukuran sampel uji kecil:** hanya tersedia **2 adegan positif dan 1 adegan negatif** (`riau_2019-08-12` dikecualikan), sehingga **tidak ada klaim signifikansi statistik** maupun validasi wilayah Riau.
+2. **Perbedaan raster dan *resampling* antara pelatihan dan evaluasi (terbaca dari kode):** data fisik latih Gelombang 1 (`dataset_p3a_fisik_v3`) memakai pemotongan persegi `potong_lalo` dan `Image.resize(..., Image.BILINEAR)` / `BOX` (`pipeline/olah_himawari_fm1.py` baris 216, 283–345) tanpa rektifikasi proyeksi per piksel sehingga bergeser ~10 km di Kalteng. Sebaliknya, `dataset_g2_v3` (dari `dataset_p3c_fisik_v1`) direktifikasi per piksel melalui `pipeline/navigasi_ahi.py::resampel_ke_grid` (`metode="area"` sub-sampling 2×2 untuk kanal R05 `B03` atau penurunan 2 km + `Image.Resampling.BILINEAR` pada mode `r20_ekuivalen`, dan `metode="bilinear"` untuk R10/R20; `pipeline/pembuat_dataset.py` baris 268–278). Perbedaan geometri proyeksi dan kernel *resampling* ini dapat memengaruhi ketajaman tepi asap dan tampilan citra antara data latih dan evaluasi.
+3. **Skenario B dan C belum dijalankan pada mode ini:** eksekusi Skenario B (*fine-tune*) dan C (*zero-shot*) memerlukan berkas bobot pralatih SmokeViz (`.pt`) terpisah yang belum disertakan pada mode evaluasi Skenario A ini.

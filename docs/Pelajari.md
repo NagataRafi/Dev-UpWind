@@ -19,6 +19,8 @@ Label klaim yang digunakan di seluruh dokumen:
 - [5. Bab C — Evaluasi dan Protokol Eksperimen](#5-bab-c--evaluasi-dan-protokol-eksperimen)
 - [6. Bab D — Dasbor Web (`web/`)](#6-bab-d--dasbor-web-web)
 - [7. Bab E — Fungsi Publik, API Eksternal, dan Kontrak Data](#7-bab-e--fungsi-publik-api-eksternal-dan-kontrak-data)
+  - [E.3 Keluaran API: Format Nyata dan Hasil Pemantauan 24 Jam](#e3-keluaran-api-format-nyata-dan-hasil-pemantauan-24-jam)
+  - [E.4 Kontrak Data `SmokeFrame` dan Entitas Terkait](#e4-kontrak-data-smokeframe-dan-entitas-terkait)
 - [8. Bab F — Alur Masukan–Keluaran Ujung ke Ujung](#8-bab-f--alur-masukankeluaran-ujung-ke-ujung)
 - [9. Bab G — Keterbatasan dan Hal yang Sengaja Belum Dikerjakan](#9-bab-g--keterbatasan-dan-hal-yang-sengaja-belum-dikerjakan)
 - [10. Pelajaran Penting: Bahaya Normalisasi per Potongan](#10-pelajaran-penting-bahaya-normalisasi-per-potongan)
@@ -173,7 +175,7 @@ Parameter dicari dengan *Normalized Cross-Correlation* (NCC) sub-piksel pada jen
 - **Sudut Zenit Surya (SZA):** `pipeline/pembuat_dataset.py::hitung_sudut_zenit_surya(dt_utc, lat, lon)` menghitung SZA berbasis algoritma NOAA/Spencer (1971). Kondisi siang hari (`daylight`) ditetapkan benar apabila $\text{SZA} < 85^\circ$. **[Literatur]**
 
 ### A.7 Navigasi & Rektifikasi Geostasioner CGMS/JMA (`pipeline/navigasi_ahi.py`)
-Untuk menghilangkan distorsi kurvilinear proyeksi geostasioner, setiap pusat piksel grid $0{,}01^\circ$ dipetakan langsung ke koordinat native $(c, l)$ menggunakan persamaan *Normalized Geostationary Projection* dari **JMA Himawari Standard Data User's Guide (v1.3, Section 4.4–4.5)** (`https://www.data.jma.go.jp/mscweb/en/himawari89/support/support.html`) dan **CGMS LRIT/HRIT Global Specification (Section 4.4)** (`https://www.cgms-info.org/`): **[Literatur]**
+Untuk menghilangkan distorsi kurvilinear proyeksi geostasioner, setiap pusat piksel grid $0{,}01^\circ$ dipetakan langsung ke koordinat native $(c, l)$ menggunakan persamaan *Normalized Geostationary Projection* dari **JMA Himawari Standard Data User's Guide (v1.3, 3 Juli 2017, Section 3, hlm. 5)** (`https://www.data.jma.go.jp/mscweb/en/himawari89/space_segment/hsd_sample/HS_D_users_guide_en_v13.pdf`, `HTTP 200`: *"For Himawari Standard Data, Normalized Geostationary Projection is adopted as defined in 'LRIT/HRIT Global Specification' Section 4.4"*) dan **CGMS LRIT/HRIT Global Specification (Issue 2.8, 30 Oktober 2013, `CGMS/DOC/12/0017`, Section 4.4.3.2, hlm. 26–28)** (`https://cgms-info.org/wp-content/uploads/2021/10/cgms-lrit-hrit-global-specification-(v2-8-of-30-oct-2013).pdf`, `HTTP 200`: *"The projection name string shall be specified as `GEOS (<sub_lon>)`... The World Geodetic System 1984 (WGS84) is used to define the values of the elements used in the projection"*): **[Literatur]**
 - **Parameter header HSD (`PROJ` Block 3):** `sub_lon` ($\lambda_{\text{sub}} = 140{,}7^\circ$), `COFF`, `LOFF`, `CFAC`, `LFAC`, jari-jari ekuator $r_{\text{eq}}$ (`a`), jari-jari kutub $r_{\text{pol}}$ (`b`), dan jarak satelit dari pusat bumi $R_s$ (`dist_center`).
 - **Rumus Geodetik $(\phi, \lambda) \to (c, l)$ (`latlon_ke_col_line`):**
 
@@ -390,6 +392,9 @@ Diambil langsung dari `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`:
 | Fold 1 (`14-Sep`, masif 20,79%) | $0{,}0916 \pm 0{,}1572$ | **$0{,}5885 \pm 0{,}0116$** | $0{,}3066 \pm 0{,}1620$ | $0{,}4802$ | $0{,}3842$ | $0{,}2131$ |
 | Fold 2 (`23-Okt`, gumpalan 23,85%) | $0{,}2845 \pm 0{,}0394$ | $0{,}2406 \pm 0{,}0074$ | $0{,}2628 \pm 0{,}0324$ | $0{,}4082$ | **$0{,}4718$** | $0{,}2441$ |
 
+- **Skenario C2 (*Zero-Shot* Model U-Net EfficientNet-B4 Rekan, `eval/evaluasi_c2.py`, `docs/laporan/2026-12-11_c2-model-rekan.md`):** Evaluasi *zero-shot* model 4-kelas (`Background, Light, Medium, Heavy`, digabung kelas `1–3` menjadi asap) pada 18 *patch* Kalteng menghasilkan IoU rata-rata varian utama (`argmax`) sebesar `0,1876` pada skenario `(i)` (`0,0286` Fold 0, `0,2814` Fold 1, `0,2528` Fold 2) dan `0,2424` pada skenario `(ii)` (`0,0303` Fold 0, `0,4054` Fold 1, `0,2914` Fold 2) — berada di bawah baseline Otsu pada ketiga lipatan akibat *over-prediction* lintas domain (`Recall >= 0,982`, `Presisi <= 0,405`). **[Terukur]**
+- **Evaluasi Eksternal Gelombang 2 (`dataset_g2_v3`, [`docs/laporan/2026-12-15_hasil-eksternal-g2.md`](laporan/2026-12-15_hasil-eksternal-g2.md)):** Pelatihan Skenario A pada seluruh 18 *patch* G1 (`300` langkah, `3` *seed*), Otsu B01, dan C2 *zero-shot* pada 3 adegan aktif Kalteng (`2` positif + `1` negatif; Riau dikecualikan) semuanya menghasilkan rata-rata IoU `<= 0,12` dan positif palsu `20-30%` pada adegan awan tanpa asap tanpa urutan metode yang dapat diklaim. **[Terukur]**
+
 ### C.4 Label Konsensus $A \cap B$ dan Kesepakatan Antar-Penganotasi
 - **Konsensus (`eval/konsensus.py`):** Piksel menjadi `1` (pasti) bila ditandai oleh A dan B ($A \cap B$) tanpa tanda ragu, `0` bila di luar keduanya, dan `255` (ragu) pada beda simetris $A \triangle B$.
 - **Kesepakatan A vs B (`eval/kesepakatan.py`, `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`):** IoU antar-penganotasi untuk `05-Sep`, `14-Sep`, dan `23-Okt` berturut-turut adalah **0,3354**, **0,4685**, dan **0,6557** (rata-rata **0,4865**, Dice **0,6441**), dengan penganotasi B konsisten lebih luas $+26{,}55\%$ hingga $+84{,}46\%$. **[Terukur]**
@@ -482,7 +487,7 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `pipeline/unduh_pilot_8_adegan.py` | `unduh_dan_verifikasi_satu(item, server_size, index, total)` | `dict`, `int`, `int`, `int` | `bool` | Mengunduh `.DAT.bz2` |
 | `pipeline/unduh_pilot_8_adegan.py` | `jalankan_unduhan()` | - | `None` | Unduhan multithread 135 berkas |
 | `pipeline/unduh_pilot_8_adegan.py` | `mode_simulasi()` | - | `None` | Cetak rencana tanpa mengunduh |
-| `pipeline/unduh_hotspot_firms.py` | `unduh_hotspot_firms(region_id, date_str, source=None, days=1, out_dir=None)` | `str`, `str`, `str\|None`, `int`, `str\|None` | `list[dict]` Hotspot | HTTP GET ke FIRMS API, opsional tulis JSON |
+| `pipeline/unduh_hotspot_firms.py` | `unduh_hotspot_firms`, `pilih_sumber_firms`, `cek_ketersediaan_firms`, `gabung_hotspot_multisat`, `main` | `str`, `str`, `str\|list\|None`, ... | `list[dict]` Hotspot | HTTP GET ke FIRMS API (NOAA-20/21 & SP), opsional tulis JSON |
 | `pipeline/analisis_kandidat_hari.py` | `fetch_firms_cached(region, source, date_str, days=5)` | `str`, `str`, `str`, `int` | `list[dict]` | HTTP GET FIRMS & cache CSV |
 | `pipeline/analisis_kandidat_hari.py` | `main()` | - | `None` | Cetak ringkasan kandidat |
 | `pipeline/render_adegan.py` | `muat_pantai_regional()` | - | `list` poligon | Membaca data pantai |
@@ -548,6 +553,12 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `eval/kesepakatan.py` | `buat_peta_ketidaksepakatan(mask_a, mask_b, out_png_path)` | 2×`ndarray`, `Path` | `None` | Menulis PNG |
 | `eval/kesepakatan.py` | `analisis_kesepakatan(path_a, path_b, path_pgw, out_png_path, label)` | 4×`Path`, `str` | `dict` | Menulis PNG |
 | `eval/kesepakatan.py` | `main()` | - | `None` | Menulis laporan |
+| `eval/kesepakatan_anotasi.py` | `validasi_berkas_geojson(geojson_path, pgw, lebar, tinggi, batas=None, min_piksel=4)` | `Path`, `list`, `int`, `int` | `dict` hasil validasi | Membaca GeoJSON (read-only) |
+| `eval/kesepakatan_anotasi.py` | `bangun_mask_konsensus(mask_a, mask_b)` | 2×`ndarray` bool | `ndarray` uint8 (`0/1/255`) | Tidak ada |
+| `eval/kesepakatan_anotasi.py` | `hitung_cohens_kappa(mask_a, mask_b)` | 2×`ndarray` bool | `float \| None` | Tidak ada |
+| `eval/kesepakatan_anotasi.py` | `hitung_ringkasan_kesepakatan(mask_a, mask_b)` | 2×`ndarray` bool | `dict` metrik | Tidak ada |
+| `eval/kesepakatan_anotasi.py` | `muat_daftar_pengecualian(path_json)` | `Path` | `set[str]` ID adegan | Membaca JSON daftar pengecualian |
+| `eval/kesepakatan_anotasi.py` | `evaluasi_paket_gelombang2(akar_paket, dir_keluaran=None, kecualikan=None, perlakukan_ragu_sebagai_asap=False)` | `Path`, `Path \| None`, `set \| None`, `bool` | `dict` ringkasan | Opsional menulis `.npz`/`.json` ke luar git |
 | `eval/konsensus.py` | `baca_pgw_fleksibel(pgw_input)` | `Path \| str` | `tuple` 6 float | Membaca `.pgw` |
 | `eval/konsensus.py` | `muat_mask_pasti_dan_ragu(geojson_path, pgw, lebar, tinggi)` | `Path`, `tuple`, `int`, `int` | `(ndarray pasti, ndarray ragu)` | Membaca GeoJSON |
 | `eval/konsensus.py` | `bangun_label_konsensus(path_a, path_b, path_pgw, lebar, tinggi)` | 3×`Path`, `int`, `int` | `dict` (`label`, statistik) | Tidak ada |
@@ -592,6 +603,7 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `eval/analisis_fase1b.py` | `hitung_mean_std(values, ddof=1)`, `muat_data_fase1b(folder_hasil)`, `verifikasi_konsistensi_iou(runs_dict)`, `buat_tabel_e0`, `buat_tabel_e1_agregat`, `buat_tabel_e1_detail`, `buat_tabel_pembanding_pilot_fase1b`, `buat_tabel_e2`, `buat_tabel_e3`, `buat_tabel_durasi`, `main()` | `list`, `Path`, `dict` | `tuple` / `dict` / `str` | Membaca JSON Fase 1b |
 | `eval/analisis_e4.py` | `hitung_sha256`, `hitung_mean_std`, `verifikasi_keutuhan_pra_e4`, `muat_data_pilot`, `tentukan_status_fraksi`, `analisis_18_run_e4`, `buat_tabel_18_run`, `buat_tabel_ringkasan_per_fold`, `buat_tabel_fraksi_prediksi`, `buat_tabel_perbandingan_fraksi`, `buat_tabel_pembanding_baseline`, `buat_tabel_e4_vs_e1_b_fold1`, `main()` | parameter manifest E4 & pilot | `dict` / `str` / `None` | Verifikasi integritas & tulis tabel |
 | `eval/ringkasan_fase1_1b.py` | `hitung_mean_std`, `muat_data_lengkap`, `buat_tabel_hasil_utama`, `buat_tabel_e0`, `buat_tabel_e1`, `buat_tabel_e2`, `buat_tabel_e3`, `buat_tabel_e4`, `buat_tabel_kesepakatan`, `buat_tabel_sensitivitas_rasterisasi`, `buat_tabel_pernyataan`, `buat_dokumen_lengkap`, `simpan_laporan`, `main()` | `Path` dir pilot & fase1b | `str` / `None` | Menulis laporan ringkasan |
+| `eval/evaluasi_c2.py` | `muat_checkpoint_aman`, `bangun_dan_muat_model_c2`, `konversi_logit_ke_varian_c2`, `evaluasi_c2_pada_kalteng`, `main()` | `Path`, `dict`, `ndarray`, `Module` | `dict` / `int` | Evaluasi *zero-shot* C2 & tulis JSON lokal |
 | `eval/analisis_flagged.py` | `check_flagged()` | - | `None` | Audit berkas flagged |
 | `eval/cari_kosong.py` | `cari_potongan_kosong()` | - | `None` | Cek patch kosong |
 | `eval/siapkan_purge.py` | `siapkan_referensi_dan_manifest()` | - | `None` | Menulis manifest purge |
@@ -625,10 +637,10 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `pilot/latih.py` | `evaluasi_mosaik_adegan(...)` | `Module`, `patch_list`, `scene_id`, ... | `dict` metrik | Inferensi mozaik |
 | `pilot/latih.py` | `evaluasi_iou_latih(...)` | `Module`, `train_patches`, ... | `float` IoU latih | Inferensi patch latih |
 | `pilot/latih.py` | `simpan_kurva_json(kurva_data, run_id, kurva_dir)` | `list`, `str`, `Path` | `Path` | Menulis `kurva_<run_id>.json` |
-| `pilot/latih.py` | `jalankan_uji_asap`, `jalankan_pralatih_smokeviz`, `jalankan_skenario_a`, `jalankan_finetune_b`, `jalankan_evaluasi_c_zeroshot`, `agregasi_dan_simpan_evaluasi_mosaik`, `periksa_kelengkapan_hasil` | `config`, `device`, direktori data | `dict` / `bool` | Melatih & simpan bobot/manifest |
+| `pilot/latih.py` | `jalankan_uji_asap`, `jalankan_pralatih_smokeviz`, `jalankan_skenario_a`, `jalankan_finetune_b`, `jalankan_evaluasi_c_zeroshot`, `agregasi_dan_simpan_evaluasi_mosaik`, `periksa_kelengkapan_hasil`, `muat_pembanding_g2_dari_laporan`, `evaluasi_eksternal_g2`, `jalankan_skenario_a_eksternal_g2` | `config`, `device`, direktori data | `dict` / `bool` | Melatih & simpan bobot/manifest |
 | `pilot/fase1b.py` | `get_waktu_utc_iso()`, `get_git_commit_hash()`, `get_hardware_info(device)`, `hitung_sha256_berkas(file_path, normalisasi_crlf=True)`, `verifikasi_integritas_modul(pilot_dir, expected_hashes)`, `verifikasi_evaluator_ragu_255(evaluator_func)` | `device`, `Path`, `dict` | `str` / `dict` / `bool` | Verifikasi integritas |
 | `pilot/fase1b.py` | `evaluasi_val_smokeviz`, `rekalibrasi_batchnorm`, `tukar_buffer_batchnorm`, `catat_log_loss_epoch`, `latih_himawari_langkah` | model/ckpt, dataloader, config | `dict` metrik | Update BN / latih langkah |
-| `pilot/plot_kurva.py` | `muat_semua_kurva(kurva_dir)`, `agregasi_kurva_per_fold_skenario(records)`, `plot_kurva_grid(kurva_dir, out_png, metrik_uji)`, `main(argv=None)` | `Path`, `list[dict]`, `str` | `list` / `dict` / `Path` | Menulis PNG grid kurva |
+| `pilot/plot_kurva.py` | `muat_semua_kurva(kurva_dir)`, `agregasi_kurva_per_fold_skenario(records)`, `plot_kurva_grid(kurva_dir, out_png, metrik_uji)`, `plot_perbandingan_eksternal_g2(ringkasan_atau_path, out_png, laporan_pembanding_path=None)`, `main(argv=None)` | `Path`, `list[dict]`, `str` | `list` / `dict` / `Path` | Menulis PNG grid kurva & grafik batang G2 |
 | `pilot/statistik_domain.py` | `hitung_statistik_larik`, `hitung_fraksi_kelas`, `hitung_wasserstein`, `ekstrak_piksel_himawari`, `ekstrak_piksel_smokeviz`, `rakit_dan_simpan_panel`, `main()` | `ndarray`, `Path`, `int` | `dict` / `float` / `None` | Menulis panel statistik |
 | `pilot/siapkan_paket_drive.py` | `hitung_sha256`, `inventarisasi_direktori`, `siapkan_manifest_paket`, `main()` | `Path`, `str` | `str` / `list` / `dict` | Menulis manifest paket Drive |
 | `pilot/make_notebook.py`, `pilot/make_fase1b_notebook.py` | `generate_colab_notebook(output_path)`, `main()`, `generate_fase1b_notebook(output_path)` | `Path` | `Path` | Menulis `.ipynb` |
@@ -637,19 +649,77 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 
 ### E.2 API Eksternal yang Dipakai
 
-Sumber lisensi dan atribusi dikutip dari `THIRD_PARTY_NOTICES.md` dan `docs/DESAIN_TITIK_PANAS_HULU.md`. **Berkas `.env` tidak pernah dibaca atau disalin; hanya nama variabel dari `.env.example` dan `pipeline/config.py` yang disebut.**
+Inventaris lengkap seluruh API eksternal dan *endpoint* dasbor internal (parameter, format keluaran, batas laju, lisensi, dan tempo pembaruan resmi) didokumentasikan di [`docs/DAFTAR_API.md`](DAFTAR_API.md), serta panduan uji dan pemantauan berkala di [`docs/PANDUAN_UJI_API.md`](PANDUAN_UJI_API.md). Sumber lisensi dan atribusi dikutip dari `THIRD_PARTY_NOTICES.md` dan `docs/DESAIN_TITIK_PANAS_HULU.md`. **Berkas `.env` tidak pernah dibaca atau disalin; hanya nama variabel dari `.env.example` dan `pipeline/config.py` yang disebut.**
 
 | Layanan | Endpoint / Bucket | Parameter Penting | Bentuk Respons | Autentikasi | Lisensi & Atribusi (`THIRD_PARTY_NOTICES.md`) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **AWS S3 Himawari** (`pipeline/unduh_pilot_8_adegan.py`, `pipeline/pipeline_h9.py`) | `https://noaa-himawari8.s3.amazonaws.com/` & `https://noaa-himawari9.s3.amazonaws.com/` | `AHI-L1b-FLDK/YYYY/MM/DD/HHMM/HS_H08\|H09_YYYYMMDD_HHMM_Bxx_FLDK_Rxx_Sxxxx.DAT.bz2` | Biner HSD terkompresi bzip2 (`.DAT.bz2`); listing XML S3 | Tanpa akun (publik) | JMA/NOAA Open Data: wajib atribusi JMA/NOAA, dilarang menyatakan endorsement, data olahan tidak boleh disebut asli. |
-| **NASA FIRMS** (`pipeline/unduh_hotspot_firms.py`) | `https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/{source}/{area}/{days}/{date_str}` | `source` (`VIIRS_SNPP_SP` / `VIIRS_SNPP_NRT`), `area` (`min_lon,min_lat,max_lon,max_lat`), `days`, `date_str` | CSV baris deteksi (`latitude`, `longitude`, `acq_date`, `acq_time`, `confidence`, `frp`, `satellite`) | Variabel lingkungan `FIRMS_MAP_KEY` (dari `.env` / `.env.example`) | NASA Full & Open Data Policy; wajib atribusi NASA FIRMS / LANCE / ESDIS. |
+| **NASA FIRMS** (`pipeline/unduh_hotspot_firms.py`) | `https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/{source}/{area}/{days}/{date_str}` | `source` (`VIIRS_NOAA20_NRT`, `VIIRS_NOAA21_NRT`, `VIIRS_SNPP_SP`), `area` (`min_lon,min_lat,max_lon,max_lat`), `days`, `date_str` | CSV baris deteksi (`latitude`, `longitude`, `acq_date`, `acq_time`, `confidence`, `frp`, `satellite`) | Variabel lingkungan `FIRMS_MAP_KEY` (dari `.env` / `.env.example`) | NASA Full & Open Data Policy; wajib atribusi NASA FIRMS / LANCE / ESDIS. |
 | **Open-Meteo** (`docs/DESAIN_TITIK_PANAS_HULU.md`) | `https://api.open-meteo.com/v1/forecast` & `https://archive-api.open-meteo.com/v1/archive` | `latitude`, `longitude`, `hourly=wind_speed_10m,wind_direction_10m` | JSON deret waktu per jam | Tanpa kunci API (rate limit berlaku) | **CC BY 4.0** untuk data API; kode server `AGPLv3` **dilarang disalin** ke repo. |
 | **Copernicus CDS ERA5 / ERA5-Land** (`docs/DESAIN_TITIK_PANAS_HULU.md`) | Copernicus Climate Data Store API (`reanalysis-era5-single-levels`, `reanalysis-era5-land`) | Variabel angin 10 m (`u10`, `v10`), tanggal, jam UTC, bounding box | GRIB / NetCDF | Kunci/akun CDS (`~/.cdsapirc`) | **Copernicus License (CC BY 4.0)** dengan atribusi Copernicus C3S & DOI dataset. |
-| **Bucket SmokeViz** (`THIRD_PARTY_NOTICES.md`, `pipeline/bungkus_smokeviz.py`) | `https://noaa-gsl-experimental-pds.s3.amazonaws.com/?prefix=SmokeViz/&delimiter=/` | Subprefiks `SmokeViz/data/` dan `SmokeViz/truth/` (tahun 2018–2023) | Pasangan TIFF tanpa kompresi (float64 & int32) | Tanpa akun (publik) | **Tidak ada lisensi tertulis; diperlakukan sebagai *All Rights Reserved*** milik penulis SmokeViz. Hanya internal akademik; dilarang mendistribusikan data/shard/bobot turunan. |
+| **Bucket SmokeViz** (`THIRD_PARTY_NOTICES.md`, `docs/IZIN_SMOKEVIZ.md`, `pipeline/bungkus_smokeviz.py`) | `https://noaa-gsl-experimental-pds.s3.amazonaws.com/?prefix=SmokeViz/&delimiter=/` | Subprefiks `SmokeViz/data/` dan `SmokeViz/truth/` (tahun 2018–2023) | Pasangan TIFF tanpa kompresi (float64 & int32) | Tanpa akun (publik) | **Izin riset akademik nonkomersial dari penulis (`docs/IZIN_SMOKEVIZ.md`)**: data asli tidak boleh disebar ulang; bobot pralatih dan dasbor relawan boleh dibagikan dengan sitasi makalah (Koki dkk., NeurIPS 2025). |
 
 ---
 
-### E.3 Kontrak Data `SmokeFrame` dan Entitas Terkait
+### E.3 Keluaran API: Format Nyata dan Hasil Pemantauan 24 Jam
+
+Subbab ini merangkum bentuk keluaran nyata dari masing-masing API serta hasil pemantauan 24 jam yang tercatat di [`docs/laporan/2026-12-08_ringkasan-pantau-api.md`](laporan/2026-12-08_ringkasan-pantau-api.md).
+
+#### A. NASA FIRMS (CSV `VIIRS_NOAA20_NRT`)
+Format CSV Area API (`https://firms.modaps.eosdis.nasa.gov/api/area/csv/...`) mengembalikan kolom berikut (**[Literatur]** / **[Terukur]**):
+
+| Kolom | Arti & Satuan | Contoh Terukur (`2026-12-09`, Riau `97.5,-2.6,106.5,2.4`) |
+| :--- | :--- | :--- |
+| `latitude`, `longitude` | Koordinat pusat piksel titik panas (derajat) | `-2.18305`, `102.88715` |
+| `bright_ti4` | Suhu kecerahan kanal I-4 VIIRS (Kelvin) | `336.04` |
+| `scan`, `track` | Ukuran piksel arah *scan* dan *track* (km) | `0.52`, `0.5` |
+| `acq_date`, `acq_time` | Tanggal (`YYYY-MM-DD`) dan waktu akuisisi `HHMM` UTC (`709` = `07:09 UTC`) | `2026-12-09`, `709` |
+| `satellite`, `instrument` | Kode satelit (`N20` = NOAA-20) dan instrumen (`VIIRS`) | `N20`, `VIIRS` |
+| `confidence`, `version` | Tingkat keyakinan (`l`/`n`/`h`) dan versi pemrosesan | `n`, `2.0NRT` |
+| `bright_ti5`, `frp` | Suhu kecerahan kanal I-5 (K) dan *Fire Radiative Power* (MW) | `287.32`, `5.34` |
+| `daynight` | Flag siang/malam (`D` / `N`) | `D` |
+
+Contoh baris mentah terukur (**[Terukur]**):
+`-2.18305,102.88715,336.04,0.52,0.5,2026-12-09,709,N20,VIIRS,n,2.0NRT,287.32,5.34,D`
+
+#### B. Open-Meteo (JSON `/v1/forecast`)
+Respons JSON memuat metadata lokasi (`latitude`, `longitude`, `elevation`), `current_units`, dan objek `current` (`time`, `interval`, `wind_speed_10m` dalam `km/h` bawaan atau `m/s` bila `wind_speed_unit=ms`, `wind_direction_10m` dalam derajat). Pada pemanggilan contoh untuk koordinat `(-1.5, 113)` sekitar pukul `13:28 UTC`, nilai `current.time` yang dikembalikan adalah `13:15Z` (**[Terukur]**).
+
+Halaman dokumentasi parameter Open-Meteo (`https://open-meteo.com/en/docs`, `HTTP 200`) hanya mencantumkan *"Wind direction at 10, 80, 120 or 180 meters above ground"* dalam derajat (`°`), sedangkan definisi matematisnya terverifikasi langsung pada kode sumber resmi Open-Meteo (`https://raw.githubusercontent.com/open-meteo/open-meteo/main/Sources/App/Helper/Meteorology.swift`, `HTTP 200`, baris 18–39): fungsi `windirection` menghitung `atan2(u, v).radiansToDegrees + 180` dan fungsi `oceanCurrentDirection` (*"Calculate the direction a current is flowing towards from its vector components"*) memanggil `windirectionFast(...).map(oppositeDirection)` (menambah $+180^\circ$). Dengan demikian, `wind_direction_10m` terverifikasi menggunakan konvensi meteorologi standar yaitu arah **asal** tiupan angin, sedangkan asap/aliran bergerak ke arah berlawanan (`+180` derajat) (**[Literatur]**).
+
+#### C. AWS S3 Himawari-9 (`noaa-himawari9`)
+Endpoint listing S3 mengembalikan XML (`ListBucketResult`), sedangkan objek data berformat biner HSD (*Himawari Standard Data*) terkompresi `bzip2` dengan pola nama `HS_H09_YYYYMMDD_HHMM_Bnn_FLDK_Rnn_Sxxyy.DAT.bz2`. Contoh terukur: `HS_H09_20261209_1300_B01_FLDK_R10_S0110.DAT.bz2` (observasi `13:00 UTC`, kanal `B01`, cakupan penuh `FLDK`, segmen `01` dari `10`, ukuran tipikal ~1,6–2,3 MB, `LastModified` `13:10:55Z` sehingga tersedia ~11 menit setelah stempel observasi) (**[Terukur]**). Berdasarkan dokumen resmi **JMA Himawari Standard Data User's Guide (v1.3, 3 Juli 2017, Section 4, Table 4, hlm. 6–7)** (`https://www.data.jma.go.jp/mscweb/en/himawari89/space_segment/hsd_sample/HS_D_users_guide_en_v13.pdf`, `HTTP 200`), format umum `HS_aaa_yyyymmdd_hhnn_Bbb_cccc_Rjj_Skkll.DAT` mendefinisikan `jj` sebagai *"Spatial resolution at SSP"* (`05`: `0.5 km`, `10`: `1 km`, `20`: `2 km`) dan `kkll` sebagai *"Information on the segment division of Himawari Standard Data"* (`kk`: *segment number* `01–ll`, `ll`: *total number of segments* `01–99`, `0101`: *no division*) (**[Literatur]**). Berkas ini adalah **data radiometrik mentah**, bukan berkas gambar siap tampil; komposit RGB `B03/B02/B01` dibentuk oleh `pipeline/`.
+
+#### D. Hasil Pemantauan 24 Jam (`docs/laporan/2026-12-08_ringkasan-pantau-api.md`)
+Pengukuran dilakukan pengguna pada server WSL via Tailscale mulai `2026-12-06T17:40Z` (**[Terukur]**, sumber: [`docs/laporan/2026-12-08_ringkasan-pantau-api.md`](laporan/2026-12-08_ringkasan-pantau-api.md)):
+
+| API | Sukses | Latensi Med / p95 (ms) | Tempo Min / Med / Maks (menit) | Kelambatan Med / p95 (menit) |
+| :--- | :---: | :---: | :---: | :---: |
+| `firms_noaa20` | `96/96` (`100%`) | `1273,0 / 2142,4` | `660,0 / 709,5 / 759,0` | `382,6 / 749,9` |
+| `himawari_s3` | `281/282` (`99,7%`) | `2268,9 / 5027,6` | `10,0 / 10,0 / 20,0` | `15,8 / 20,2` |
+| `open_meteo` | `94/96` (`97,9%`) | `1022,2 / 2064,8` | `15,0 / 15,0 / 30,0` | `12,0 / 13,0` |
+
+Keterbatasan pengukuran (**apa adanya**):
+1. Tempo `firms_noaa20` ~11–12,7 jam mencerminkan dua lintasan harian NOAA-20 serta ada-tidaknya titik panas pada musim hujan, bukan jadwal pembaruan server; "kelambatan" FIRMS bukan latensi pengiriman, dan latensi ketersediaan sejati memerlukan metrik "pertama-terlihat" (*pekerjaan lanjutan*, **[Belum Diverifikasi]**).
+2. Tempo `open_meteo` 15 menit adalah resolusi *slot* `current`, bukan jadwal pembaruan model NWP; klaim resmi pembaruan 6 jam (global) / 1–3 jam (regional) tidak diukur karena memerlukan stempel waktu *run* model dari metadata endpoint.
+3. Tempo `himawari_s3` 10 menit sesuai klaim resmi; nilai maksimum 20 menit kemungkinan berkaitan dengan jeda rutin JMA `02:40 UTC` (**[Belum Diverifikasi]**).
+4. Terdapat satu putaran sampel ekstra pada `2026-12-06T17:44Z` dari *instance* sesaat.
+5. Kegagalan sesaat (`open_meteo` 2 kali, `himawari_s3` 1 kali) berupa `ConnectionReset`.
+6. Pengukuran hanya pada satu lokasi uji; latensi bergantung pada kondisi jaringan.
+
+#### E. Ringkasan API dari `docs/DAFTAR_API.md`
+
+| API / Layanan | Masukan Utama | Keluaran | Format | Sifat / Akses |
+| :--- | :--- | :--- | :--- | :--- |
+| **NASA FIRMS** | `MAP_KEY`, `SOURCE`, `AREA`, `DAY_RANGE`, `DATE` | Titik panas (`latitude`, `longitude`, `acq_date`, `acq_time`, `frp`, `satellite`, dll.) | CSV | NRT/SP, batas 5.000 transaksi/10 mnt |
+| **Open-Meteo** | `latitude`, `longitude`, `current`/`hourly`, `wind_speed_unit`, `timezone` | Angin 10 m (`wind_speed_10m`, `wind_direction_10m`, `time`) | JSON | Publik non-komersial CC BY 4.0 (10.000/hari) |
+| **AWS S3 Himawari** | `bucket`, `prefix`, `list-type=2`, `max-keys` / kunci objek | Daftar objek XML / data mentah HSD | XML / `.DAT.bz2` | Publik anonim JMA/NOAA Open Data |
+| **Copernicus CDS ERA5** | `dataset`, `variable`, `year`/`month`/`day`/`time`, `area`, `format` | Angin reanalisis 10 m (`u10`, `v10`) | NetCDF / GRIB | Token CDS + antrean asinkron (~5 hari lag) |
+| **Dasbor Internal Upwind** | Rute `/?mode=mock`, `/?mode=model`, `/data/...`, `/hasil-model/...` | Status sistem, indeks bingkai, bundel `SmokeFrame`, overlay PNG | JSON / PNG | Lokal Vite dev server |
+
+---
+
+### E.4 Kontrak Data `SmokeFrame` dan Entitas Terkait
 
 Sumber: `web/src/types.ts` dan `ARSITEKTUR.md` Bagian 3.
 
@@ -1034,6 +1104,8 @@ Pelajari berkas proyek secara bertahap dengan tiga pertanyaan latihan mandiri di
    Audit langsung pada sampel SmokeViz (NeurIPS 2025) membuktikan: (a) hanya RGB 3-kanal tanpa kanal termal/temporal, (b) tanpa georeferensi EPSG, (c) label poligon 3 kelas (*Heavy, Medium, Light*) pada vegetasi Amerika Utara (GOES-16 ABI), dan (d) nilai piksel sudah mengalami *per-patch min-max stretch*. Hasil Fase 1b E2–E3 mengonfirmasi adanya *domain shift* kuat pada statistik Batch Normalization antar-sensor. **[Terukur]**
 6. **Kalibrasi Ambang Batas Topeng Awan Dingin Tropis:**
    Ambang $T_{B13} < 265\ \text{K}$ adalah aturan awal; awan sirus tipis tropis yang bertemperatur relatif hangat ($265\text{–}273\ \text{K}$) namun menyerupai asap tipis belum dievaluasi toleransinya secara kuantitatif. **[Usulan desain]**
+7. **Metrik Pemantauan API yang Masih Terbuka:**
+   Latensi ketersediaan sejati NASA FIRMS berbasis waktu "pertama-terlihat", waktu *run* model NWP pada Open-Meteo (untuk memverifikasi klaim 6 jam global / 1–3 jam regional), serta konfirmasi penyebab lonjakan tempo maksimum 20 menit pada `himawari_s3` (dugaan jeda JMA `02:40 UTC`) masih **[Belum Diverifikasi]**.
 
 ---
 
@@ -1069,3 +1141,8 @@ $$
    Aturan bahwa seluruh potongan adegan yang diambil pada **tanggal kalender yang sama** wajib diletakkan pada kelompok yang sama (semua masuk set latih ATAU semua masuk set uji; di `eval/test_split_integrity.py` diperkuat menjadi pengelompokan per kejadian dengan jarak $\le 3$ hari kalender). Bila potongan pada jam 03:00 UTC dimasukkan ke set latih dan potongan pada jam 04:00 UTC pada hari yang sama dimasukkan ke set uji, model akan "menyontek" pola cuaca, awan, dan bentuk gumpalan asap yang hampir identik. Ini disebut kebocoran data (*data leakage*), yang menyebabkan metrik evaluasi tampak tinggi di atas kertas namun gagal total saat diuji pada hari baru di dunia nyata. **[Literatur]**
 8. **Seed (Bilangan Pengacak Awal) dan Reproduksibilitas:**
    Nilai angka awal yang diberikan kepada pembangkit bilangan acak komputer (*pseudo-random number generator*) saat menginisialisasi bobot jaringan saraf tiruan atau mengocok urutan data. Dengan menetapkan nilai *seed* yang sama (misal *seed* 42), seluruh hasil eksperimen, bobot, dan kurva pelatihan dapat diulang (*reproduced*) secara identik oleh peneliti lain. Standar proyek Upwind mewajibkan pelaporan hasil sebagai rata-rata dan simpangan baku dari minimal tiga seed berbeda (misal seed 0, 1, 2 pada pilot). **[Usulan desain]**
+9. **`acq_time` (Acquisition Time):** Waktu akuisisi pengamatan satelit dalam format `HHMM` UTC tanpa tanda titik dua (misal `709` berarti `07:09 UTC`).
+10. **FRP (*Fire Radiative Power*):** Laju energi radiasi termal yang dipancarkan api dalam satuan megawatt (MW) pada deteksi titik panas FIRMS.
+11. **FLDK (*Full Disk*):** Mode pemindaian penuh cakram bumi yang terlihat oleh satelit geostasioner Himawari setiap 10 menit.
+12. **HSD (*Himawari Standard Data*):** Format berkas biner standar JMA untuk data radiometrik mentah instrumen AHI (terkompresi `.DAT.bz2` di AWS S3).
+13. **Slot `current` (Open-Meteo):** Stempel waktu kelipatan 15 menit yang dipakai endpoint `/v1/forecast?current=...` untuk melaporkan kondisi cuaca terkini hasil interpolasi/prakiraan, berbeda dari waktu pembaruan *run* model NWP.
