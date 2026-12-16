@@ -22,6 +22,8 @@ import {
   fetchModelBundle,
   fetchHuluDataset,
   fetchHuluTerkiniDataset,
+  probeTerkiniDataset,
+  resolveInitialRoute,
   formatToWIB
 } from './api';
 import { Header } from './components/Header';
@@ -40,24 +42,32 @@ import { ModelLayerControl } from './components/ModelLayerControl';
 import { ModelGallery } from './components/ModelGallery';
 
 export const App: React.FC = () => {
-  // Mode dasbor: 'model' (default bawaan), 'hulu' (?mode=hulu), atau 'mock' (?mode=mock)
+  // Mode dasbor: 'model' (default bawaan bila terkini.json tidak ada), 'hulu', atau 'mock'
   const [dashboardMode, setDashboardMode] = useState<DashboardMode>('model');
+  const [initialRouteChecked, setInitialRouteChecked] = useState<boolean>(false);
 
-  // Inisialisasi mode dari query string URL saat pertama dimuat
+  // Inisialisasi rute awal: jika tanpa ?mode=, buka Terkini bila valid, jika tidak -> Mode Model (BUKAN mock)
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const m = params.get('mode');
-    if (m === 'mock') {
-      setDashboardMode('mock');
-    } else if (m === 'hulu') {
-      setDashboardMode('hulu');
-    } else if (m === 'model') {
-      setDashboardMode('model');
-    }
-    const s = params.get('sumber');
-    if (s === 'terkini') {
-      setHuluSource('terkini');
-    }
+    let active = true;
+    resolveInitialRoute(window.location.search, probeTerkiniDataset).then((res) => {
+      if (!active) return;
+      setDashboardMode(res.mode);
+      setHuluSource(res.huluSource);
+      if (res.preloadedTerkini) {
+        setHuluDataset(res.preloadedTerkini);
+        if (res.preloadedTerkini.scenes.length > 0) {
+          setSelectedHuluSceneId(res.preloadedTerkini.scenes[0].scene_id);
+        }
+        const url = new URL(window.location.href);
+        url.searchParams.set('mode', 'hulu');
+        url.searchParams.set('sumber', 'terkini');
+        window.history.replaceState({}, '', url.toString());
+      }
+      setInitialRouteChecked(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleModeChange = (mode: DashboardMode) => {
@@ -81,6 +91,7 @@ export const App: React.FC = () => {
   };
 
   const handleHuluSourceChange = (src: HuluSourceMode) => {
+    setDashboardMode('hulu');
     setHuluSource(src);
     setHuluDataset(null);
     setHuluError(null);
@@ -180,12 +191,13 @@ export const App: React.FC = () => {
     }
   };
 
-  // 1. Muat Status Sistem Global (Mode Mock)
+  // 1. Muat Status Sistem Global (Hanya untuk Mode Mock — jangan campur ke mode model/terkini)
   useEffect(() => {
+    if (!initialRouteChecked || dashboardMode !== 'mock') return;
     fetchSystemStatus()
       .then(setStatus)
       .catch((err) => console.warn('Peringatan status sistem:', err));
-  }, []);
+  }, [initialRouteChecked, dashboardMode]);
 
   // 2. Muat Indeks Bingkai saat Wilayah Berganti (Mode Mock, FR-W1)
   useEffect(() => {
@@ -229,7 +241,7 @@ export const App: React.FC = () => {
 
   // 4. Muat Indeks Hasil Model saat Masuk Mode Model
   useEffect(() => {
-    if (dashboardMode !== 'model') return;
+    if (!initialRouteChecked || dashboardMode !== 'model') return;
     if (!modelIndex) {
       setModelLoading(true);
       fetchModelIndex()
@@ -242,7 +254,7 @@ export const App: React.FC = () => {
           setModelLoading(false);
         });
     }
-  }, [dashboardMode, modelIndex]);
+  }, [initialRouteChecked, dashboardMode, modelIndex]);
 
   // Cari Run Meta yang Cocok di Mode Model
   const currentModelRun: ModelRunMeta | null = React.useMemo(() => {
@@ -277,7 +289,13 @@ export const App: React.FC = () => {
 
   // 6. Muat Dataset Studi Kasus / Terkini Hulu Asap saat Masuk Mode Hulu
   useEffect(() => {
-    if (dashboardMode !== 'hulu') return;
+    if (!initialRouteChecked || dashboardMode !== 'hulu') return;
+    if (
+      huluSource === 'terkini' &&
+      huluDataset?.metadata_global?.sumber_mode === 'terkini'
+    ) {
+      return;
+    }
     setHuluLoading(true);
     setHuluError(null);
     const loader = huluSource === 'terkini' ? fetchHuluTerkiniDataset : fetchHuluDataset;
@@ -294,7 +312,7 @@ export const App: React.FC = () => {
         setHuluError(err.message);
         setHuluLoading(false);
       });
-  }, [dashboardMode, huluSource]);
+  }, [initialRouteChecked, dashboardMode, huluSource]);
 
   const currentHuluScene: HuluSceneData | null = React.useMemo(() => {
     if (!huluDataset || huluDataset.scenes.length === 0) return null;
@@ -342,10 +360,18 @@ export const App: React.FC = () => {
       <Header
         regionId={regionId}
         onRegionChange={(reg) => setRegionId(reg)}
-        status={status}
+        status={dashboardMode === 'mock' ? status : null}
         onOpenAbout={() => setIsAboutOpen(true)}
         mode={dashboardMode}
         onModeChange={handleModeChange}
+        huluSource={huluSource}
+        onSelectTerkini={() => handleHuluSourceChange('terkini')}
+        onSelectHuluG2={() => handleHuluSourceChange('g2')}
+        huluRegionLabel={
+          currentHuluScene
+            ? `Terkini: ${currentHuluScene.metadata.region_id.toUpperCase()}`
+            : undefined
+        }
       />
 
       {/* TAMPILAN BERDASARKAN MODE */}
@@ -436,6 +462,7 @@ export const App: React.FC = () => {
             currentFrame={null}
             mode="hulu"
             huluScene={currentHuluScene}
+            huluSource={huluSource}
           />
 
           {/* Bilah Kontrol Sumber, Adegan & Parameter Terkunci */}
@@ -523,7 +550,7 @@ export const App: React.FC = () => {
                 </div>
               ) : (
                 <MapView
-                  regionId="kalteng"
+                  regionId={currentHuluScene?.metadata.region_id ?? 'kalteng'}
                   bundle={currentHuluMapBundle}
                   layers={{
                     smokeMask: false,
@@ -584,6 +611,7 @@ export const App: React.FC = () => {
                 isOpenMobile={isHuluMobilePanelOpen}
                 onToggleMobile={() => setIsHuluMobilePanelOpen(!isHuluMobilePanelOpen)}
                 scoreLabel="Skor eksperimental:"
+                emptyMessage={huluSource === 'terkini' ? 'Tidak ada kandidat sumber' : undefined}
               />
             )}
           </div>
@@ -666,7 +694,7 @@ export const App: React.FC = () => {
 
       {/* FR-W14: Atribusi kaki halaman */}
       <FooterBar
-        status={status}
+        status={dashboardMode === 'mock' ? status : null}
         onOpenAbout={() => setIsAboutOpen(true)}
         mode={dashboardMode}
       />

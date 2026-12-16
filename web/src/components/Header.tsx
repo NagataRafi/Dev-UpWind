@@ -1,5 +1,5 @@
 import React from 'react';
-import { RegionId, SystemStatus, DashboardMode } from '../types';
+import { RegionId, SystemStatus, DashboardMode, HuluSourceMode } from '../types';
 import { Flame, Info, AlertTriangle, ShieldAlert } from 'lucide-react';
 
 interface HeaderProps {
@@ -9,6 +9,10 @@ interface HeaderProps {
   onOpenAbout: () => void;
   mode?: DashboardMode;
   onModeChange?: (mode: DashboardMode) => void;
+  huluSource?: HuluSourceMode;
+  onSelectTerkini?: () => void;
+  onSelectHuluG2?: () => void;
+  huluRegionLabel?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -17,11 +21,16 @@ export const Header: React.FC<HeaderProps> = ({
   status,
   onOpenAbout,
   mode = 'mock',
-  onModeChange
+  onModeChange,
+  huluSource = 'g2',
+  onSelectTerkini,
+  onSelectHuluG2,
+  huluRegionLabel
 }) => {
   const isMock = status?.is_mock ?? true;
   const isModelMode = mode === 'model';
   const isHuluMode = mode === 'hulu';
+  const isTerkiniMode = isHuluMode && huluSource === 'terkini';
   const nextMobileMode: DashboardMode = isModelMode ? 'hulu' : isHuluMode ? 'mock' : 'model';
   const nextMobileLabel = isModelMode ? 'Hulu Asap' : isHuluMode ? 'Data Contoh' : 'Hasil Model';
 
@@ -50,14 +59,18 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
-      {/* Spanduk Permanen Mode Studi Kasus Hulu Asap */}
+      {/* Spanduk Permanen Mode Hulu Asap (Terkini / Studi Kasus G2) */}
       {isHuluMode && (
         <div
           role="alert"
           className="bg-orange-900 text-orange-100 font-bold px-3 py-1 text-xs tracking-wider uppercase text-center flex items-center justify-center gap-1.5 shadow-inner border-b border-orange-800"
         >
           <ShieldAlert className="w-4 h-4 text-orange-300 flex-shrink-0" />
-          <span>EKSPERIMENTAL, BUKAN OPERASIONAL, BUKAN ATRIBUSI KAUSAL — STUDI KASUS HULU ASAP G2</span>
+          <span>
+            {isTerkiniMode
+              ? 'EKSPERIMENTAL, BUKAN OPERASIONAL, BUKAN ATRIBUSI KAUSAL — HULU ASAP TERKINI (OTSU B01 BELUM TERVALIDASI)'
+              : 'EKSPERIMENTAL, BUKAN OPERASIONAL, BUKAN ATRIBUSI KAUSAL — STUDI KASUS HULU ASAP G2'}
+          </span>
         </div>
       )}
 
@@ -81,16 +94,29 @@ export const Header: React.FC<HeaderProps> = ({
             <p className="text-[11px] sm:text-xs text-slate-300 truncate font-normal">
               {isModelMode
                 ? 'Inspeksi hasil model U-Net (Fase 1/1b) pada adegan historis Kalteng'
+                : isTerkiniMode
+                ? 'Pemantauan satu-kali kandidat titik panas hulu asap terkini (eksperimental)'
                 : isHuluMode
                 ? 'Studi kasus kualitatif kandidat titik panas hulu asap (eksperimental)'
-                : 'Pemantau asap karhutla dan titik panas hulu asap'}
+                : 'Pemantau asap karhutla dan titik panas hulu asap (rancangan contoh)'}
             </p>
           </div>
         </div>
 
-        {/* Tab Pemilihan Mode: Hasil Model (Bawaan), Hulu Asap, dan Rancangan Operasional */}
+        {/* Tab Pemilihan Mode: Terkini, Hasil Model, Studi Kasus G2, dan Rancangan Operasional */}
         {onModeChange && (
           <div className="hidden lg:flex bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => (onSelectTerkini ? onSelectTerkini() : onModeChange('hulu'))}
+              className={`px-3 py-1.5 rounded-md transition-all ${
+                isTerkiniMode
+                  ? 'bg-amber-700 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Hulu Asap Terkini (eksperimental)
+            </button>
             <button
               type="button"
               onClick={() => onModeChange('model')}
@@ -104,9 +130,9 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onModeChange('hulu')}
+              onClick={() => (onSelectHuluG2 ? onSelectHuluG2() : onModeChange('hulu'))}
               className={`px-3 py-1.5 rounded-md transition-all ${
-                isHuluMode
+                isHuluMode && !isTerkiniMode
                   ? 'bg-orange-700 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
@@ -154,6 +180,10 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 Kalteng
               </button>
+            </div>
+          ) : isTerkiniMode ? (
+            <div className="flex items-center gap-1.5 bg-slate-800 text-amber-300 px-2.5 py-1 rounded-lg border border-amber-700/60 text-xs font-medium">
+              <span>{huluRegionLabel ?? 'Terkini (Eksperimental)'}</span>
             </div>
           ) : isHuluMode ? (
             <div className="flex items-center gap-1.5 bg-slate-800 text-orange-300 px-2.5 py-1 rounded-lg border border-orange-800/60 text-xs font-medium">

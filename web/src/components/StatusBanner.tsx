@@ -1,5 +1,5 @@
 import React from 'react';
-import { SystemStatus, SmokeFrame, DashboardMode, HuluSceneData } from '../types';
+import { SystemStatus, SmokeFrame, DashboardMode, HuluSceneData, HuluSourceMode } from '../types';
 import { formatToWIB, DATA_STALE_THRESHOLD_MINUTES } from '../api';
 import { Clock, Moon, CloudRain, AlertCircle, CheckCircle2, AlertTriangle } from 'lucide-react';
 
@@ -8,16 +8,45 @@ interface StatusBannerProps {
   currentFrame: SmokeFrame | null;
   mode?: DashboardMode;
   huluScene?: HuluSceneData | null;
+  huluSource?: HuluSourceMode;
+  nowUtcMs?: number;
+}
+
+export const HULU_USANG_THRESHOLD_MINUTES = 24 * 60;
+
+export function computeSceneAgeMinutes(
+  sceneUtc: string | null | undefined,
+  fallbackMinutes?: number | null,
+  nowUtcMs: number = Date.now()
+): number | null {
+  if (sceneUtc) {
+    const parsed = Date.parse(sceneUtc);
+    if (!Number.isNaN(parsed)) {
+      return Math.max(0, (nowUtcMs - parsed) / 60000);
+    }
+  }
+  return typeof fallbackMinutes === 'number' ? fallbackMinutes : null;
 }
 
 export const StatusBanner: React.FC<StatusBannerProps> = ({
   status,
   currentFrame,
   mode = 'mock',
-  huluScene = null
+  huluScene = null,
+  huluSource = 'g2',
+  nowUtcMs = Date.now()
 }) => {
   if (mode === 'hulu') {
     const meta = huluScene?.metadata ?? null;
+    const isTerkini = huluSource === 'terkini' || Boolean(meta?.waktu_proses_utc || meta?.status_komponen);
+    const sceneUtc = meta?.waktu_scene_utc ?? meta?.waktu_citra_utc ?? null;
+    const ageMinutes = isTerkini
+      ? computeSceneAgeMinutes(sceneUtc, meta?.latensi_citra_menit, nowUtcMs)
+      : null;
+    const isUsang = isTerkini && typeof ageMinutes === 'number' && ageMinutes > HULU_USANG_THRESHOLD_MINUTES;
+    const isHighCloudMask =
+      typeof meta?.fraksi_area_asap === 'number' && meta.fraksi_area_asap > 0.1;
+
     return (
       <div className="flex flex-col gap-1 px-3 py-1.5 bg-slate-800/95 text-slate-200 border-b border-slate-700 text-xs">
         <div className="flex flex-wrap items-center gap-2">
@@ -25,6 +54,15 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({
             <AlertTriangle className="w-3.5 h-3.5 text-orange-400" />
             <span>EKSPERIMENTAL, bukan operasional, bukan atribusi kausal</span>
           </div>
+          {isUsang && (
+            <div
+              role="alert"
+              className="flex items-center gap-1.5 bg-red-950/95 border border-red-500 text-red-200 px-2.5 py-1 rounded-md font-bold"
+            >
+              <AlertCircle className="w-3.5 h-3.5 text-red-400" />
+              <span>data usang (&gt; 24 jam sejak scene: {Math.round(ageMinutes ?? 0).toLocaleString()} menit)</span>
+            </div>
+          )}
           {meta && (
             <div className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-700 text-slate-200 px-2.5 py-1 rounded-md">
               <span>
@@ -40,35 +78,66 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({
             <div className="flex items-center gap-2 flex-wrap">
               <Clock className="w-3.5 h-3.5 text-slate-400" />
               <span>
-                Waktu Data Citra: <strong className="text-white">{formatToWIB(meta.waktu_citra_utc)}</strong>
+                Waktu Scene: <strong className="text-white">{sceneUtc ?? meta.waktu_citra_utc}</strong>{' '}
+                (<strong className="text-white">{formatToWIB(sceneUtc ?? meta.waktu_citra_utc)}</strong>)
               </span>
-              {typeof meta.latensi_citra_menit === 'number' && (
+              {typeof ageMinutes === 'number' && (
                 <>
                   <span className="text-slate-500">|</span>
                   <span>
-                    Latensi: <strong className="text-sky-300">{meta.latensi_citra_menit.toFixed(1)} menit</strong>
+                    Usia data:{' '}
+                    <strong className={isUsang ? 'text-red-300' : 'text-sky-300'}>
+                      {ageMinutes.toFixed(1)} menit
+                    </strong>
+                    {typeof meta.latensi_citra_menit === 'number' && (
+                      <span className="text-slate-400"> (latensi proses {meta.latensi_citra_menit.toFixed(1)} menit)</span>
+                    )}
                   </span>
                 </>
               )}
               <span className="text-slate-500">|</span>
               <span>
-                Asap Pasti: <strong className="text-white">{meta.smoke_pixels.toLocaleString()} px</strong>
+                Area Topeng: <strong className="text-white">{meta.smoke_pixels.toLocaleString()} px</strong>
                 {typeof meta.fraksi_area_asap === 'number' && (
-                  <span className="text-slate-400"> ({(meta.fraksi_area_asap * 100).toFixed(2)}% area)</span>
+                  <span className="text-slate-300"> (fraksi {(meta.fraksi_area_asap * 100).toFixed(2)}%)</span>
                 )}
+              </span>
+              <span className="text-slate-500">|</span>
+              <span>
+                Hotspot masukan: <strong className="text-white">{meta.total_hotspot_masukan}</strong>{' '}
+                <span className="text-slate-400">(lolos: {meta.jumlah_lolos})</span>
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-slate-300">
-              <span className="text-slate-400">Sumber:</span>
-              <span>{meta.sumber?.citra ?? 'Himawari/G2 v3'}</span>
-              <span className="text-slate-600">•</span>
-              <span>{meta.sumber?.hotspot ?? 'NASA FIRMS (VIIRS_SNPP_SP)'}</span>
-              <span className="text-slate-600">•</span>
-              <span>{meta.sumber?.angin ?? 'Open-Meteo Archive'}</span>
+              {meta.status_komponen ? (
+                <>
+                  <span className="text-slate-400">Komponen:</span>
+                  <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">
+                    Himawari: <strong>{meta.status_komponen.himawari ?? '-'}</strong>
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">
+                    FIRMS: <strong>{meta.status_komponen.firms ?? '-'}</strong>
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">
+                    Open-Meteo: <strong>{meta.status_komponen.open_meteo ?? '-'}</strong>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-slate-400">Sumber:</span>
+                  <span>{meta.sumber?.citra ?? 'Himawari/G2 v3'}</span>
+                  <span className="text-slate-600">•</span>
+                  <span>{meta.sumber?.hotspot ?? 'NASA FIRMS (VIIRS_SNPP_SP)'}</span>
+                  <span className="text-slate-600">•</span>
+                  <span>{meta.sumber?.angin ?? 'Open-Meteo Archive'}</span>
+                </>
+              )}
             </div>
-            {meta.peringatan_kualitas && (
+            {(isHighCloudMask || meta.peringatan_kualitas) && (
               <div className="w-full mt-1 px-2 py-1 rounded bg-amber-950/70 border border-amber-500/40 text-amber-200 text-[11px]">
-                <strong>Peringatan topeng Otsu:</strong> {meta.peringatan_kualitas}
+                <strong>Peringatan topeng Otsu:</strong>{' '}
+                {isHighCloudMask ? 'kemungkinan besar awan; topeng belum tervalidasi. ' : ''}
+                {meta.peringatan_kualitas ?? ''}
               </div>
             )}
             {meta.catatan_kelengkapan && meta.catatan_kelengkapan.length > 0 && (

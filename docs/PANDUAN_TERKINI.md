@@ -49,21 +49,24 @@ Argumen opsional:
 - `--out`: jalur keluaran JSON (bawaan `web/public/hulu/terkini.json`).
 - `--raw-dir`: direktori penyimpanan sementara segmen HSD `.DAT.bz2` (bawaan di bawah `DATA_ROOT/terkini_raw`, luar Git).
 
-Setelah selesai, jalankan dasbor web (`cd web && npm run dev`) lalu buka tautan `?mode=hulu&sumber=terkini` atau klik tombol **Terkini (Eksperimental)** pada bilah kontrol Mode Hulu. Jika `terkini.json` belum ada, dasbor menampilkan pesan **Data terkini belum dihasilkan**.
+Setelah selesai, jalankan dasbor web (`cd web && npm run dev`) lalu buka tab **Hulu Asap Terkini (eksperimental)** (atau tautan `?mode=hulu&sumber=terkini`). Bila `web/public/hulu/terkini.json` sudah tersedia dan valid saat aplikasi dibuka tanpa parameter `?mode=`, dasbor otomatis menampilkan mode Terkini; bila belum ada, dasbor jatuh ke mode **Hasil Model (data nyata, adegan historis)** (bukan mode contoh).
 
 ---
 
-## 4. Contoh Jadwal di Server Rumah (Dokumentasi Saja, Tidak Aktif Bawaan)
+## 4. Contoh Jadwal di Server (Dokumentasi Saja, Tidak Aktif Bawaan)
 
-Apabila pemilik atau peneliti ingin memperbarui JSON secara berkala pada server Linux lokal (misalnya setiap 30 menit pada jam siang Kalimantan/Sumatra), tambahkan entri *cron* berikut di mesin server Anda sendiri (`crontab -e`):
+Apabila pemilik atau peneliti ingin memperbarui JSON secara berkala pada server Linux/WSL lokal (misalnya setiap `30` atau `60` menit tanpa mengaktifkannya di repositori ini), jalankan melalui skrip pembungkus/cron yang menulis keluaran atomik lalu menyalinnya ke `web/public/hulu/terkini.json`, membaca `FIRMS_MAP_KEY` hanya dari variabel lingkungan (atau berkas rahasia lokal berizin ketat), dan menjaga log tetap bersih dari kunci API:
 
 ```cron
-# Contoh crontab untuk memperbarui web/public/hulu/terkini.json setiap 30 menit (tidak aktif di repo)
-*/30 * * * * cd /path/ke/Dev-UpWind && /usr/bin/env bash -c 'set -a && source /path/ke/.env && set +a && /path/ke/venv/bin/python -m pipeline.jalankan_terkini --wilayah kalteng >> /var/log/upwind_terkini.log 2>&1'
+# Contoh crontab setiap 30 menit untuk wilayah riau (TIDAK AKTIF di repositori)
+*/30 * * * * /usr/bin/env bash -c 'set -a && source /path/ke/.env && set +a && cd /path/ke/Dev-UpWind && /path/ke/venv/bin/python -m pipeline.jalankan_terkini --wilayah riau --out /tmp/upwind_terkini.json >> /var/log/upwind_terkini.log 2>&1 && cp /tmp/upwind_terkini.json /path/ke/Dev-UpWind/web/public/hulu/terkini.json'
+
+# Contoh crontab setiap 60 menit untuk wilayah kalteng (TIDAK AKTIF di repositori)
+0 * * * * /usr/bin/env bash -c 'set -a && source /path/ke/.env && set +a && cd /path/ke/Dev-UpWind && /path/ke/venv/bin/python -m pipeline.jalankan_terkini --wilayah kalteng --out /tmp/upwind_terkini.json >> /var/log/upwind_terkini.log 2>&1 && cp /tmp/upwind_terkini.json /path/ke/Dev-UpWind/web/public/hulu/terkini.json'
 ```
 
 > [!NOTE]
-> Repositori ini tidak mengaktifkan jadwal atau layanan latar belakang otomatis apa pun. Aturan penyamaran kunci pada `pipeline/jalankan_terkini.py` mencegah `FIRMS_MAP_KEY` tercetak di log atau JSON, namun tetap jaga izin berkas `.env` (`chmod 600`) di server Anda.
+> Repositori ini **tidak** mengaktifkan jadwal atau layanan latar belakang otomatis apa pun. Aturan penyamaran kunci pada `pipeline/jalankan_terkini.py` dan `pipeline/unduh_hotspot_firms.py` mencegah `FIRMS_MAP_KEY` tercetak ke log ataupun JSON, namun tetap lindungi berkas `.env` dengan izin `chmod 600` di server Anda dan pastikan `web/public/hulu/terkini.json` tetap di-`.gitignore`.
 
 ---
 

@@ -3,7 +3,7 @@
  * Mengambil file JSON statis dari /data/ yang disediakan oleh generator mock atau pipeline data asli.
  */
 
-import { SystemStatus, FrameIndexItem, FrameBundle, RegionId, ModelIndex, ModelFrameBundle, HuluDataset } from './types';
+import { SystemStatus, FrameIndexItem, FrameBundle, RegionId, ModelIndex, ModelFrameBundle, HuluDataset, DashboardMode, HuluSourceMode } from './types';
 
 // KEPUTUSAN 2026-10-23: Ambang usia data basi 60 menit (sama dengan
 // STALE_THRESHOLD_MINUTES di mock/generate_mock_data.py; ubah serentak).
@@ -99,4 +99,55 @@ export async function fetchHuluTerkiniDataset(): Promise<HuluDataset> {
   } catch {
     throw new Error('Data terkini belum dihasilkan');
   }
+}
+
+export function isValidTerkiniDataset(data: unknown): data is HuluDataset {
+  if (!data || typeof data !== 'object') return false;
+  const obj = data as Partial<HuluDataset>;
+  if (!Array.isArray(obj.scenes) || obj.scenes.length === 0) return false;
+  const first = obj.scenes[0];
+  if (!first || typeof first !== 'object' || !first.metadata) return false;
+  return (
+    typeof first.metadata.waktu_citra_utc === 'string' &&
+    first.metadata.waktu_citra_utc.length > 0 &&
+    typeof first.metadata.status === 'string'
+  );
+}
+
+export async function probeTerkiniDataset(): Promise<HuluDataset | null> {
+  try {
+    const data = await fetchHuluTerkiniDataset();
+    return isValidTerkiniDataset(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface InitialRouteResolution {
+  mode: DashboardMode;
+  huluSource: HuluSourceMode;
+  preloadedTerkini: HuluDataset | null;
+}
+
+export async function resolveInitialRoute(
+  search: string,
+  probeFn: () => Promise<HuluDataset | null> = probeTerkiniDataset
+): Promise<InitialRouteResolution> {
+  const params = new URLSearchParams(search);
+  const m = params.get('mode');
+  if (m === 'mock') {
+    return { mode: 'mock', huluSource: 'g2', preloadedTerkini: null };
+  }
+  if (m === 'model') {
+    return { mode: 'model', huluSource: 'g2', preloadedTerkini: null };
+  }
+  if (m === 'hulu') {
+    const s = params.get('sumber') === 'terkini' ? 'terkini' : 'g2';
+    return { mode: 'hulu', huluSource: s, preloadedTerkini: null };
+  }
+  const terkini = await probeFn();
+  if (isValidTerkiniDataset(terkini)) {
+    return { mode: 'hulu', huluSource: 'terkini', preloadedTerkini: terkini };
+  }
+  return { mode: 'model', huluSource: 'g2', preloadedTerkini: null };
 }

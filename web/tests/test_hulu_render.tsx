@@ -6,7 +6,8 @@ import { UpwindPanel } from '../src/components/UpwindPanel';
 import { StatusBanner } from '../src/components/StatusBanner';
 import { FooterBar } from '../src/components/FooterBar';
 import { Header } from '../src/components/Header';
-import type { HuluSceneData, Hotspot, RankedSource } from '../src/types';
+import { resolveInitialRoute } from '../src/api';
+import type { HuluSceneData, HuluDataset, Hotspot, RankedSource } from '../src/types';
 
 const sampleHotspot: Hotspot = {
   id: 'hp_kalteng_2019-09-24_04580',
@@ -148,17 +149,28 @@ assert.ok(htmlFooter.includes('Weather data by Open-Meteo.com'));
 assert.ok(htmlFooter.includes('SmokeViz (CC BY 4.0)'));
 assert.ok(htmlFooter.includes('DOI: belum diverifikasi'));
 
-// 6. StatusBanner mode hulu sumber=terkini (peringatan Otsu + data tidak lengkap + latensi)
+// 6. StatusBanner & Header & UpwindPanel untuk kasus terkini (a) segar, (b) usang > 24j, (c) fraksi > 10%, (d) hotspot nol, (e) rute awal
 const sampleTerkiniScene: HuluSceneData = {
   ...sampleHuluScene,
-  scene_id: 'kalteng_terkini_2026-12-16T03-10Z',
+  scene_id: 'riau_terkini_2026-12-16T03-10Z',
   metadata: {
     ...sampleHuluScene.metadata,
-    scene_id: 'kalteng_terkini_2026-12-16T03-10Z',
+    scene_id: 'riau_terkini_2026-12-16T03-10Z',
+    region_id: 'riau',
     waktu_citra_utc: '2026-12-16T03:10:00Z',
+    waktu_scene_utc: '2026-12-16T03:10:00Z',
+    waktu_proses_utc: '2026-12-16T03:30:30Z',
     status: 'data tidak lengkap',
+    status_komponen: {
+      himawari: 'ok',
+      otsu_b01: 'ok',
+      firms: 'tanpa_kunci',
+      open_meteo: 'ok'
+    },
     latensi_citra_menit: 20.5,
     fraksi_area_asap: 0.2814,
+    total_hotspot_masukan: 0,
+    jumlah_lolos: 0,
     peringatan_kualitas:
       'topeng tidak tervalidasi; pada adegan berawan tanpa asap metode ini menandai 26–30% area',
     catatan_kelengkapan: ['FIRMS_MAP_KEY tidak tersedia di environment; hotspot dikosongkan.'],
@@ -171,17 +183,106 @@ const sampleTerkiniScene: HuluSceneData = {
   hotspots: [],
   ranked_sources: []
 };
-const htmlBannerTerkini = renderToStaticMarkup(
+
+const segarNowMs = Date.parse('2026-12-16T03:30:30Z'); // 20.5 menit setelah scene -> segar
+const htmlBannerTerkiniSegar = renderToStaticMarkup(
   <StatusBanner
     status={null}
     currentFrame={null}
     mode="hulu"
     huluScene={sampleTerkiniScene}
+    huluSource="terkini"
+    nowUtcMs={segarNowMs}
   />
 );
-assert.ok(htmlBannerTerkini.includes('20.5 menit'));
-assert.ok(htmlBannerTerkini.includes('28.14% area'));
-assert.ok(htmlBannerTerkini.includes('topeng tidak tervalidasi; pada adegan berawan tanpa asap metode ini menandai 26–30% area'));
-assert.ok(htmlBannerTerkini.includes('Data tidak lengkap (data tidak lengkap)'));
+assert.ok(htmlBannerTerkiniSegar.includes('2026-12-16T03:10:00Z'));
+assert.ok(htmlBannerTerkiniSegar.includes('16/12/2026 10:10 WIB'));
+assert.ok(htmlBannerTerkiniSegar.includes('20.5 menit'));
+assert.ok(!htmlBannerTerkiniSegar.includes('data usang'));
+// (c) fraksi > 10%
+assert.ok(htmlBannerTerkiniSegar.includes('fraksi 28.14%'));
+assert.ok(htmlBannerTerkiniSegar.includes('kemungkinan besar awan; topeng belum tervalidasi'));
+// komponen & hotspot masukan
+assert.ok(htmlBannerTerkiniSegar.includes('Hotspot masukan:'));
+assert.ok(htmlBannerTerkiniSegar.includes('Himawari:'));
+assert.ok(htmlBannerTerkiniSegar.includes('FIRMS:'));
+assert.ok(htmlBannerTerkiniSegar.includes('Open-Meteo:'));
+assert.ok(htmlBannerTerkiniSegar.includes('Data tidak lengkap (data tidak lengkap)'));
 
-console.log('WEB_HULU_RENDER_TESTS_PASSED: 6 assertions groups OK');
+// (b) Usang > 24 jam -> peringatan merah "data usang"
+const usangNowMs = Date.parse('2026-12-17T06:10:00Z'); // 27 jam setelah scene
+const htmlBannerTerkiniUsang = renderToStaticMarkup(
+  <StatusBanner
+    status={null}
+    currentFrame={null}
+    mode="hulu"
+    huluScene={sampleTerkiniScene}
+    huluSource="terkini"
+    nowUtcMs={usangNowMs}
+  />
+);
+assert.ok(htmlBannerTerkiniUsang.includes('data usang'));
+
+// Header dengan tab baru "Hulu Asap Terkini (eksperimental)" & tidak menyebut mock data nyata
+const htmlHeaderTerkini = renderToStaticMarkup(
+  <Header
+    regionId="riau"
+    onRegionChange={() => {}}
+    status={null}
+    onOpenAbout={() => {}}
+    mode="hulu"
+    huluSource="terkini"
+    onModeChange={() => {}}
+    onSelectTerkini={() => {}}
+    onSelectHuluG2={() => {}}
+  />
+);
+assert.ok(htmlHeaderTerkini.includes('Hulu Asap Terkini (eksperimental)'));
+assert.ok(htmlHeaderTerkini.includes('Rancangan Operasional (data contoh)'));
+assert.ok(!htmlHeaderTerkini.includes('DATA CONTOH'));
+
+// (d) Hotspot nol pada panel hulu terkini -> "Tidak ada kandidat sumber" tanpa grafik kosong
+const htmlTerkiniNol = renderToStaticMarkup(
+  <UpwindPanel
+    rankedSources={[]}
+    hotspots={[]}
+    selectedHotspotId={null}
+    onSelectHotspot={() => {}}
+    isOpenMobile={true}
+    onToggleMobile={() => {}}
+    scoreLabel="Skor eksperimental:"
+    emptyMessage="Tidak ada kandidat sumber"
+  />
+);
+assert.ok(htmlTerkiniNol.includes('0 Kandidat'));
+assert.ok(htmlTerkiniNol.includes('Tidak ada kandidat sumber'));
+
+// (a) & (e) Resolusi rute awal tanpa parameter ?mode=
+const sampleTerkiniDataset: HuluDataset = {
+  label: 'EKSPERIMENTAL, bukan operasional, bukan atribusi kausal',
+  is_mock: false,
+  metadata_global: { sumber_mode: 'terkini' },
+  scenes: [sampleTerkiniScene]
+};
+
+(async () => {
+  // (a) terkini.json ada dan valid -> buka mode hulu sumber=terkini
+  const routeAda = await resolveInitialRoute('', async () => sampleTerkiniDataset);
+  assert.equal(routeAda.mode, 'hulu');
+  assert.equal(routeAda.huluSource, 'terkini');
+  assert.ok(routeAda.preloadedTerkini !== null);
+
+  // (e) terkini.json tidak ada -> jatuh ke mode model (hasil historis nyata), BUKAN mock
+  const routeKosong = await resolveInitialRoute('', async () => null);
+  assert.equal(routeKosong.mode, 'model');
+  assert.equal(routeKosong.preloadedTerkini, null);
+
+  // Mock tetap hanya lewat ?mode=mock
+  const routeMock = await resolveInitialRoute('?mode=mock', async () => sampleTerkiniDataset);
+  assert.equal(routeMock.mode, 'mock');
+
+  console.log('WEB_HULU_RENDER_TESTS_PASSED: 10 assertions groups (a-e + G2) OK');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
