@@ -84,6 +84,8 @@ Seluruh pekerjaan resmi berada di repositori lokal `upwind_proj` (dan *worktree*
 | `docs/RINGKASAN_AKHIR.md` | Ringkasan akhir ringkas untuk dosen pembimbing (tujuan, capaian berbukti, hasil apa adanya, keterbatasan, pekerjaan lanjutan, cara menjalankan). | **ADA** |
 | `docs/KETERBATASAN_DAN_ETIKA.md` | Kewajiban verifikasi manusia, batasan non-operasional, peringatan bukan atribusi kausal, atribusi pihak ketiga, dan kontak issue. | **ADA** |
 | `docs/PANDUAN_TERKINI.md` | Panduan eksekusi satu-kali `pipeline/jalankan_terkini.py`, pengaturan `FIRMS_MAP_KEY` aman, dan contoh crontab tidak aktif. | **ADA** |
+| `docs/CATATAN_RILIS_v1.0.0.md` | Catatan rilis `v1.0.0` (rilis akademik eksperimental, apa yang disertakan/tidak, keterbatasan utama, dan lisensi). | **ADA** |
+| `CITATION.cff` | Metadata sitasi resmi CFF `1.2.0` untuk repositori perangkat lunak Upwind (`v1.0.0`). | **ADA** |
 
 ---
 

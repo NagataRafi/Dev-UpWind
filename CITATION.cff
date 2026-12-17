@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+title: "Upwind: pemantau asap karhutla dan peringkat titik panas hulu asap"
+message: "Jika Anda menggunakan perangkat lunak atau dokumentasi repositori ini, silakan mengutip memakai metadata berikut."
+type: software
+authors:
+  - family-names: "Afendi"
+    given-names: "Muhammad Rafi Nagata"
+  - family-names: "Ramadhani"
+    given-names: "Ferdilan"
+license: MIT
+repository-code: "https://github.com/NagataRafi/Dev-UpWind"
+version: "1.0.0"
+date-released: "2026-12-17"
