@@ -9,11 +9,10 @@ Ringkasan lengkap capaian dan bukti terukur dirangkum dalam [`docs/RINGKASAN_AKH
 - **Evaluasi segmentasi & kurasi label:** Protokol LOEO `3` *seed* dua skenario `ragu=255` ([`docs/laporan/2026-11-22_ringkasan-fase1-1b.md`](laporan/2026-11-22_ringkasan-fase1-1b.md)), kurasi anotasi Gelombang 2 `dataset_g2_v3` (kesepakatan IoU `0,6725` pada `2` adegan positif; [`docs/laporan/2026-12-12_kurasi-anotasi-g2.md`](laporan/2026-12-12_kurasi-anotasi-g2.md)), dan evaluasi eksternal ([`docs/laporan/2026-12-15_hasil-eksternal-g2.md`](laporan/2026-12-15_hasil-eksternal-g2.md)).
 - **Peringkat hulu & alur terkini:** Modul murni [`pipeline/smoke_to_source.py`](../pipeline/smoke_to_source.py), studi kasus `2` adegan ([`docs/laporan/2026-12-16_studi-kasus-hulu.md`](laporan/2026-12-16_studi-kasus-hulu.md)), analisis sensitivitas ([`docs/laporan/2026-12-16_sensitivitas-hulu.md`](laporan/2026-12-16_sensitivitas-hulu.md)), skrip satu-kali [`pipeline/jalankan_terkini.py`](../pipeline/jalankan_terkini.py) (`days=2` + saringan 24 jam UTC), dan dasbor web `4` tab ([`web/`](../web/)).
 
-## Apa yang Tidak Disertakan
+## Apa yang Tidak Disertakan & Aset Referensi yang Dimuat
 
-- Dataset eksternal **SmokeViz** maupun bobot model pralatih / model rekan (`.pt`, `.pth`).
-- Data citra satelit mentah Himawari-8/9 (`.DAT.bz2`), dataset potongan fisik/label `.npz`, atau cache mentah FIRMS/raster (`.tif`, `.shp`).
-- Kunci API atau berkas konfigurasi rahasia (`.env`, `FIRMS_MAP_KEY`).
+- **Tidak disertakan:** Dataset eksternal **SmokeViz**, bobot model rekan / pralatih (`.pt`, `.pth`), data citra satelit mentah Himawari-8/9 (`.DAT.bz2`), dataset potongan fisik/label `.npz`, raster mentah `.tif`, serta kunci API atau berkas konfigurasi rahasia (`.env`, `FIRMS_MAP_KEY`).
+- **Dimuat dalam repositori rilis:** Garis pantai vektor **Natural Earth `1:10m`** ([`data/coast_ne10m.geojson`](../data/coast_ne10m.geojson); sumber dan lisensi *public domain* di [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)) yang dipakai aktif oleh kode, serta dua arsip kecil anotasi pilot (*shapefile* [`docs/anotasi/kalteng/asap_2019-09-05/anotasi_asap.shp`](../docs/anotasi/kalteng/asap_2019-09-05/anotasi_asap.shp) dan [`docs/anotasi/kalteng/asap_2019-09-14/anotasi_asap.shp`](../docs/anotasi/kalteng/asap_2019-09-14/anotasi_asap.shp) beserta berkas pendampingnya).
 
 ## Cara Memasang dan Menjalankan
 
