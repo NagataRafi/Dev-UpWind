@@ -59,7 +59,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-12-16 14:10 WIB | commit 0cd2ff5
+Terakhir diperbarui: 2026-12-17 11:12 WIB | commit c820408
 
 ---
 
@@ -129,7 +129,7 @@ Model ambang univariat **Otsu (B01/B03)** (`eval/histogram_kelas.py`) dan model 
 Evaluasi *Leave-One-Event-Out* (LOEO) 3 adegan Kalimantan Tengah telah selesai dijalankan pada pilot (`docs/laporan/2026-11-10_pilot-hasil.md`), Fase 1b E1–E4 (`eval/analisis_fase1b.py`, `eval/analisis_e4.py`, `eval/ringkasan_fase1_1b.py`, `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`), serta kurva belajar multi-seed (`pilot/plot_kurva.py`). Tes integritas pemisahan kejadian `eval/test_split_integrity.py` juga lulus.
 
 ### H1: Hotspot FIRMS (`jalan`)
-Pengambilan titik panas NASA FIRMS telah dimigrasikan dari `VIIRS_SNPP_NRT` ke `VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT` pada `pipeline/unduh_hotspot_firms.py` (mendukung pemilihan sumber berbasis tanggal, `cek_ketersediaan_firms`, `gabung_hotspot_multisat` tanpa deduplikasi, serta 3 tes offline di `eval/test_unduh_hotspot_firms.py`), serta dipantau selama 24 jam lewat `tools/uji_api/` (`96/96` panggilan lulus). Data cache `VIIRS_SNPP_SP` dipakai oleh studi kasus kualitatif `eval/studi_kasus_hulu.py`, dan skrip satu-kali eksperimental `pipeline/jalankan_terkini.py` telah diuji langsung mengambil VIIRS NRT untuk `kalteng` (`2026-12-16T02:50:00Z`, `status=ok`), namun pemantauan berkelanjutan otomatis dan wilayah Riau belum aktif.
+Pengambilan titik panas NASA FIRMS telah dimigrasikan dari `VIIRS_SNPP_NRT` ke `VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT` pada `pipeline/unduh_hotspot_firms.py` (mendukung pemilihan sumber berbasis tanggal, `cek_ketersediaan_firms`, `gabung_hotspot_multisat` tanpa deduplikasi, serta 3 tes offline di `eval/test_unduh_hotspot_firms.py`), serta dipantau selama 24 jam lewat `tools/uji_api/` (`96/96` panggilan lulus). Data cache `VIIRS_SNPP_SP` dipakai oleh studi kasus kualitatif `eval/studi_kasus_hulu.py`, dan skrip satu-kali eksperimental `pipeline/jalankan_terkini.py` (PR #80: `days=2` kemarin + hari ini UTC diikuti saringan 24 jam UTC `saring_hotspot_24_jam`) telah diuji pada `2026-12-16T07:10:00Z` (`kalteng`: `150` baris mentah → `86` masukan 24 jam; `riau`: `4` baris mentah → `4` masukan 24 jam; `status=ok`), namun pemantauan berkelanjutan otomatis dan validasi Riau belum aktif.
 
 ### H2: Angin ERA5 atau Open-Meteo (`jalan`)
 Konvensi vektor angin `wind_direction_10m` Open-Meteo telah diverifikasi dari kode sumber resmi `Meteorology.swift` (`docs/DAFTAR_API.md`, `docs/DESAIN_TITIK_PANAS_HULU.md`) dan dipantau berkala via `tools/uji_api/pantau_api.py` (`94/96` panggilan sukses dalam 24 jam). Endpoint Open-Meteo Archive (`/v1/archive`) dipakai oleh studi kasus `eval/studi_kasus_hulu.py`, sedangkan endpoint Open-Meteo Forecast (`/v1/forecast`) sudah tersambung di skrip satu-kali eksperimental `pipeline/jalankan_terkini.py` (terukur pada uji nyata `kalteng`: `3,4 km/h` dari `93°`). Angin ketinggian gumpalan asap (`850 hPa` / arsip ERA5) tetap belum disambungkan.

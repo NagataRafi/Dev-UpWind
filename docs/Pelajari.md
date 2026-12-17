@@ -81,6 +81,9 @@ Seluruh pekerjaan resmi berada di repositori lokal `upwind_proj` (dan *worktree*
 | `mock/generate_mock_data.py` | Generator data simulasi JSON dan PNG mask sesuai spesifikasi kontrak data untuk skenario normal, stale, dan malam. | **ADA** |
 | `docs/KONTRAK_DATA.md` | Spesifikasi formal kontrak data antarmuka antara lapisan pengolahan/model dengan lapisan web. | **ADA** |
 | `docs/PROTOKOL_ANOTASI.md` | Panduan standar operasional anotasi poligon asap di QGIS dan aturan kesepakatan dua penganotasi. | **ADA** |
+| `docs/RINGKASAN_AKHIR.md` | Ringkasan akhir ringkas untuk dosen pembimbing (tujuan, capaian berbukti, hasil apa adanya, keterbatasan, pekerjaan lanjutan, cara menjalankan). | **ADA** |
+| `docs/KETERBATASAN_DAN_ETIKA.md` | Kewajiban verifikasi manusia, batasan non-operasional, peringatan bukan atribusi kausal, atribusi pihak ketiga, dan kontak issue. | **ADA** |
+| `docs/PANDUAN_TERKINI.md` | Panduan eksekusi satu-kali `pipeline/jalankan_terkini.py`, pengaturan `FIRMS_MAP_KEY` aman, dan contoh crontab tidak aktif. | **ADA** |
 
 ---
 

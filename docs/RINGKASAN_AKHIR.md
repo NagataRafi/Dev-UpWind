@@ -1,55 +1,57 @@
 # Ringkasan Akhir Proyek Upwind (Prototipe Riset)
 
-Dokumen ini merangkum capaian teknis, hasil terukur, serta agenda riset lanjutan proyek **Upwind** berdasarkan seluruh laporan eksperimental yang terverifikasi di repositori ini. Seluruh angka dikutip langsung dari berkas laporan sumbernya; angka berstatus **[Terukur]** kecuali bila ditandai lain.
+Dokumen ini disusun sebagai ringkasan ringkas dan jujur untuk dosen pembimbing. Seluruh angka dikutip langsung dari berkas laporan di repositori atau berkas keluaran uji langsung yang tercatat, tanpa mengklaim akurasi atau keunggulan metode di luar data yang diukur.
 
 ---
 
-## a. Masalah dan Data yang Tersedia
+## a. Tujuan dan Permintaan Dosen Pembimbing
 
-Upwind bertujuan membantu pemantauan asap kebakaran hutan dan lahan (karhutla) gambut di Indonesia (**Riau** dan **Kalimantan Tengah**) serta memberi peringkat kandidat titik panas **hulu asap** (*smoke-to-source*) memakai satelit geostasioner **Himawari-8/9 AHI** (kanal tampak/termal, resolusi kisi `0,01°`), titik panas **NASA FIRMS VIIRS**, dan vektor angin **Open-Meteo** `10 m`.
-
-Ketersediaan data berlabel terverifikasi hingga akhir tahap ini masih **sangat terbatas dan hanya mencakup Kalimantan Tengah**:
-- **Gelombang 1 (`dataset_p3a_fisik_v3` & `dataset_p3a_label_v1`):** `3` adegan Kalimantan Tengah (`asap_2019-09-05`, `asap_2019-09-14`, `terkini_2026-10-23`), diiris menjadi **`18` *patch*** `256×256` (`6` *patch* per adegan pada kisi mozaik `460×640`). Raster lama memiliki pergeseran georeferensi `~10 km` di Kalteng sehingga label diselaraskan melalui registrasi *affine* [`eval/registrasi_label.py`](../eval/registrasi_label.py) (`docs/laporan/2026-11-22_ringkasan-fase1-1b.md`, `docs/DIAGRAM_PROSES.md`).
-- **Gelombang 2 Terkurasi (`dataset_g2_v3` dari raster terkoreksi `dataset_p3c_fisik_v1`):** `3` adegan aktif Kalimantan Tengah (`kalteng_2019-09-24` positif `8.428 px`, `kalteng_2019-10-18` **negatif berawan tanpa asap** `0 px` pasti + `46 px` ragu, `kalteng_2023-10-02` positif `18.373 px`; total **`18` *patch*** fisik + label). Adegan `riau_2019-08-12` dikecualikan (`eval/daftar_pengecualian_g2.json`), sehingga **belum ada validasi wilayah Riau**. Kesepakatan antar-penganotasi (`penganotasi_A` vs `penganotasi_B`, `v3`) pada `2` adegan positif memberi IoU **`0,8174`** (`2019-09-24`) dan **`0,5276`** (`2023-10-02`), rata-rata IoU **`0,6725`** (`docs/laporan/2026-12-12_kurasi-anotasi-g2.md`, `docs/laporan/2026-12-12_dataset-g2-v3.md`).
+Mengacu pada [`Tujuan.md`](../Tujuan.md) (arahan `22 Oktober 2026`), proyek **Upwind** bertujuan membangun prototipe segmentasi kabut asap berbasis citra satelit geostasioner Himawari-8/9 dengan pembaruan **kurang dari 24 jam** (target rancangan internal `< 60` menit pada siang hari), disertai pemeringkatan kandidat titik panas **hulu asap** (*smoke-to-source*) dan **dasbor web untuk relawan serta tim satgas** di wilayah studi Riau dan Kalimantan Tengah.
 
 ---
 
-## b. Hasil Deteksi Asap (Segmentasi)
+## b. Hal yang Berhasil Beserta Bukti Terukur
 
-Evaluasi wajib memakai dua konvensi pada mozaik `460×640` ambang `0,5`: **(i)** piksel `ragu=255` dihitung bukan asap, dan **(ii)** piksel `ragu=255` diabaikan.
-
-1. **Pilot LOEO Gelombang 1 (`20` langkah gradien, `3` *seed*; `docs/laporan/2026-11-22_ringkasan-fase1-1b.md`):**
-   - `asap_2019-09-05` (*Fold 0*): **Otsu B01** `0,0770` (i) / `0,0821` (ii) lebih tinggi dibanding **Skenario B** (`0,0510 ± 0,0085` / `0,0576 ± 0,0104`), **Skenario A** (`0,0348 ± 0,0107` / `0,0378 ± 0,0133`), dan **Skenario C** (`0,0261 ± 0,0042` / `0,0279 ± 0,0042`).
-   - `asap_2019-09-14` (*Fold 1*): **Skenario B** (`0,5885 ± 0,0116` / `0,8055 ± 0,0178`) melampaui **Otsu B01** (`0,4802` / `0,6438`), sementara **Skenario A** tidak stabil (`0,0916 ± 0,1572` / `0,1276 ± 0,2195`) dan **Skenario C** `0,3066 ± 0,1620` / `0,4119 ± 0,2285`.
-   - `terkini_2026-10-23` (*Fold 2*): **Otsu B03** (`0,4718` / `0,5447`) dan **Otsu B01** (`0,4082` / `0,5000`) melampaui **Skenario A** (`0,2845 ± 0,0394` / `0,3337 ± 0,0556`), **Skenario C** (`0,2628 ± 0,0324` / `0,3048 ± 0,0437`), dan **Skenario B** (`0,2406 ± 0,0074` / `0,2756 ± 0,0096`).
-2. **Evaluasi *Zero-Shot* Model Rekan (`Skenario C2`, `smp.Unet efficientnet-b4` pralatih SmokeViz) pada Gelombang 1 (`docs/laporan/2026-12-11_c2-model-rekan.md`):**
-   - Varian utama `argmax` rata-rata `3` adegan: IoU **`0,1876`** (i) / **`0,2424`** (ii) (`Recall` `0,9941`, `Presisi` `0,1880`/`0,2429`), di bawah baseline Otsu pada ketiga lipatan akibat prediksi berlebih lintas domain (*GOES* ke *Himawari*; pemetaan kanal `R=B03, G=B02, B=B01` berstatus `[Asumsi]`).
-3. **Evaluasi Eksternal Gelombang 2 (`dataset_g2_v3`, langkah praregistrasi `300`, `3` *seed*; `docs/laporan/2026-12-12_dataset-g2-v3.md` & `docs/laporan/2026-12-15_hasil-eksternal-g2.md`):**
-   - **Rata-rata `2` adegan positif:** Skenario A (latih seluruh `18` *patch* G1) mencapai IoU (i) **`0,0701 ± 0,0387`** / (ii) **`0,0711 ± 0,0388`** (`SD` hanya variansi antar-*seed*); **Otsu B01** `0,1061` / `0,1177`; **C2 `argmax`** `0,0576` / `0,0607`. Semua metode **≤ 0,12**, jauh di bawah batas atas kesepakatan manusia (`IoU ≈ 0,67`).
-   - **Adegan negatif `kalteng_2019-10-18`:** Ketiga metode menghasilkan positif palsu **`20–30%`** pada awan tanpa asap (`A`: `58.906,3 ± 49.966,9 px` atau `20,01%`; `Otsu B01`: `81.582 px` atau `27,7113%`; `C2 argmax`: `77.225 px` atau `26,2313%`).
-   - **Kesimpulan jujur:** Dengan `2` adegan positif + `1` negatif, SD antar-*seed* sebesar rata-rata, dan perbedaan *resampling* G1 vs G2 (*fine-tuning* bobot SmokeViz/C2 pada G2 belum dijalankan), **tidak ada urutan peringkat metode yang dapat dinyatakan**.
+1. **Pipeline data & georeferensi terkoreksi:** Pengolahan berkas biner HSD menjadi albedo terkalibrasi dan suhu kecerahan (`dataset_p3a_fisik_v3`, `112` *patch*; `docs/DIAGRAM_PROSES.md`), rektifikasi kisi `0,01°` CGMS/JMA [`pipeline/navigasi_ahi.py`](../pipeline/navigasi_ahi.py) yang menghilangkan pergeseran raster lama (`~10 km` di Kalteng pada `dataset_p3c_fisik_v1`, `56` *patch*; [`docs/laporan/2026-11-07_registrasi-label.md`](laporan/2026-11-07_registrasi-label.md)), serta migrasi pengambilan NASA FIRMS NRT ke `VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT` pasca penghentian `VIIRS_SNPP_NRT` pada `2026-11-02 13:00 UTC` ([`docs/DAFTAR_API.md`](DAFTAR_API.md)).
+2. **Pemantauan API 24 jam (`docs/laporan/2026-12-08_ringkasan-pantau-api.md`):** Pengukuran lokal mencatat keberhasilan `himawari_s3` **`281/282` (`99,7%`)** dengan kelambatan terhadap stempel observasi **median `15,8` menit (`p95` `20,2` menit)**, `firms_noaa20` **`96/96` (`100,0%`)**, dan `open_meteo` **`94/96` (`97,9%`)**.
+3. **Protokol evaluasi & kurasi anotasi:** Protokol *Leave-One-Event-Out* (LOEO) `3` *seed* memakai dua konvensi piksel `ragu=255` (`(i)` dianggap bukan asap, `(ii)` diabaikan; [`docs/laporan/2026-11-22_ringkasan-fase1-1b.md`](laporan/2026-11-22_ringkasan-fase1-1b.md)). Paket Gelombang 2 terkurasi (`dataset_g2_v3`, `18` *patch* dari `3` adegan aktif Kalteng; `riau_2019-08-12` dikecualikan) menghasilkan kesepakatan antar-penganotasi rata-rata **IoU `0,6725` (`~0,67`)** pada `2` adegan positif (`0,8174` dan `0,5276`; [`docs/laporan/2026-12-12_kurasi-anotasi-g2.md`](laporan/2026-12-12_kurasi-anotasi-g2.md), [`docs/laporan/2026-12-12_dataset-g2-v3.md`](laporan/2026-12-12_dataset-g2-v3.md)).
+4. **Peringkat hulu asap & analisis sensitivitas:** Modul murni [`pipeline/smoke_to_source.py`](../pipeline/smoke_to_source.py) memeringkat `22` kandidat dari `3.402` hotspot `±12j` pada `kalteng_2019-09-24` dan `6` kandidat dari `1.676` hotspot `±12j` pada `kalteng_2023-10-02` ([`docs/laporan/2026-12-16_studi-kasus-hulu.md`](laporan/2026-12-16_studi-kasus-hulu.md)). Uji sensitivitas ([`docs/laporan/2026-12-16_sensitivitas-hulu.md`](laporan/2026-12-16_sensitivitas-hulu.md)) menunjukkan himpunan kandidat **tidak stabil** terhadap batas penyaringan keras (`jendela_waktu ±6j` → `0` kandidat di `2019-09-24`; `T=6j` atau angin `-50%` → `0` di `2023-10-02`), sedangkan `skala_jarak` paling stabil terhadap identitas Top-1 (`Spearman ρ ≥ 0,8286`).
+5. **Dasbor 4 tab, skrip terkini & perbaikan jendela FIRMS:** Dasbor (`web/src/App.tsx`, `Header.tsx`, `api.ts`) memiliki `4` tab (`Hulu Asap Terkini (eksperimental)`, `Hasil Model (data nyata, adegan historis)`, `Hulu Asap (eksperimental)`, dan `Rancangan Operasional (data contoh)`); tanpa parameter `?mode=`, rute awal membuka data terkini bila valid atau jatuh ke mode `Hasil Model` (bukan `mock`, yang datanya terisolasi). Skrip satu-kali [`pipeline/jalankan_terkini.py`](../pipeline/jalankan_terkini.py) menghasilkan latensi **`17–20` menit** (`19,67` menit Kalteng; `17,32` menit Riau; lihat [`docs/PANDUAN_TERKINI.md`](PANDUAN_TERKINI.md)). Pengambilan FIRMS diperbaiki dari `days=1` (yang sempat menghasilkan `0` hotspot karena hanya mencakup tanggal UTC berjalan) menjadi `days=2` (kemarin + hari ini UTC) lalu disaring `24 jam` berdasarkan `acq_date` + `acq_time` UTC (`Changelog.md` `v0.141`):
+   - **Kalteng** (berkas `terkini_kalteng_days2.json` di folder `laporan_lokal` luar git, scene `2026-12-16T07:10:00Z`): `150` baris mentah `days=2` → `86` hotspot masuk setelah saringan `24 jam` (`28` di jendela `±12 jam`, `0` lolos; rincian penolakan sudut/jarak tidak tercatat).
+   - **Riau** (`web/public/hulu/terkini.json` di luar git, scene `2026-12-16T07:10:00Z`): `4` baris mentah `days=2` → `4` hotspot masuk setelah saringan `24 jam` (`0` di jendela `±12 jam`, `0` lolos; rincian penolakan sudut/jarak tidak tercatat).
 
 ---
 
-## c. Hasil Peringkat Titik Panas Hulu Asap (*Smoke-to-Source*)
+## c. Hasil Segmentasi Apa Adanya
 
-- **Implementasi & Studi Kasus Kualitatif (`pipeline/smoke_to_source.py`, `docs/laporan/2026-12-16_studi-kasus-hulu.md`):** Modul murni tanpa jaringan memakai jarak geodesik WGS84 (*Vincenty inverse*), ekstraksi `tepi_hulu`, angin `10 m` Open-Meteo Archive, dan cache `VIIRS_SNPP_SP` dengan parameter terkunci ($\Delta\theta = 45^\circ$, $T = 12\text{ jam}$, $d_{\text{skala}} = 20\text{ km}$, jendela $\pm 12\text{ jam}$):
-  - `kalteng_2019-09-24` (angin `10,0 km/h` dari `75°`, $d_{\max} = 120,0\text{ km}$): `22` kandidat lolos dari `3.402` hotspot dalam jendela `±12 jam` (Top-1 `hp_kalteng_2019-09-24_04580`: `7,26 MW`, jarak `2,11 km`, `Δt = -9,58 jam`).
-  - `kalteng_2023-10-02` (angin `4,7 km/h` dari `148°`, $d_{\max} = 56,4\text{ km}$): `6` kandidat lolos dari `1.676` hotspot `±12 jam` (Top-1 `hp_kalteng_2023-10-02_06635`: `34,10 MW`, jarak `30,26 km`, `Δt = +2,35 jam`).
-- **Analisis Sensitivitas (`eval/sensitivitas_hulu.py`, `docs/laporan/2026-12-16_sensitivitas-hulu.md`):** Peringkat **tidak stabil** terhadap batas penyaringan keras: di `2019-09-24`, jendela `±6 jam` menjatuhkan kandidat menjadi `0` dan jendela `±24 jam` menukar seluruh Top-5 (`Jaccard@5 = 0,0000`); di `2023-10-02`, `T = 6 jam` atau pengurangan angin `-50%` ($v = 2,35\text{ km/h}$, $d_{\max} = 28,2\text{ km} < 30,26\text{ km}$) menjatuhkan kandidat menjadi **`0`**. Parameter `skala_jarak` paling stabil terhadap identitas Top-1 (`Spearman ρ >= 0,8286`). Tidak ada *ground truth* sumber penyulut (*burn scars*) sehingga akurasi kausal belum terukur.
-
----
-
-## d. Rantai Data, Pemantauan API, dan Dasbor Eksperimental
-
-- **Pemantauan API 24 Jam & Migrasi FIRMS (`docs/laporan/2026-12-08_ringkasan-pantau-api.md`, `pipeline/unduh_hotspot_firms.py`):** Pengujian server lokal mencatat keberhasilan `firms_noaa20` `96/96` (`100,0%`, tempo median `709,5` mnt), `himawari_s3` `281/282` (`99,7%`, tempo median `10,0` mnt, kelambatan median `15,8` mnt), dan `open_meteo` `94/96` (`97,9%`, slot `15,0` mnt). Pengunduh hotspot telah bermigrasi ke **`VIIRS_NOAA20_NRT` + `VIIRS_NOAA21_NRT`** pasca penghentian `VIIRS_SNPP_NRT` (`2026-11-02 13:00 UTC`).
-- **Rantai Satu-Kali Terkini & UI (`pipeline/jalankan_terkini.py`, `web/`, `docs/PANDUAN_TERKINI.md`):** Tab resmi **Hulu Asap Terkini (eksperimental)** (`?mode=hulu&sumber=terkini`) otomatis menjadi tampilan awal apabila `/hulu/terkini.json` valid, atau jatuh ke `?mode=model` (bukan `mock`, yang hanya dibuka eksplisit). Tampilan terkini menampilkan waktu UTC dan WIB, usia data dengan peringatan merah **`data usang`** (`> 24` jam), fraksi area dengan peringatan **`kemungkinan besar awan; topeng belum tervalidasi`** (`> 10%`), hotspot masukan, status komponen, serta pesan `"Tidak ada kandidat sumber"` bila nol. Pada dua uji nyata tercatat: `kalteng` (`2026-12-16T02:50:00Z`, latensi `18,55` menit, fraksi Otsu `0,372211` / `37,22%`, `0` hotspot) dan `riau` (`2026-12-16T06:40:00Z`, latensi `18,87` menit, fraksi Otsu `0,406022` / `40,60%`, angin `1,8 km/h` dari `24°`, `0` hotspot FIRMS dengan respons `HTTP 200` / 1 baris header).
+- **Pilot LOEO Gelombang 1 (`20` langkah, `3` *seed*; [`docs/laporan/2026-11-22_ringkasan-fase1-1b.md`](laporan/2026-11-22_ringkasan-fase1-1b.md)):** Skenario B (pralatih SmokeViz + *fine-tuning*) hanya melampaui Otsu B01 di Fold 1 (`0,5885 ± 0,0116` (i) / `0,8055 ± 0,0178` (ii) vs `0,4802` / `0,6438`), namun di bawah Otsu pada Fold 0 (`0,0510 ± 0,0085` vs `0,0770`) dan Fold 2 (`0,2406 ± 0,0074` vs Otsu B03 `0,4718`). Skenario A (dari nol) berada di bawah Otsu di ketiga fold (`0,0348`, `0,0916`, `0,2845` pada (i)), demikian pula *zero-shot* model rekan C2 pada 3 adegan G1 (`0,1876` (i) / `0,2424` (ii); [`docs/laporan/2026-12-11_c2-model-rekan.md`](laporan/2026-12-11_c2-model-rekan.md)).
+- **Evaluasi eksternal Gelombang 2 (`dataset_g2_v3`, langkah `300`, `3` *seed*; [`docs/laporan/2026-12-12_dataset-g2-v3.md`](laporan/2026-12-12_dataset-g2-v3.md), [`docs/laporan/2026-12-15_hasil-eksternal-g2.md`](laporan/2026-12-15_hasil-eksternal-g2.md)):** Pada `2` adegan positif, **Otsu B01** (`0,1061` (i) / `0,1177` (ii)), **Skenario A** (`0,0701 ± 0,0387` / `0,0711 ± 0,0388`), dan **C2 `argmax`** (`0,0576` / `0,0607`) semuanya memiliki **IoU `≤ 0,12`** (jauh di bawah kesepakatan manusia `~0,67`), serta positif palsu **`20–30%`** pada adegan awan tanpa asap `kalteng_2019-10-18` (A `20,01%`, C2 `26,2313%`, Otsu B01 `27,7113%`). **Tidak ada klaim peringkat metode terbaik.**
+- **Uji langsung terkini:** Topeng sementara Otsu B01 menandai **`37–43%`** area (`37,08%` Kalteng `07:10Z`; `42,64%` Riau `07:10Z`; `37,22%` Kalteng `02:50Z`; `40,60%` Riau `06:40Z`), yang diberi peringatan *kemungkinan besar awan; topeng belum tervalidasi*.
 
 ---
 
-## e. Hal yang Belum Selesai dan Layak Diteliti Berikutnya
+## d. Keterbatasan Utama
 
-1. Penambahan **adegan berawan tanpa asap** serta **adegan positif wilayah Riau** agar evaluasi tidak bias terhadap 2 adegan positif Kalteng saja.
-2. **Penyelarasan georeferensi raster latih Gelombang 1** (`navigasi_ahi.py`) dan adjudikasi piksel ambigu (khususnya `16.453 px` ragu pada `kalteng_2023-10-02`).
-3. **Evaluasi *fine-tuning* Skenario B/C** (memanfaatkan lisensi **CC BY 4.0** SmokeViz, [`docs/IZIN_SMOKEVIZ.md`](IZIN_SMOKEVIZ.md)) dan arsitektur multi-temporal pada `dataset_g2_v3`, serta model pembanding lain (`Random Forest`) bila relevan.
-4. **Evaluasi kuantitatif peringkat titik panas hulu** (`eval/eval_hulu_asap.py`) memakai kebenaran dasar *burn scars*, pembanding baseline acak/terdekat, serta data angin ketinggian gumpalan asap (`850 hPa` / ERA5), bukan angin `10 m` saja.
+1. Topeng asap Otsu B01 pada mode terkini **tidak tervalidasi**.
+2. Dataset uji eksternal baru berisi **`2` adegan positif + `1` negatif** di Kalteng; **wilayah Riau belum memiliki validasi** (`riau_2019-08-12` dikecualikan).
+3. Peringkat hulu asap belum diuji terhadap kebenaran dasar (*burn scars*) dan **bukan atribusi kausal** maupun bukti hukum ([`docs/KETERBATASAN_DAN_ETIKA.md`](KETERBATASAN_DAN_ETIKA.md)).
+4. Mode terkini hanya mengambil **satu cuplikan angin** pada **ketinggian `10 m`** (belum mencerminkan medan angin multi-jam atau ketinggian gumpalan asap/`850 hPa`).
+5. Terdapat **perbedaan *resampling*** antara raster latih Gelombang 1 (`dataset_p3a_fisik_v3`) dan uji Gelombang 2 (`dataset_p3c_fisik_v1` via `navigasi_ahi.py`).
+6. **Belum ada penjadwalan otomatis di server** (skrip terkini berjalan satu kali per perintah).
+7. Data pihak ketiga tunduk pada lisensi dan kewajiban atribusi masing-masing (Himawari JMA/NOAA, NASA LANCE FIRMS, Open-Meteo CC BY 4.0, SmokeViz CC BY 4.0; [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md), [`DATA_NOTICE.md`](../DATA_NOTICE.md)).
+
+---
+
+## e. Pekerjaan Lanjutan yang Disarankan
+
+1. Uji **komposit bergaya SatPy** (`cimss_true_color_sunz_rayleigh`, [`docs/laporan/2026-12-16_kajian-notebook-smokeviz.md`](laporan/2026-12-16_kajian-notebook-smokeviz.md)) untuk menguji hipotesis penyebab gagalnya transfer bobot pralatih SmokeViz (C2).
+2. Penambahan **adegan awan terang tanpa asap**, **adjudikasi piksel `ragu`** pada `kalteng_2023-10-02` (`16.453 px`), serta pengumpulan dan **validasi wilayah Riau**.
+3. Pengujian **Skenario B dan C** (memakai bobot pralatih berlisensi CC BY 4.0) pada `dataset_g2_v3` terkoreksi.
+4. **Evaluasi kuantitatif peringkat hulu** memakai kebenaran dasar parut bakar (*burn scars*) dan pembanding baseline sederhana (`eval/eval_hulu_asap.py`).
+5. Penambahan **overlay topeng asap di peta** dasbor (`MapView`), penyiapan **penjadwalan berkala di server** sesuai contoh [`docs/PANDUAN_TERKINI.md`](PANDUAN_TERKINI.md), serta pelengkapan **DOI resmi makalah SmokeViz** (`[Belum Diverifikasi]`).
+
+---
+
+## f. Cara Menjalankan dan Memeriksa
+
+Jalankan `python -m pipeline.jalankan_terkini --wilayah kalteng` (atau `--wilayah riau`, dengan variabel lingkungan `FIRMS_MAP_KEY`; lihat [`docs/PANDUAN_TERKINI.md`](PANDUAN_TERKINI.md)), lalu jalankan dasbor lokal melalui `cd web && npm run dev` sehingga tab `Hulu Asap Terkini (eksperimental)` otomatis terbuka apabila `web/public/hulu/terkini.json` valid atau jatuh ke mode `Hasil Model`. Seluruh rangkaian uji otomatis dapat diperiksa lewat `python -m pytest eval/ pilot/ tools/ -q`, dan seluruh berkas laporan terukur terindeks lengkap di [`docs/Pelajari.md`](Pelajari.md).
