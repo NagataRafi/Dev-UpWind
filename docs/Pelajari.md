@@ -37,7 +37,7 @@ Label klaim yang digunakan di seluruh dokumen:
 Seluruh pekerjaan resmi berada di repositori lokal `upwind_proj` (dan *worktree* terkait), sedangkan data mentah satelit berukuran besar disimpan di `DATA_ROOT` (bawaan `D:\upwind_data` di `pipeline/config.py`, dapat diubah lewat `.env`).
 
 > [!WARNING]
-> Folder Google Drive di `G:\My Drive\github\projects\Upwind` adalah **salinan cadangan lama**. Folder tersebut tidak boleh digunakan untuk kompilasi kode atau eksekusi *pipeline* karena perbedaan penanganan tautan simbolik (*symlink/junction*) pada Windows serta risiko konflik sinkronisasi. Seluruh pekerjaan resmi berada di partisi lokal `C:\Users\ADMIN\upwind_proj`.
+> Folder Google Drive di `G:\My Drive\github\projects\Upwind` adalah **salinan cadangan lama**. Folder tersebut tidak boleh digunakan untuk kompilasi kode atau eksekusi *pipeline* karena perbedaan penanganan tautan simbolik (*symlink/junction*) pada Windows serta risiko konflik sinkronisasi. Seluruh pekerjaan resmi berada di repositori lokal utama (`upwind_proj`).
 
 | Jalur Direktori | Fungsi Utama | Status |
 | :--- | :--- | :---: |

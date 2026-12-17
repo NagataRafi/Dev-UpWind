@@ -12,7 +12,7 @@
 
 - **Sistem Operasi:** Windows (x86_64)
 - **Versi Python:** `Python 3.14.7`
-  - Path Eksekusi: `C:\Users\ADMIN\AppData\Local\Programs\Python\Python314\python.exe`
+  - Path Eksekusi: `<PYTHON_HOME>\python.exe` (Python 3.14)
 - **Manajer Paket:** `pip 26.2.1`
 
 ---

@@ -13,6 +13,8 @@ interface HeaderProps {
   onSelectTerkini?: () => void;
   onSelectHuluG2?: () => void;
   huluRegionLabel?: string;
+  terkiniRegionId?: RegionId;
+  onTerkiniRegionChange?: (reg: RegionId) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -25,7 +27,9 @@ export const Header: React.FC<HeaderProps> = ({
   huluSource = 'g2',
   onSelectTerkini,
   onSelectHuluG2,
-  huluRegionLabel
+  huluRegionLabel,
+  terkiniRegionId = 'riau',
+  onTerkiniRegionChange
 }) => {
   const isMock = status?.is_mock ?? true;
   const isModelMode = mode === 'model';
@@ -155,35 +159,33 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Pilihan Wilayah (FR-W1) dan Tombol Tentang (FR-W13, FR-W14) */}
         <div className="flex items-center gap-2 flex-shrink-0">
-          {/* FR-W1: Pilihan Wilayah (Hanya untuk mode mock/operasional) */}
-          {mode === 'mock' ? (
+          {/* FR-W1: Pilihan Wilayah (Mode mock atau Hulu Terkini) */}
+          {mode === 'mock' || isTerkiniMode ? (
             <div className="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => onRegionChange('riau')}
-                className={`px-2.5 py-1.5 rounded-md transition-all ${
-                  regionId === 'riau'
-                    ? 'bg-red-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-700'
-                }`}
-              >
-                Riau
-              </button>
-              <button
-                type="button"
-                onClick={() => onRegionChange('kalteng')}
-                className={`px-2.5 py-1.5 rounded-md transition-all ${
-                  regionId === 'kalteng'
-                    ? 'bg-red-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-700'
-                }`}
-              >
-                Kalteng
-              </button>
-            </div>
-          ) : isTerkiniMode ? (
-            <div className="flex items-center gap-1.5 bg-slate-800 text-amber-300 px-2.5 py-1 rounded-lg border border-amber-700/60 text-xs font-medium">
-              <span>{huluRegionLabel ?? 'Terkini (Eksperimental)'}</span>
+              {(['riau', 'kalteng'] as RegionId[]).map((reg) => {
+                const aktif = isTerkiniMode ? terkiniRegionId === reg : regionId === reg;
+                const labelReg = reg === 'riau' ? 'Riau' : 'Kalteng';
+                return (
+                  <button
+                    key={reg}
+                    type="button"
+                    onClick={() =>
+                      isTerkiniMode
+                        ? onTerkiniRegionChange?.(reg)
+                        : onRegionChange(reg)
+                    }
+                    className={`px-2.5 py-1.5 rounded-md transition-all ${
+                      aktif
+                        ? isTerkiniMode
+                          ? 'bg-amber-600 text-white shadow-sm'
+                          : 'bg-red-600 text-white shadow-sm'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-700'
+                    }`}
+                  >
+                    {labelReg}
+                  </button>
+                );
+              })}
             </div>
           ) : isHuluMode ? (
             <div className="flex items-center gap-1.5 bg-slate-800 text-orange-300 px-2.5 py-1 rounded-lg border border-orange-800/60 text-xs font-medium">

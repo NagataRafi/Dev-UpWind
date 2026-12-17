@@ -6,7 +6,11 @@ import { UpwindPanel } from '../src/components/UpwindPanel';
 import { StatusBanner } from '../src/components/StatusBanner';
 import { FooterBar } from '../src/components/FooterBar';
 import { Header } from '../src/components/Header';
-import { resolveInitialRoute } from '../src/api';
+import {
+  resolveInitialRoute,
+  fetchHuluTerkiniDatasetForRegion,
+  cekKetidakcocokanWilayahTerkini
+} from '../src/api';
 import type { HuluSceneData, HuluDataset, Hotspot, RankedSource } from '../src/types';
 
 const sampleHotspot: Hotspot = {
@@ -240,6 +244,33 @@ const htmlHeaderTerkini = renderToStaticMarkup(
 assert.ok(htmlHeaderTerkini.includes('Hulu Asap Terkini (eksperimental)'));
 assert.ok(htmlHeaderTerkini.includes('Rancangan Operasional (data contoh)'));
 assert.ok(!htmlHeaderTerkini.includes('DATA CONTOH'));
+assert.ok(htmlHeaderTerkini.includes('>Riau<'));
+assert.ok(htmlHeaderTerkini.includes('>Kalteng<'));
+
+// Peringatan ketidakcocokan wilayah saat cadangan terkini.json berisi wilayah lain
+const mismatchObj = cekKetidakcocokanWilayahTerkini(
+  {
+    label: 'EKSPERIMENTAL, bukan operasional, bukan atribusi kausal',
+    is_mock: false,
+    scenes: [sampleTerkiniScene] // region_id: 'riau'
+  },
+  'kalteng'
+);
+assert.deepEqual(mismatchObj, { diminta: 'kalteng', tersedia: 'riau' });
+const htmlBannerMismatch = renderToStaticMarkup(
+  <StatusBanner
+    status={null}
+    currentFrame={null}
+    mode="hulu"
+    huluScene={sampleTerkiniScene}
+    huluSource="terkini"
+    nowUtcMs={segarNowMs}
+    terkiniRegionMismatch={mismatchObj}
+  />
+);
+assert.ok(htmlBannerMismatch.includes('Peringatan wilayah: diminta'));
+assert.ok(htmlBannerMismatch.includes('kalteng'));
+assert.ok(htmlBannerMismatch.includes('riau'));
 
 // (d) Hotspot nol pada panel hulu terkini -> "Tidak ada kandidat sumber" tanpa grafik kosong
 const htmlTerkiniNol = renderToStaticMarkup(
@@ -281,7 +312,38 @@ const sampleTerkiniDataset: HuluDataset = {
   const routeMock = await resolveInitialRoute('?mode=mock', async () => sampleTerkiniDataset);
   assert.equal(routeMock.mode, 'mock');
 
-  console.log('WEB_HULU_RENDER_TESTS_PASSED: 10 assertions groups (a-e + G2) OK');
+  // (i) Berkas per-wilayah ada -> dimuat langsung tanpa fallback
+  const kaltengScene: HuluSceneData = {
+    ...sampleTerkiniScene,
+    scene_id: 'kalteng_terkini_2026-12-16T07-10Z',
+    metadata: { ...sampleTerkiniScene.metadata, region_id: 'kalteng' }
+  };
+  const kaltengDataset: HuluDataset = {
+    ...sampleTerkiniDataset,
+    scenes: [kaltengScene]
+  };
+  const resPerWilayah = await fetchHuluTerkiniDatasetForRegion('kalteng', async (path) => {
+    if (path === '/hulu/terkini_kalteng.json') return kaltengDataset;
+    if (path === '/hulu/terkini.json') return sampleTerkiniDataset;
+    return null;
+  });
+  assert.equal(resPerWilayah.fromFallback, false);
+  assert.equal(resPerWilayah.fetchedPath, '/hulu/terkini_kalteng.json');
+  assert.equal(cekKetidakcocokanWilayahTerkini(resPerWilayah.dataset, 'kalteng'), null);
+
+  // (ii) Hanya cadangan terkini.json yang berisi wilayah lain (riau) saat kalteng diminta
+  const resFallbackBeda = await fetchHuluTerkiniDatasetForRegion('kalteng', async (path) => {
+    if (path === '/hulu/terkini.json') return sampleTerkiniDataset; // region_id = 'riau'
+    return null;
+  });
+  assert.equal(resFallbackBeda.fromFallback, true);
+  assert.equal(resFallbackBeda.fetchedPath, '/hulu/terkini.json');
+  assert.deepEqual(cekKetidakcocokanWilayahTerkini(resFallbackBeda.dataset, 'kalteng'), {
+    diminta: 'kalteng',
+    tersedia: 'riau'
+  });
+
+  console.log('WEB_HULU_RENDER_TESTS_PASSED: 12 assertions groups (a-e + wilayah + G2) OK');
 })().catch((err) => {
   console.error(err);
   process.exit(1);

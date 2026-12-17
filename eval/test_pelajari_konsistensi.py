@@ -126,3 +126,16 @@ def test_rumus_pelajari_valid_untuk_github_mathjax():
     if para:
         _cek_paragraf(para, para_start)
     assert not unbalanced, f"Pasangan $ inline tidak seimbang pada paragraf: {unbalanced}"
+
+
+def test_tautan_bersih_readme_dan_docs_tingkat_atas():
+    """README.md dan docs/*.md tingkat atas tidak boleh memuat path lokal file:/// atau C:\\Users\\."""
+    root = Path(__file__).resolve().parent.parent
+    pat = re.compile(r"file:///|C:\\Users\\", re.IGNORECASE)
+    target_files = [root / "README.md"] + sorted((root / "docs").glob("*.md"))
+    temuan = []
+    for fpath in target_files:
+        for idx, line in enumerate(fpath.read_text(encoding="utf-8").splitlines(), 1):
+            if pat.search(line):
+                temuan.append(f"{fpath.relative_to(root)}:{idx}: {line.strip()[:100]}")
+    assert not temuan, f"Ditemukan path lokal absolut pada dokumen tingkat atas: {temuan}"

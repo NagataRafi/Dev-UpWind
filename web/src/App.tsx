@@ -21,7 +21,8 @@ import {
   fetchModelIndex,
   fetchModelBundle,
   fetchHuluDataset,
-  fetchHuluTerkiniDataset,
+  fetchHuluTerkiniDatasetForRegion,
+  cekKetidakcocokanWilayahTerkini,
   probeTerkiniDataset,
   resolveInitialRoute,
   formatToWIB
@@ -49,10 +50,22 @@ export const App: React.FC = () => {
   // Inisialisasi rute awal: jika tanpa ?mode=, buka Terkini bila valid, jika tidak -> Mode Model (BUKAN mock)
   useEffect(() => {
     let active = true;
-    resolveInitialRoute(window.location.search, probeTerkiniDataset).then((res) => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramWilayah = urlParams.get('wilayah');
+    const requestedWilayah: RegionId | undefined =
+      paramWilayah === 'kalteng' || paramWilayah === 'riau' ? paramWilayah : undefined;
+    resolveInitialRoute(window.location.search, () => probeTerkiniDataset(requestedWilayah)).then((res) => {
       if (!active) return;
       setDashboardMode(res.mode);
       setHuluSource(res.huluSource);
+      if (requestedWilayah) {
+        setTerkiniRegionId(requestedWilayah);
+      } else if (res.preloadedTerkini?.scenes?.[0]?.metadata?.region_id) {
+        const reg = res.preloadedTerkini.scenes[0].metadata.region_id;
+        if (reg === 'riau' || reg === 'kalteng') {
+          setTerkiniRegionId(reg);
+        }
+      }
       if (res.preloadedTerkini) {
         setHuluDataset(res.preloadedTerkini);
         if (res.preloadedTerkini.scenes.length > 0) {
@@ -160,6 +173,8 @@ export const App: React.FC = () => {
 
   // State untuk Mode Studi Kasus Hulu Asap (?mode=hulu)
   const [huluSource, setHuluSource] = useState<HuluSourceMode>('g2');
+  const [terkiniRegionId, setTerkiniRegionId] = useState<RegionId>('riau');
+  const [terkiniFromFallback, setTerkiniFromFallback] = useState<boolean>(false);
   const [huluDataset, setHuluDataset] = useState<HuluDataset | null>(null);
   const [selectedHuluSceneId, setSelectedHuluSceneId] = useState<string>('kalteng_2019-09-24');
   const [huluLoading, setHuluLoading] = useState<boolean>(false);
@@ -287,19 +302,50 @@ export const App: React.FC = () => {
       });
   }, [dashboardMode, currentModelRun]);
 
+  const handleTerkiniRegionChange = (reg: RegionId) => {
+    setTerkiniRegionId(reg);
+    setHuluDataset(null);
+    setHuluError(null);
+    setSelectedHuluHotspotId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set('mode', 'hulu');
+    url.searchParams.set('sumber', 'terkini');
+    url.searchParams.set('wilayah', reg);
+    window.history.replaceState({}, '', url.toString());
+  };
+
   // 6. Muat Dataset Studi Kasus / Terkini Hulu Asap saat Masuk Mode Hulu
   useEffect(() => {
     if (!initialRouteChecked || dashboardMode !== 'hulu') return;
     if (
       huluSource === 'terkini' &&
-      huluDataset?.metadata_global?.sumber_mode === 'terkini'
+      huluDataset?.metadata_global?.sumber_mode === 'terkini' &&
+      huluDataset.scenes?.[0]?.metadata?.region_id === terkiniRegionId
     ) {
       return;
     }
     setHuluLoading(true);
     setHuluError(null);
-    const loader = huluSource === 'terkini' ? fetchHuluTerkiniDataset : fetchHuluDataset;
-    loader()
+    if (huluSource === 'terkini') {
+      fetchHuluTerkiniDatasetForRegion(terkiniRegionId)
+        .then(({ dataset, fromFallback }) => {
+          setHuluDataset(dataset);
+          setTerkiniFromFallback(fromFallback);
+          if (dataset.scenes.length > 0) {
+            setSelectedHuluSceneId(dataset.scenes[0].scene_id);
+          }
+          setHuluLoading(false);
+        })
+        .catch((err) => {
+          setHuluDataset(null);
+          setTerkiniFromFallback(false);
+          setHuluError(err.message);
+          setHuluLoading(false);
+        });
+      return;
+    }
+    setTerkiniFromFallback(false);
+    fetchHuluDataset()
       .then((data) => {
         setHuluDataset(data);
         if (data.scenes.length > 0) {
@@ -312,7 +358,15 @@ export const App: React.FC = () => {
         setHuluError(err.message);
         setHuluLoading(false);
       });
-  }, [initialRouteChecked, dashboardMode, huluSource]);
+  }, [initialRouteChecked, dashboardMode, huluSource, terkiniRegionId]);
+
+  const terkiniRegionMismatch = React.useMemo(() => {
+    if (huluSource !== 'terkini' || !huluDataset) return null;
+    if (!terkiniFromFallback && huluDataset.scenes?.[0]?.metadata?.region_id === terkiniRegionId) {
+      return null;
+    }
+    return cekKetidakcocokanWilayahTerkini(huluDataset, terkiniRegionId);
+  }, [huluSource, huluDataset, terkiniRegionId, terkiniFromFallback]);
 
   const currentHuluScene: HuluSceneData | null = React.useMemo(() => {
     if (!huluDataset || huluDataset.scenes.length === 0) return null;
@@ -367,6 +421,8 @@ export const App: React.FC = () => {
         huluSource={huluSource}
         onSelectTerkini={() => handleHuluSourceChange('terkini')}
         onSelectHuluG2={() => handleHuluSourceChange('g2')}
+        terkiniRegionId={terkiniRegionId}
+        onTerkiniRegionChange={handleTerkiniRegionChange}
         huluRegionLabel={
           currentHuluScene
             ? `Terkini: ${currentHuluScene.metadata.region_id.toUpperCase()}`
@@ -463,6 +519,7 @@ export const App: React.FC = () => {
             mode="hulu"
             huluScene={currentHuluScene}
             huluSource={huluSource}
+            terkiniRegionMismatch={terkiniRegionMismatch}
           />
 
           {/* Bilah Kontrol Sumber, Adegan & Parameter Terkunci */}

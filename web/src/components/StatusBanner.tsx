@@ -1,5 +1,5 @@
 import React from 'react';
-import { SystemStatus, SmokeFrame, DashboardMode, HuluSceneData, HuluSourceMode } from '../types';
+import { SystemStatus, SmokeFrame, DashboardMode, HuluSceneData, HuluSourceMode, RegionId } from '../types';
 import { formatToWIB, DATA_STALE_THRESHOLD_MINUTES } from '../api';
 import { Clock, Moon, CloudRain, AlertCircle, CheckCircle2, AlertTriangle } from 'lucide-react';
 
@@ -10,6 +10,7 @@ interface StatusBannerProps {
   huluScene?: HuluSceneData | null;
   huluSource?: HuluSourceMode;
   nowUtcMs?: number;
+  terkiniRegionMismatch?: { diminta: RegionId; tersedia: string } | null;
 }
 
 export const HULU_USANG_THRESHOLD_MINUTES = 24 * 60;
@@ -34,7 +35,8 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({
   mode = 'mock',
   huluScene = null,
   huluSource = 'g2',
-  nowUtcMs = Date.now()
+  nowUtcMs = Date.now(),
+  terkiniRegionMismatch = null
 }) => {
   if (mode === 'hulu') {
     const meta = huluScene?.metadata ?? null;
@@ -143,6 +145,14 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({
             {meta.catatan_kelengkapan && meta.catatan_kelengkapan.length > 0 && (
               <div className="w-full mt-0.5 px-2 py-1 rounded bg-slate-900/90 border border-amber-500/30 text-amber-300 text-[11px]">
                 <strong>Data tidak lengkap ({meta.status}):</strong> {meta.catatan_kelengkapan.join(' | ')}
+              </div>
+            )}
+            {isTerkini && terkiniRegionMismatch && (
+              <div
+                role="alert"
+                className="w-full mt-0.5 px-2 py-1 rounded bg-red-950/90 border border-red-500/60 text-red-200 text-[11px] font-semibold"
+              >
+                Peringatan wilayah: diminta &quot;{terkiniRegionMismatch.diminta}&quot;, namun berkas cadangan hanya berisi wilayah &quot;{terkiniRegionMismatch.tersedia}&quot;.
               </div>
             )}
           </div>

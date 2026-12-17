@@ -79,7 +79,7 @@ Agar label yang dihasilkan konsisten bila dikerjakan oleh 2 sampai 4 anggota tim
 
 ## 4. Alat Bantu Anotasi Sederhana
 
-Proyek menyediakan skrip pembantu [`pipeline/siapkan_anotasi.py`](file:///C:/Users/ADMIN/upwind_proj/pipeline/siapkan_anotasi.py) untuk menyiapkan bahan anotasi:
+Proyek menyediakan skrip pembantu [`pipeline/siapkan_anotasi.py`](../pipeline/siapkan_anotasi.py) untuk menyiapkan bahan anotasi:
 1. Mengekstrak crop wilayah Riau / Kalimantan Tengah dari citra mentah HSD.
 2. Menyusun GeoTIFF 4-band georeferensi WGS84 (B03-Merah, B02-Hijau, B01-Biru, B13-Termal).
 3. Menghasilkan template GeoJSON dengan skema atribut resmi:
