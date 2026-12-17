@@ -217,6 +217,20 @@ Versi paket diambil dari `web/package-lock.json`; lisensi dibaca langsung dari `
 
 ---
 
+## l. Natural Earth 1:10m Coastline (`ne_10m_coastline` — Public Domain)
+
+- **Nama Set Data:** Natural Earth `10m-coastline` (`ne_10m_coastline`, skala `1:10m`, *Physical Vectors*).
+- **Sumber Resmi:** <https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-coastline/> dan halaman ketentuan penggunaan <https://www.naturalearthdata.com/about/terms-of-use/> (keduanya dibuka langsung pada `2026-12-17`, `HTTP 200`; salinan lisensi di repositori resmi penulis: <https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/LICENSE.md>, `HTTP 200`).
+- **Lisensi:** **Public Domain** (tanpa pembatasan untuk penggunaan pribadi, pendidikan, maupun komersial; atribusi opsional).
+- **Kutipan Ketentuan Penggunaan (verbatim dari <https://www.naturalearthdata.com/about/terms-of-use/>, diakses `2026-12-17`):**
+  > All versions of Natural Earth raster + vector map data found on this website are in the public domain. You may use the maps in any manner, including modifying the content and design, electronic dissemination, and offset printing. The primary authors, Tom Patterson and Nathaniel Vaughn Kelso, and all other contributors renounce all financial claim to the maps and invites you to use them for personal, educational, and commercial purposes.
+  >
+  > No permission is needed to use Natural Earth. Crediting the authors is unnecessary.
+- **Sifat Penggunaan di Proyek Upwind:** `data/coast_ne10m.geojson` (`FeatureCollection` `"name": "ne_10m_coastline"`, `4.133` fitur, komit `9e3fac8`) dilacak di repositori dan dipakai aktif oleh `pipeline/kotak_fm1.py`, `pipeline/render_adegan.py`, `pipeline/siapkan_anotasi.py`, serta `eval/tabel_statistik_p3a.py` untuk verifikasi garis pantai dan pemisahan piksel laut.
+- **Status:** **TEVERIFIKASI** (situs resmi `naturalearthdata.com` dan `nvkelso/natural-earth-vector` dibuka langsung pada `2026-12-17`).
+
+---
+
 ## Catatan umum
 
 - Semua kutipan lisensi di atas diambil dari sumber yang dibuka langsung pada 2026-11-22 melalui URL yang tercantum; tidak ada klaim yang diperoleh dari ingatan.
