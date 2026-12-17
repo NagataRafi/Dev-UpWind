@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Logo Upwind">
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="#0f172a" stroke="#334155" stroke-width="8"/>
+  <rect x="148" y="68" width="216" height="216" rx="44" fill="#dc2626"/>
+  <!-- Lapisan asap naik (kiri ke kanan mengikuti angin) -->
+  <path d="M198 148c10-28 40-44 68-36 14 4 24 12 31 23 16-6 36 2 42 19 6 16-4 35-21 40-10 3-24 2-36 2h-66c-17 0-27-16-21-33 1-5 2-10 3-15z" fill="#e2e8f0" opacity="0.88"/>
+  <!-- Lidah api utama di bawah gumpalan asap -->
+  <path d="M254 140c8 24 38 40 38 74 0 23-18 42-42 42s-42-19-42-42c0-18 9-34 22-46-2 12 5 21 12 24-4-18 2-38 12-52z" fill="#ffffff"/>
+  <path d="M250 198c6 12 18 20 18 34 0 11-8 19-18 19s-18-8-18-19c0-8 4-15 10-21-1 6 2 10 5 11-1-8 0-16 3-24z" fill="#fbbf24"/>
+  <!-- Tulisan Upwind dengan font sistem -->
+  <text x="256" y="388" text-anchor="middle" fill="#ffffff" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="88" font-weight="800" letter-spacing="-2">Upwind</text>
+  <text x="256" y="434" text-anchor="middle" fill="#94a3b8" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="600" letter-spacing="2">SMOKE &amp; UPWIND</text>
+</svg>

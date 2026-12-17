@@ -1,19 +1,63 @@
-# Upwind — Pemantau Asap Karhutla & Titik Panas Hulu Asap
+<p align="center">
+  <img src="docs/assets/logo-upwind.svg" alt="Logo Upwind" width="120" />
+</p>
+
+<h1 align="center">Upwind</h1>
+
+<p align="center">
+  Pemantau asap karhutla dan titik panas hulu asap
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/NagataRafi/Dev-UpWind" alt="Lisensi MIT" /></a>
+  <a href="https://github.com/NagataRafi/Dev-UpWind/releases"><img src="https://img.shields.io/github/v/release/NagataRafi/Dev-UpWind" alt="Rilis Terbaru" /></a>
+  <img src="https://img.shields.io/badge/status-akademik--eksperimental-orange" alt="Status Akademik Eksperimental" />
+  <img src="https://img.shields.io/badge/Python-3.14.7-3776AB?logo=python&logoColor=white" alt="Python 3.14.7" />
+  <img src="https://img.shields.io/badge/TypeScript-5.6.3-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.6.3" />
+  <img src="https://img.shields.io/badge/React-18.3.1-61DAFB?logo=react&logoColor=black" alt="React 18.3.1" />
+  <img src="https://img.shields.io/badge/Vite-5.4.10-646CFF?logo=vite&logoColor=white" alt="Vite 5.4.10" />
+  <img src="https://img.shields.io/badge/Leaflet-1.9.4-199900?logo=leaflet&logoColor=white" alt="Leaflet 1.9.4" />
+  <img src="https://img.shields.io/badge/Himawari--9-JMA%20%2F%20NOAA%20AWS-0284c7" alt="Himawari-9 JMA/NOAA AWS Open Data" />
+  <img src="https://img.shields.io/badge/NASA%20FIRMS-VIIRS%20NOAA--20%20%26%2021-dc2626" alt="NASA FIRMS VIIRS NOAA-20 dan 21" />
+  <img src="https://img.shields.io/badge/Open--Meteo-CC%20BY%204.0-0ea5e9" alt="Open-Meteo CC BY 4.0" />
+  <img src="https://img.shields.io/badge/SmokeViz-CC%20BY%204.0-16a34a" alt="SmokeViz CC BY 4.0" />
+</p>
+
+<p align="center">
+  <a href="docs/RINGKASAN_AKHIR.md">Ringkasan Akhir</a> ·
+  <a href="docs/DIAGRAM_PROSES.md">Diagram Proses</a> ·
+  <a href="docs/Pelajari.md">Panduan</a> ·
+  <a href="LICENSE">Lisensi</a>
+</p>
 
 > **English Summary:** **Upwind** is an early-stage **research prototype** for monitoring peatland wildfire smoke in **Riau** and **Central Kalimantan (Kalteng)**, Indonesia, using geostationary **Himawari-8/9 AHI** imagery, **NASA FIRMS** active-fire hotspots, and **Open-Meteo** 10 m wind vectors to rank potential upwind smoke sources (*Smoke-to-Source*). **Status:** Evaluated only on 3 Wave-1 LOEO scenes and 3 Wave-2 external scenes (`dataset_g2_v3`, 2 positive + 1 cloud-only negative in Central Kalimantan; Riau excluded). Across Wave-1 LOEO and Wave-2 external evaluation, all tested segmentation methods (deterministic Otsu, zero-shot SmokeViz-pretrained C2, and scratch U-Net A) remain limited (Wave-2 mean IoU ≤ 0.12 with 20–30% false positives on the smoke-free cloud scene; no method ranking can be claimed). Experimental Smoke-to-Source ranking is qualitatively demonstrated on two scenes, is unstable under parameter cutoff variations without ground-truth burn-scar accuracy, and offers an experimental one-shot script (`pipeline/jalankan_terkini.py`) backed by an unvalidated Otsu B01 mask. **Not for operational use or causal attribution.**
 
 ---
 
+## Tampilan Dasbor
+
+![Tampilan dasbor mode hasil model pada adegan historis Kalteng dengan lapisan selisih TP/FP/FN dan peta OpenStreetMap](docs/assets/dasbor-model.png)
+*(1) Hasil model pada adegan historis, data nyata*
+
+| | |
+| :---: | :---: |
+| ![Tampilan dasbor mode studi kasus peringkat titik panas hulu asap eksperimental pada Kalimantan Tengah dengan peta OpenStreetMap](docs/assets/dasbor-hulu.png) | ![Tampilan dasbor mode rancangan operasional menggunakan DATA CONTOH wilayah Riau pada peta OpenStreetMap](docs/assets/dasbor-rancangan.png) |
+| *(2) Studi kasus peringkat hulu, eksperimental, tanpa kebenaran dasar* | *(3) Rancangan operasional, DATA CONTOH, bukan hasil* |
+
+> **Peringatan:** Topeng asap pada sistem ini belum tervalidasi dan tidak untuk keputusan operasional maupun atribusi kausal (lihat [`docs/KETERBATASAN_DAN_ETIKA.md`](docs/KETERBATASAN_DAN_ETIKA.md)).
+
+---
+
 ## Status dan Hasil (Jujur & Terukur)
 
-Upwind saat ini berstatus **prototipe riset** (bukan sistem operasional):
+Upwind berstatus **prototipe riset akademik** (bukan sistem peringatan operasional). Ringkasan lengkap dan rujukan berkas tersedia di [`docs/RINGKASAN_AKHIR.md`](docs/RINGKASAN_AKHIR.md):
 
-- **Data berlabel terbatas (hanya Kalimantan Tengah):** Eksperimen baru mencakup **3 adegan Gelombang 1** (`18` *patch* `256x256`, LOEO 3 lipatan × 3 *seed*) dan **3 adegan evaluasi eksternal Gelombang 2** (`dataset_g2_v3`: `2` adegan positif + `1` adegan awan negatif, `18` *patch* `256x256`); adegan Riau dikecualikan sehingga **belum ada validasi wilayah Riau**.
+- **Data berlabel terbatas (hanya Kalimantan Tengah):** Eksperimen baru mencakup **3 adegan Gelombang 1** (`18` *patch* `256x256`, LOEO 3 lipatan × 3 *seed*) dan **3 adegan evaluasi eksternal Gelombang 2** (`dataset_g2_v3`: `2` adegan positif + `1` adegan awan negatif, `18` *patch* `256x256`; kesepakatan antar-penganotasi `v3` IoU `0,6725` pada `2` positif); adegan Riau dikecualikan sehingga **belum ada validasi wilayah Riau**.
 - **Evaluasi LOEO Gelombang 1 ([`docs/laporan/2026-11-22_ringkasan-fase1-1b.md`](docs/laporan/2026-11-22_ringkasan-fase1-1b.md)):** Pada pilot 20 langkah gradien, pelatihan dari nol (*Skenario A*) maupun pralatih SmokeViz + *fine-tuning* (*Skenario B*) masih di bawah *baseline* Otsu pada Lipatan 0 dan Lipatan 2 (*Skenario B* hanya melampaui Otsu pada Lipatan 1), sedangkan *zero-shot* (*Skenario C* dan *Skenario C2*, [`docs/laporan/2026-12-11_c2-model-rekan.md`](docs/laporan/2026-12-11_c2-model-rekan.md)) berada di bawah Otsu di ketiga lipatan.
-- **Evaluasi Eksternal Gelombang 2 ([`docs/laporan/2026-12-15_hasil-eksternal-g2.md`](docs/laporan/2026-12-15_hasil-eksternal-g2.md)):** Ketika Skenario A dilatih pada seluruh 18 *patch* Gelombang 1 (`300` langkah, `3` *seed*) dan diuji pada `dataset_g2_v3`, ketiga metode (**Otsu B01**, **C2** tanpa penyesuaian, dan **Skenario A**) seluruhnya menghasilkan rata-rata IoU **`≤ 0,12`** (A: `(i) 0,0701 ± 0,0387`, `(ii) 0,0711 ± 0,0388`; Otsu B01: `0,1061` / `0,1177`; C2: `0,0576` / `0,0607`, jauh di bawah batas atas kesepakatan antar-penganotasi `IoU ≈ 0,67`) serta positif palsu **`20–30%`** pada adegan awan tanpa asap (`kalteng_2019-10-18`). Dengan hanya 2 adegan positif + 1 negatif dan SD antar-*seed* sebesar rata-rata (plus perbedaan *resampling* G1 vs G2; *fine-tuning* bobot model kolaborator belum diuji), **tidak ada urutan keunggulan metode yang dapat diklaim**.
-- **Peringkat Hulu Asap & Analisis Sensitivitas ([`docs/laporan/2026-12-16_studi-kasus-hulu.md`](docs/laporan/2026-12-16_studi-kasus-hulu.md), [`docs/laporan/2026-12-16_sensitivitas-hulu.md`](docs/laporan/2026-12-16_sensitivitas-hulu.md)):** Modul inti murni `pipeline/smoke_to_source.py` telah diuji secara kualitatif pada `2` adegan positif G2 v3 (`22` dan `6` kandidat; tanpa kebenaran dasar *burn scars*). Uji sensitivitas menunjukkan himpunan kandidat **tidak stabil** terhadap batas keras jendela waktu, bukaan sudut, maupun penurunan kecepatan angin (`0` kandidat bila jendela dipersempit menjadi `±6 jam` pada `2019-09-24` atau angin `-50%` pada `2023-10-02`).
-- **Rantai Satu-Kali Terkini & Dasbor Eksperimental ([`docs/PANDUAN_TERKINI.md`](docs/PANDUAN_TERKINI.md)):** `pipeline/jalankan_terkini.py` menyambungkan Himawari-9 S3 terbaru, topeng sementara **Otsu B01 tidak tervalidasi**, Open-Meteo Forecast, dan FIRMS NRT (`NOAA-20/21`, `days=2` kemarin + hari ini UTC disaring 24 jam). Tab **Hulu Asap Terkini (eksperimental)** menjadi tampilan awal bila `web/public/hulu/terkini.json` tersedia dan valid (jika tidak ada, dasbor jatuh ke mode **Hasil Model**, bukan `mock`). Uji awal memakai `days=1` (`2026-12-16`) sempat mengembalikan `0` hotspot karena jendela hanya mencakup tanggal UTC berjalan; setelah perbaikan `days=2` + saringan 24 jam (`PR #80`) pada scene `2026-12-16T07:10:00Z` tercatat **Kalteng** latensi `19,67` menit, fraksi Otsu `37,08%`, `150` mentah → `86` masuk (`28` dalam `±12j`, `0` lolos), dan **Riau** latensi `17,32` menit, fraksi Otsu `42,64%`, `4` mentah → `4` masuk (`0` dalam `±12j`, `0` lolos).
-- **Tanpa klaim operasional:** Seluruh keluaran model, peringkat hulu, dan dasbor berstatus perkiraan riset untuk kajian akademik dan **wajib diverifikasi manusia**. Ringkasan lengkap tersedia di [`docs/RINGKASAN_AKHIR.md`](docs/RINGKASAN_AKHIR.md) dan [`docs/KETERBATASAN_DAN_ETIKA.md`](docs/KETERBATASAN_DAN_ETIKA.md).
+- **Evaluasi Eksternal Gelombang 2 ([`docs/laporan/2026-12-15_hasil-eksternal-g2.md`](docs/laporan/2026-12-15_hasil-eksternal-g2.md)):** Ketika Skenario A dilatih pada seluruh 18 *patch* Gelombang 1 (`300` langkah, `3` *seed*) dan diuji pada `dataset_g2_v3`, ketiga metode (**Otsu B01**, **C2** tanpa penyesuaian, dan **Skenario A**) seluruhnya menghasilkan rata-rata IoU **`≤ 0,12`** (A: `(i) 0,0701 ± 0,0387`, `(ii) 0,0711 ± 0,0388`; Otsu B01: `0,1061` / `0,1177`; C2: `0,0576` / `0,0607`, jauh di bawah kesepakatan manusia `IoU ≈ 0,67`) serta positif palsu **`20–30%`** pada adegan awan tanpa asap (`kalteng_2019-10-18`). Dengan hanya 2 adegan positif + 1 negatif dan SD antar-*seed* sebesar rata-rata (plus perbedaan *resampling* G1 vs G2; Skenario B/C pada G2 terkoreksi belum diuji), **tidak ada urutan keunggulan metode yang dapat diklaim**.
+- **Peringkat Hulu Asap & Analisis Sensitivitas ([`docs/laporan/2026-12-16_studi-kasus-hulu.md`](docs/laporan/2026-12-16_studi-kasus-hulu.md), [`docs/laporan/2026-12-16_sensitivitas-hulu.md`](docs/laporan/2026-12-16_sensitivitas-hulu.md)):** Modul inti murni `pipeline/smoke_to_source.py` telah diuji secara kualitatif pada `2` adegan positif G2 v3 (`22` dan `6` kandidat; tanpa kebenaran dasar *burn scars*). Uji sensitivitas menunjukkan himpunan kandidat **tidak stabil** terhadap batas keras jendela waktu, bukaan sudut, maupun penurunan kecepatan angin (`0` kandidat bila jendela dipersempit menjadi `±6 jam` pada `2019-09-24` atau angin `-50%` pada `2023-10-02`), sedangkan `skala_jarak` paling stabil terhadap identitas Top-1 (`Spearman ρ ≥ 0,8286`).
+- **Rantai Satu-Kali Terkini & Dasbor Eksperimental ([`docs/PANDUAN_TERKINI.md`](docs/PANDUAN_TERKINI.md)):** `pipeline/jalankan_terkini.py` menyambungkan Himawari-9 S3 terbaru, topeng sementara **Otsu B01 tidak tervalidasi**, Open-Meteo Forecast, dan FIRMS NRT (`NOAA-20/21`, `days=2` kemarin + hari ini UTC disaring 24 jam). Tab **Hulu Asap Terkini (eksperimental)** menjadi tampilan awal bila `web/public/hulu/terkini*.json` tersedia dan valid (jika tidak ada, dasbor jatuh ke mode **Hasil Model**, bukan `mock`). Uji awal memakai `days=1` (`2026-12-16`) sempat mengembalikan `0` hotspot karena jendela hanya mencakup tanggal UTC berjalan; setelah perbaikan `days=2` + saringan 24 jam (`PR #80`) pada scene `2026-12-16T07:10:00Z` tercatat **Kalteng** latensi `19,67` menit, fraksi Otsu `37,08%`, `150` mentah → `86` masuk (`28` dalam `±12j`, `0` lolos), dan **Riau** latensi `17,32` menit, fraksi Otsu `42,64%`, `4` mentah → `4` masuk (`0` dalam `±12j`, `0` lolos).
+- **Tanpa klaim operasional:** Seluruh keluaran model, peringkat hulu, dan dasbor berstatus perkiraan riset untuk kajian akademik dan **wajib diverifikasi manusia**.
 
 ---
 
@@ -21,10 +65,10 @@ Upwind saat ini berstatus **prototipe riset** (bukan sistem operasional):
 
 Mengikuti pemisahan lapisan pada [`ARSITEKTUR.md`](ARSITEKTUR.md) dan [`docs/BAHAN_PAPER_ARSITEKTUR.md`](docs/BAHAN_PAPER_ARSITEKTUR.md):
 
-1. **Lapisan Data & Citra (`pipeline/`):** Pengunduhan dan praolah data satelit **Himawari-8/9 AHI** (AWS Open Data, proyeksi CGMS/JMA di `pipeline/navigasi_ahi.py`), titik panas **NASA FIRMS** (VIIRS NOAA-20/NOAA-21 NRT), serta rancangan modul hulu asap berbasis vektor angin 10 m **Open-Meteo**.
-2. **Lapisan Model & Evaluasi (`pilot/`, `eval/`):** Segmentasi asap menggunakan `smp.Unet` (encoder ResNet18, fungsi rugi BCE + Dice) serta skrip evaluasi mozaik `460x640` untuk Skenario (i) (*ragu = bukan asap*) dan Skenario (ii) (*ragu diabaikan*).
-3. **Lapisan Antarmuka (`web/`):** Dasbor relawan berbasis React, Vite, Tailwind CSS, dan Leaflet (`OpenStreetMap`), lengkap dengan penanda eksplisit data tiruan (`is_mock`) apabila menampilkan data simulasi.
-4. **Pemantauan API (`tools/uji_api/`):** Utilitas pemeriksaan kesehatan, skema, dan kesegaran data API eksternal (`uji_api.py`, `pantau_api.py`, `ringkas_pantau.py`).
+1. **Lapisan Data & Citra (`pipeline/`):** Pengunduhan dan praolah data satelit **Himawari-8/9 AHI** (AWS Open Data, proyeksi CGMS/JMA di [`pipeline/navigasi_ahi.py`](pipeline/navigasi_ahi.py)), titik panas **NASA FIRMS** (`VIIRS_NOAA20_NRT` + `VIIRS_NOAA21_NRT`), vektor angin 10 m **Open-Meteo**, pemeringkatan hulu [`pipeline/smoke_to_source.py`](pipeline/smoke_to_source.py), serta skrip satu-kali [`pipeline/jalankan_terkini.py`](pipeline/jalankan_terkini.py).
+2. **Lapisan Model & Evaluasi (`pilot/`, `eval/`):** Segmentasi asap memakai `smp.Unet` (`ResNet18`, BCE + Dice), baseline univariat **Otsu (B01/B03)**, skrip evaluasi mozaik `460x640` dua konvensi (`ragu=255` bukan asap vs diabaikan), serta uji konsistensi/kesepakatan/sensitivitas.
+3. **Lapisan Antarmuka (`web/`):** Dasbor React + TypeScript + Vite + Leaflet (`OpenStreetMap`) dengan 4 tab mode (`Hulu Asap Terkini`, `Hasil Model`, `Hulu Asap`, `Rancangan Operasional` berpenanda `is_mock`).
+4. **Pemantauan API (`tools/uji_api/`):** Pemeriksaan kesehatan, skema, dan kesegaran data API eksternal (`uji_api.py`, `pantau_api.py`, `ringkas_pantau.py`).
 
 ---
 
@@ -32,46 +76,43 @@ Mengikuti pemisahan lapisan pada [`ARSITEKTUR.md`](ARSITEKTUR.md) dan [`docs/BAH
 
 | Jalur | Peran |
 | :--- | :--- |
-| `pipeline/` | Pengambilan data Himawari-8/9 & FIRMS, georektifikasi (`navigasi_ahi.py`), pembuat komposit & dataset |
-| `pilot/` | Model U-Net (`model.py`), dataset & skrip latih pilot (`latih.py`), plot kurva belajar (`plot_kurva.py`), tabel arsitektur (`cetak_tabel_unet.py`) |
-| `eval/` | Metrik segmentasi, evaluasi mozaik LOEO, skrip evaluasi *zero-shot* (`evaluasi_c2.py`), dan rangkaian uji unit |
-| `web/` | Aplikasi dasbor web (React + TypeScript + Vite + Leaflet) |
-| `tools/` | Utilitas uji dan pemantauan API (`tools/uji_api/`) |
-| `docs/` | Dokumentasi teknis, buku pegangan [`docs/Pelajari.md`](docs/Pelajari.md), protokol, dan laporan hasil |
-| `third_party/` | Salinan lisensi komponen pihak ketiga (mis. Apache-2.0 `satpy`) |
-| `mock/` | Data tiruan untuk pengembangan antarmuka |
+| [`pipeline/`](pipeline/) | Pengambilan data Himawari-8/9 & FIRMS, georektifikasi (`navigasi_ahi.py`), pembuat komposit/dataset, pemeringkatan hulu, dan alur terkini |
+| [`pilot/`](pilot/) | Model U-Net (`model.py`), dataset & skrip latih pilot (`latih.py`), kurva belajar (`plot_kurva.py`), tabel arsitektur (`cetak_tabel_unet.py`) |
+| [`eval/`](eval/) | Metrik segmentasi, evaluasi mozaik LOEO, skrip evaluasi *zero-shot* (`evaluasi_c2.py`), studi kasus & sensitivitas hulu, dan uji unit |
+| [`web/`](web/) | Aplikasi dasbor web (`React` + `TypeScript` + `Vite` + `Leaflet`) |
+| [`tools/`](tools/) | Utilitas uji dan pemantauan API (`tools/uji_api/`) |
+| [`docs/`](docs/) | Dokumentasi teknis, ringkasan akhir, keterbatasan/etika, [`docs/Pelajari.md`](docs/Pelajari.md), diagram proses, aset visual, dan laporan |
+| [`third_party/`](third_party/) | Salinan lisensi komponen pihak ketiga |
+| [`mock/`](mock/) | Generator data contoh untuk pengembangan antarmuka |
 
 ---
 
-## Cara Menjalankan (Perintah Terverifikasi)
+## Menjalankan
 
-### 1. Menjalankan Rangkaian Pengujian Python
+### Backend Python & Alur Terkini (Satu-Kali)
 ```bash
+# 1. Jalankan seluruh uji unit & konsistensi offline
 python -m pytest eval/ pilot/ tools/ -q
-```
 
-### 2. Mencetak Ringkasan Tensor & Parameter U-Net
-```bash
+# 2. Cetak ringkasan tensor & parameter U-Net pilot
 python -m pilot.cetak_tabel_unet
-```
 
-### 3. Menguji Kesehatan API Publik (Himawari S3 & Open-Meteo)
-Untuk ikut menguji NASA FIRMS, atur variabel lingkungan `FIRMS_MAP_KEY` terlebih dahulu di sesi terminal (jangan simpan di berkas git).
-```bash
+# 3. Uji kesehatan API publik (tambahkan FIRMS_MAP_KEY di env untuk ikut menguji FIRMS)
 python tools/uji_api/uji_api.py --semua --lewati dasbor
+
+# 4. Jalankan rantai satu-kali terkini (tulis JSON di luar Git; baca FIRMS_MAP_KEY dari env)
+python -m pipeline.jalankan_terkini --wilayah kalteng --out web/public/hulu/terkini_kalteng.json
 ```
 
-### 4. Menjalankan Dasbor Web (`web/`)
-Perintah skrip berikut tersedia di `web/package.json`:
+### Dasbor Web (`web/`)
 ```bash
 cd web
 npm install
-npm run dev
+npm run dev       # Jalankan server pengembangan lokal (melayani /data dan /hasil-model)
+npm run build     # Bangun berkas produksi TypeScript + Vite
 ```
-Untuk membangun berkas produksi: `npm run build` *(kompilasi produksi belum dijalankan ulang pada tugas dokumentasi ini — hanya diverifikasi dari `web/package.json`)*.
 
-### 5. Pelatihan Pilot (`pilot/latih.py`)
-Alur pelatihan penuh memerlukan dataset `.npz` lokal atau Colab/Kaggle (tidak disertakan di repositori) — lihat panduan di [`docs/KURVA_BELAJAR.md`](docs/KURVA_BELAJAR.md) dan [`docs/PANDUAN_PILOT_COLAB.md`](docs/PANDUAN_PILOT_COLAB.md) *(eksekusi pelatihan penuh belum diverifikasi ulang pada tugas ini)*.
+Panduan penjadwalan server (contoh *crontab* non-aktif) tersedia di [`docs/PANDUAN_TERKINI.md`](docs/PANDUAN_TERKINI.md), sedangkan pelatihan penuh Colab/Kaggle dijelaskan di [`docs/KURVA_BELAJAR.md`](docs/KURVA_BELAJAR.md).
 
 ---
 
@@ -95,9 +136,10 @@ Alur pelatihan penuh memerlukan dataset `.npz` lokal atau Colab/Kaggle (tidak di
 
 ---
 
-## Ucapan Terima Kasih & Sitasi SmokeViz
+## Sitasi
 
-Terima kasih kepada para penulis dataset **SmokeViz** yang telah merilis dataset tersebut di bawah lisensi **CC BY 4.0** (<https://creativecommons.org/licenses/by/4.0/>, [`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md)). Demi menjaga ukuran repositori tetap ringan, repositori ini **tidak** menyertakan berkas data SmokeViz maupun bobot model; pengguna dapat mengunduh dataset resmi langsung dari sumbernya (<https://noaa-gsl-experimental-pds.s3.amazonaws.com/index.html#SmokeViz/>) dengan memenuhi syarat atribusi CC BY 4.0 dan sitasi di bawah.
+Apabila merujuk repositori perangkat lunak ini dalam karya ilmiah, gunakan metadata sitasi resmi pada [`CITATION.cff`](CITATION.cff).
 
-Sitasi resmi SmokeViz:
+Untuk dataset acuan pra-latih **SmokeViz** (lisensi **CC BY 4.0**, <https://creativecommons.org/licenses/by/4.0/>, [`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md); data dan bobot model tidak disertakan di repositori ini dan dapat diunduh langsung dari <https://noaa-gsl-experimental-pds.s3.amazonaws.com/index.html#SmokeViz/>), sertakan sitasi resmi penulisnya:
+
 > Rey Koki, Michael McCabe, Dhruv Kedar, Josh Myers-Dean, Annabel Wade, Jebb Stewart, Christina Kumler-Bonfanti, Jed Brown (2025). *SmokeViz: A Large-Scale Satellite Dataset for Wildfire Smoke Detection and Segmentation*. NeurIPS 2025. <https://neurips.cc/virtual/2025/poster/121682> (DOI: `[Belum Diverifikasi]`).
