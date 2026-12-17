@@ -1,7 +1,7 @@
 # Ringkasan Agen: Upwind
 
 > [!IMPORTANT]
-> Dokumen ini adalah ringkasan operasional dan pintu masuk awal sesi. [Agents.md](file:///C:/Users/ADMIN/upwind_proj/Agents.md) tetap otoritatif. Mulai sekarang, di awal setiap sesi baca dokumen ini dan entri teratas [Changelog.md](file:///C:/Users/ADMIN/upwind_proj/Changelog.md) lebih dulu; dokumen panjang hanya dibaca bila diperlukan rincian. Sumber kerja: `C:\Users\ADMIN\upwind_proj` (jangan bekerja/commit/push di folder Google Drive).
+> Dokumen ini adalah ringkasan operasional dan pintu masuk awal sesi. [Agents.md](../Agents.md) tetap otoritatif. Mulai sekarang, di awal setiap sesi baca dokumen ini dan entri teratas [Changelog.md](../Changelog.md) lebih dulu; dokumen panjang hanya dibaca bila diperlukan rincian. Sumber kerja: repositori lokal utama (jangan bekerja/commit/push di folder Google Drive).
 
 ---
 
@@ -11,7 +11,7 @@
 2. **Data Tiruan Wajib Berlabel**: Setiap data contoh wajib membawa `is_mock: true`. UI wajib menampilkan spanduk permanen data contoh (FR-W10). Data tiruan dilarang dilaporkan sebagai hasil model/evaluasi.
 3. **Integritas Repositori & Kontrak**:
    - Dilarang keras melakukan *force-push* atau menulis ulang riwayat git tanpa persetujuan eksplisit pengguna.
-   - Dilarang mengubah kontrak data ([ARSITEKTUR.md](file:///C:/Users/ADMIN/upwind_proj/ARSITEKTUR.md) Bagian 3) tanpa persetujuan pengguna dan entri Changelog.
+   - Dilarang mengubah kontrak data ([ARSITEKTUR.md](../ARSITEKTUR.md) Bagian 3) tanpa persetujuan pengguna dan entri Changelog.
    - Dilarang melintasi lapisan (Web tidak menghitung inferensi; Model tidak mengambil data mentah; Pipeline citra tidak merender UI dasbor).
 4. **Kejujuran Hasil & Batasan**: Laporkan hasil negatif apa adanya (asap tidak terlihat, baseline kalah, latensi lambat). Jangan menjanjikan metrik sebelum baseline terukur.
 5. **Kerahasiaan & Lisensi**: Jangan menyimpan kunci API/token di kode/log. Patuhi lisensi data (Himawari AWS, JAXA, OSM, FIRMS).
@@ -20,7 +20,7 @@
 
 ## 2. Changelog dengan Jam Sistem
 
-Setiap selesai satu perubahan bermakna, tambahkan entri di bagian paling atas [Changelog.md](file:///C:/Users/ADMIN/upwind_proj/Changelog.md) sebelum melapor:
+Setiap selesai satu perubahan bermakna, tambahkan entri di bagian paling atas [Changelog.md](../Changelog.md) sebelum melapor:
 `v0.N | YYYY-MM-DD HH:mm WIB (HH:mm UTC) | peran | fase | ringkasan satu kalimat | berkas yang berubah | hal yang belum selesai`
 - Nomor versi memakai skema urut `v0.N` (entri baru wajib memakai nomor versi berikutnya; versi lama retroaktif 8 Nov 2026).
 - Jam diambil dari jam sistem, bukan ditebak.
@@ -36,7 +36,7 @@ Berhenti dan tanyakan opsi kepada pengguna bila:
 - Asap gambut tidak terlihat pada citra satelit (evaluasi kelayakan FR-M1).
 - Tugas membutuhkan sumber daya melebihi laptop lokal (6–8 GB VRAM).
 - Ditemukan konflik riwayat git atau perubahan yang tidak dapat dibatalkan.
-- Permintaan berada di luar cakupan inti proyek ([Tujuan.md](file:///C:/Users/ADMIN/upwind_proj/Tujuan.md) Bagian 5).
+- Permintaan berada di luar cakupan inti proyek ([Tujuan.md](../Tujuan.md) Bagian 5).
 
 ---
 
@@ -53,8 +53,8 @@ Berhenti dan tanyakan opsi kepada pengguna bila:
 
 ## 5. Tautan Dokumen Otoritatif
 
-- [Tujuan.md](file:///C:/Users/ADMIN/upwind_proj/Tujuan.md): Tujuan proyek, kriteria sukses, batasan ruang lingkup.
-- [ARSITEKTUR.md](file:///C:/Users/ADMIN/upwind_proj/ARSITEKTUR.md): Arsitektur 3 lapis, alur data, kontrak data (SmokeFrame dkk).
-- [Agents.md](file:///C:/Users/ADMIN/upwind_proj/Agents.md): Aturan kerja, pembagian peran, etika & kejujuran (*otoritatif*).
-- [PRD.md](file:///C:/Users/ADMIN/upwind_proj/PRD.md): Rincian kebutuhan fungsional (FR-W, FR-D, FR-M, FR-S) dan syarat keluar tiap fase.
-- [Changelog.md](file:///C:/Users/ADMIN/upwind_proj/Changelog.md): Riwayat perubahan kronologis dengan jam sistem.
+- [Tujuan.md](../Tujuan.md): Tujuan proyek, kriteria sukses, batasan ruang lingkup.
+- [ARSITEKTUR.md](../ARSITEKTUR.md): Arsitektur 3 lapis, alur data, kontrak data (SmokeFrame dkk).
+- [Agents.md](../Agents.md): Aturan kerja, pembagian peran, etika & kejujuran (*otoritatif*).
+- [PRD.md](../PRD.md): Rincian kebutuhan fungsional (FR-W, FR-D, FR-M, FR-S) dan syarat keluar tiap fase.
+- [Changelog.md](../Changelog.md): Riwayat perubahan kronologis dengan jam sistem.

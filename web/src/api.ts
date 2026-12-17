@@ -88,17 +88,62 @@ export async function fetchHuluDataset(): Promise<HuluDataset> {
   return res.json();
 }
 
-export async function fetchHuluTerkiniDataset(): Promise<HuluDataset> {
-  const res = await fetch('/hulu/terkini.json');
-  const ct = res.headers.get('content-type') || '';
-  if (!res.ok || !ct.includes('application/json')) {
-    throw new Error('Data terkini belum dihasilkan');
-  }
+async function _fetchHuluJsonIfValid(urlPath: string): Promise<HuluDataset | null> {
   try {
-    return await res.json();
+    const res = await fetch(urlPath);
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('application/json')) {
+      return null;
+    }
+    const data = await res.json();
+    return isValidTerkiniDataset(data) ? data : null;
   } catch {
-    throw new Error('Data terkini belum dihasilkan');
+    return null;
   }
+}
+
+export interface TerkiniFetchResult {
+  dataset: HuluDataset;
+  fromFallback: boolean;
+  fetchedPath: string;
+}
+
+export async function fetchHuluTerkiniDatasetForRegion(
+  regionId?: RegionId,
+  fetcher: (path: string) => Promise<HuluDataset | null> = _fetchHuluJsonIfValid
+): Promise<TerkiniFetchResult> {
+  if (regionId) {
+    const perWilayahPath = `/hulu/terkini_${regionId}.json`;
+    const perWilayah = await fetcher(perWilayahPath);
+    if (perWilayah) {
+      return { dataset: perWilayah, fromFallback: false, fetchedPath: perWilayahPath };
+    }
+  }
+  const fallback = await fetcher('/hulu/terkini.json');
+  if (fallback) {
+    return {
+      dataset: fallback,
+      fromFallback: Boolean(regionId),
+      fetchedPath: '/hulu/terkini.json'
+    };
+  }
+  throw new Error('Data terkini belum dihasilkan');
+}
+
+export function cekKetidakcocokanWilayahTerkini(
+  dataset: HuluDataset | null,
+  wilayahDiminta: RegionId
+): { diminta: RegionId; tersedia: string } | null {
+  const tersedia = dataset?.scenes?.[0]?.metadata?.region_id;
+  if (typeof tersedia === 'string' && tersedia.length > 0 && tersedia !== wilayahDiminta) {
+    return { diminta: wilayahDiminta, tersedia };
+  }
+  return null;
+}
+
+export async function fetchHuluTerkiniDataset(regionId?: RegionId): Promise<HuluDataset> {
+  const { dataset } = await fetchHuluTerkiniDatasetForRegion(regionId);
+  return dataset;
 }
 
 export function isValidTerkiniDataset(data: unknown): data is HuluDataset {
@@ -114,10 +159,10 @@ export function isValidTerkiniDataset(data: unknown): data is HuluDataset {
   );
 }
 
-export async function probeTerkiniDataset(): Promise<HuluDataset | null> {
+export async function probeTerkiniDataset(regionId?: RegionId): Promise<HuluDataset | null> {
   try {
-    const data = await fetchHuluTerkiniDataset();
-    return isValidTerkiniDataset(data) ? data : null;
+    const { dataset } = await fetchHuluTerkiniDatasetForRegion(regionId);
+    return dataset;
   } catch {
     return null;
   }

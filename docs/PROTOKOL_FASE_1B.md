@@ -14,7 +14,7 @@ Dokumen praregistrasi resmi rancangan eksperimen eksploratori Fase 1b untuk meny
 
 ## 1. Latar Belakang dan Motivasi Jujur
 
-Evaluasi pilot resmi Upwind ([`docs/laporan/2026-11-10_pilot-hasil.md`](file:///c:/Users/ADMIN/fase1b_persiapan/docs/laporan/2026-11-10_pilot-hasil.md), PR #21–#26) pada arsitektur U-Net ResNet18 masukan komposit RGB tiga adegan Kalimantan Tengah menunjukkan temuan-temuan penting:
+Evaluasi pilot resmi Upwind ([`docs/laporan/2026-11-10_pilot-hasil.md`](laporan/2026-11-10_pilot-hasil.md), PR #21–#26) pada arsitektur U-Net ResNet18 masukan komposit RGB tiga adegan Kalimantan Tengah menunjukkan temuan-temuan penting:
 1. **Keunggulan Terbatas pada Satu Kejadian**: Model U-Net hanya jelas mengalahkan baseline univariat Otsu B01 pada kejadian kebakaran masif 14 September 2019 melalui Skenario B (*fine-tune* dari pralatih SmokeViz: IoU(i) $0{,}5885 \pm 0{,}0116$ vs Otsu B01 $0{,}4802$).
 2. **Kekalahan pada Asap Gambut Tipis dan Citra Cerah Himawari-9**: Pada kejadian 5 September 2019 (asap gambut tipis, GT positif $2{,}86\%$) dan 23 Oktober 2026 (citra Himawari-9 dengan albedo latar daratan lebih cerah), seluruh varian U-Net (A dari nol, B fine-tune, C zero-shot) berada di bawah baseline Otsu B01 (5 Sep: Otsu B01 $0{,}0770$ vs B $0{,}0510$; 23 Okt: Otsu B01 $0{,}4082$ vs B $0{,}2406$).
 3. **Keterbatasan Anggaran Latih Himawari pada Pilot**:
@@ -51,7 +51,7 @@ Untuk mencegah bias optimistik, seluruh pengujian Fase 1b wajib mematuhi batasan
 1. **Pelaporan Seluruh Konfigurasi**: Seluruh tingkatan anggaran (100 dan 300 langkah) dan seluruh seed (seed 0, 1, 2) wajib dilaporkan secara lengkap pada tabel hasil. Dilarang memilih konfigurasi atau checkpoint terbaik (*no cherry-picking*).
 2. **Evaluasi Hanya pada Langkah Akhir**: Evaluasi kuantitatif hanya dilakukan pada model langkah terakhir (`_final.pt`). Tidak diperkenankan memilih model berdasarkan skor terbaik pada adegan uji (*no test-set peeking*).
 3. **Evaluator Baku Identik dengan Pilot**:
-   - Menggunakan modul evaluator mozaik pasca-koreksi [`pilot/metrik.py`](file:///c:/Users/ADMIN/fase1b_persiapan/pilot/metrik.py) (di mana piksel ragu sejati bernilai 255).
+   - Menggunakan modul evaluator mozaik pasca-koreksi [`pilot/metrik.py`](../pilot/metrik.py) (di mana piksel ragu sejati bernilai 255).
    - Ambang biner tetap: **$\tau = 0{,}5$** tanpa kalibrasi pasca-hasil.
    - Evaluasi dihitung di atas mozaik penuh **$460 \times 640$** bebas tumpang tindih.
    - Wajib menyajikan dua skenario evaluasi:
@@ -70,7 +70,7 @@ Untuk mencegah bias optimistik, seluruh pengujian Fase 1b wajib mematuhi batasan
 - **Tujuan**: Menjawab Q3 dengan mengukur secara kuantitatif keterpelajaran representasi asap pada dataset sumber SmokeViz.
 - **Masukan**:
   - Tiga berkas checkpoint pralatih final pilot: `smokeviz_pretrain_seed0_final.pt`, `smokeviz_pretrain_seed1_final.pt`, `smokeviz_pretrain_seed2_final.pt`.
-  - Himpunan validasi SmokeViz resmi: 1.536 pasangan citra-masker (split temporal 20% pasca-eksklusi apriori 160 tile kosong via [`pilot/tile_terkecualikan_nol.json`](file:///c:/Users/ADMIN/fase1b_persiapan/pilot/tile_terkecualikan_nol.json)).
+  - Himpunan validasi SmokeViz resmi: 1.536 pasangan citra-masker (split temporal 20% pasca-eksklusi apriori 160 tile kosong via [`pilot/tile_terkecualikan_nol.json`](../pilot/tile_terkecualikan_nol.json)).
 - **Metode**: Inferensi tanpa gradien (`torch.no_grad()`), `model.eval()`, ambang $0{,}5$.
 - **Keluaran**: Nilai loss evaluasi (`BCEDiceLoss`), IoU, dan Dice/F1 untuk tiap seed [seed 0, 1, 2], serta rata-rata $\pm$ simpangan baku sampel ($ddof=1$).
 
@@ -136,7 +136,7 @@ Berikut adalah tabel komparatif eksplisit antara protokol pilot resmi (PR #21) d
 | **Pencatatan Riwayat Loss** | Hanya loss akhir epoch 20 | **Loss latih dicatat per epoch ke CSV** |
 | **Evaluasi Validasi SmokeViz** | Tidak dihitung (hanya val_loss) | **Dihitung penuh (Loss, IoU, Dice)** (E0) |
 | **Uji Statistik BatchNorm** | Tidak dilakukan | **Rekalibrasi (E2a, E2b) & Pertukaran Buffer (E3)** |
-| **Metrik & Mozaik Uji** | Mozaik 460x640, ambang 0,5, dua skenario | Identik ([`pilot/metrik.py`](file:///c:/Users/ADMIN/fase1b_persiapan/pilot/metrik.py) pasca-koreksi) |
+| **Metrik & Mozaik Uji** | Mozaik 460x640, ambang 0,5, dua skenario | Identik ([`pilot/metrik.py`](../pilot/metrik.py) pasca-koreksi) |
 | **Baseline Pembanding** | Otsu B01, Otsu B03, Prediktor Konstan | Identik (Otsu B01, B03, Konstan 1, Konstan 0) |
 
 ---
@@ -172,7 +172,7 @@ Berikut adalah tabel komparatif eksplisit antara protokol pilot resmi (PR #21) d
 Addendum ini disusun dan dibekukan **SEBELUM** data eksekusi eksperimen E4 dijalankan pada Google Colab.
 
 ### 8.1 Latar Belakang dan Rasionalisasi
-Pada evaluasi pilot resmi Upwind ([`docs/laporan/2026-11-10_pilot-hasil.md`](file:///c:/Users/ADMIN/fase1b_e4/docs/laporan/2026-11-10_pilot-hasil.md)), Skenario B (*fine-tune* 20 langkah via `jalankan_finetune_b` di `pilot/latih.py`) pada Fold 1 (14 September 2019) menghasilkan rata-rata IoU(i) sebesar $0{,}5885 \pm 0{,}0116$ (per seed: seed 0 = 0,5752; seed 1 = 0,5939; seed 2 = 0,5964). Sementara itu, pada eksperimen Fase 1b E1 (`latih_himawari_langkah` di `pilot/fase1b.py`) dengan anggaran langkah yang dinaikkan menjadi 100 dan 300 langkah gradien, Skenario B Fold 1 menghasilkan rata-rata IoU(i) masing-masing sebesar $0{,}0956$ (100 langkah: seed 0 = 0,1030; seed 1 = 0,1689; seed 2 = 0,0149) dan $0{,}0961$ (300 langkah: seed 0 = 0,0686; seed 1 = 0,0938; seed 2 = 0,1259).
+Pada evaluasi pilot resmi Upwind ([`docs/laporan/2026-11-10_pilot-hasil.md`](laporan/2026-11-10_pilot-hasil.md)), Skenario B (*fine-tune* 20 langkah via `jalankan_finetune_b` di `pilot/latih.py`) pada Fold 1 (14 September 2019) menghasilkan rata-rata IoU(i) sebesar $0{,}5885 \pm 0{,}0116$ (per seed: seed 0 = 0,5752; seed 1 = 0,5939; seed 2 = 0,5964). Sementara itu, pada eksperimen Fase 1b E1 (`latih_himawari_langkah` di `pilot/fase1b.py`) dengan anggaran langkah yang dinaikkan menjadi 100 dan 300 langkah gradien, Skenario B Fold 1 menghasilkan rata-rata IoU(i) masing-masing sebesar $0{,}0956$ (100 langkah: seed 0 = 0,1030; seed 1 = 0,1689; seed 2 = 0,0149) dan $0{,}0961$ (300 langkah: seed 0 = 0,0686; seed 1 = 0,0938; seed 2 = 0,1259).
 
 Hingga saat ini, belum ada data empiris yang memisahkan apakah penurunan tajam metrik ini murni merupakan efek dari penambahan jumlah langkah gradien (*over-optimization* / peluruhan representasi fitur transfer) ataukah disebabkan oleh perbedaan laten pada jalur kode pelatihan dan/atau perbedaan versi lingkungan eksekusi. Oleh karena itu, Eksperimen E4 dirancang untuk mereproduksi pelatihan 20 langkah menggunakan fungsi `latih_himawari_langkah` dari modul Fase 1b.
 

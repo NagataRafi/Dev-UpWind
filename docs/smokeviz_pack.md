@@ -14,7 +14,7 @@
 ---
 
 ## 2. Struktur Larik dan Format Paket
-Paket disimpan di partisi penyimpanan lokal pada direktori `D:\smokeviz_pack\` dalam bentuk **16 berkas shard terkompresi** (`shard_0000.npz` s.d. `shard_0015.npz`) dan satu berkas indeks katalog [`index.json`](file:///D:/smokeviz_pack/index.json).
+Paket disimpan di partisi penyimpanan lokal pada direktori `D:\smokeviz_pack\` dalam bentuk **16 berkas shard terkompresi** (`shard_0000.npz` s.d. `shard_0015.npz`) dan satu berkas indeks katalog `index.json`.
 
 ### Komposisi per Shard (`.npz`):
 Setiap shard menampung sekitar 512 sampel tile citra satelit (shard terakhir 159 sampel; total 7.839 sampel) yang disusun terurut secara deterministik berdasarkan urutan `(satellite, start_time_utc, tile_id)`:

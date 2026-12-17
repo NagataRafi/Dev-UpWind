@@ -93,8 +93,8 @@ Adegan pilot (8): asap 2019-09-14 03:00, 04:00, 06:00 UTC; asap 2019-09-12; asap
 Bacaan visual render oleh Claude [Dugaan Claude, bukan label]: adegan 5 Sep Kalteng paling bersih dan mudah (lidah asap tipis, latar bersih). 14 Sep Kalteng bagus tingkat sedang (lidah jelas, gumpalan terang ambigu, kumulus bergaris). 23 Okt 2026 tampak selubung difus kemerahan-krem, sejalan dengan banyak titik panas tetapi batasnya kabur. Riau 14 Sep hampir seluruhnya berawan. "Bersih" 15 Okt 2019 sebenarnya berawan, bukan bersih. Air laut keruh dekat pantai bukan asap.
 
 Laptop dan repo:
-- Laptop-1: C:\Users\ADMIN\upwind_proj, data di D:\upwind_data. Remote origin: github.com/NagataRafi/Dev-UpWind (terkonfirmasi 30 Okt, sama dengan laptop-2). Lingkungan: Python 3.14.7, numpy 2.5.2, torch 2.13.0+cpu (build CPU, tidak memakai GPU), rasterio dan tifffile tidak terpasang. Sisa ruang D: sekitar belasan GB setelah sampel SmokeViz (cek ulang sebelum menulis data besar).
-- Laptop-2: C:\Users\Hype AMD\Dev-UpWind-1, remote github.com/NagataRafi/Dev-UpWind. Hanya partisi C: (sekitar 108 GB kosong), DATA_ROOT lokal C:\upwind_data. Riwayat Dev-UpWind memuat commit lama (264c250, 0eeb98c), jadi superset.
+- Laptop-1: repositori lokal utama (`upwind_proj`), data di `D:\upwind_data`. Remote origin: github.com/NagataRafi/Dev-UpWind (terkonfirmasi 30 Okt, sama dengan laptop-2). Lingkungan: Python 3.14.7, numpy 2.5.2, torch 2.13.0+cpu (build CPU, tidak memakai GPU), rasterio dan tifffile tidak terpasang. Sisa ruang D: sekitar belasan GB setelah sampel SmokeViz (cek ulang sebelum menulis data besar).
+- Laptop-2: repositori lokal Laptop-2 (`Dev-UpWind-1`), remote github.com/NagataRafi/Dev-UpWind. Hanya partisi C: (sekitar 108 GB kosong), DATA_ROOT lokal C:\upwind_data. Riwayat Dev-UpWind memuat commit lama (264c250, 0eeb98c), jadi superset.
 - Folder Google Drive (g:\My Drive\github\projects\Upwind) adalah salinan lama yang menyimpang. JANGAN dipakai.
 - Dokumen rencana (Claude Docs) https://claude.ai/artifact/4BkoR2cuCLjYWirFVtCuVe sudah diperbarui ke arah 22 Okt. Deck slide https://claude.ai/artifact/M4PmM6XpzjehkMVjNK7qf9 MASIH arah lama dan belum direvisi.
 
