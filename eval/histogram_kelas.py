@@ -45,9 +45,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-DATASET_LABEL_DIR = Path(r"D:\upwind_data\dataset_p3a_label_v1")
-DATASET_FISIK_DIR = Path(r"D:\upwind_data\dataset_p3a_fisik_v3")
-HISTOGRAM_OUT_DIR = Path(r"D:\upwind_data\histogram_kelas")
+_UPWIND_DATA_ROOT = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data"))
+DATASET_LABEL_DIR = _UPWIND_DATA_ROOT / "dataset_p3a_label_v1"
+DATASET_FISIK_DIR = _UPWIND_DATA_ROOT / "dataset_p3a_fisik_v3"
+HISTOGRAM_OUT_DIR = _UPWIND_DATA_ROOT / "histogram_kelas"
 
 TARGET_ADEGAN = [
     "asap_2019-09-05",

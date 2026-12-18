@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import assert from 'node:assert/strict';
 
 import { UpwindPanel } from '../src/components/UpwindPanel';
-import { StatusBanner } from '../src/components/StatusBanner';
+import { StatusBanner, cekSebaranTopengHulu, hitungJarakGeodesikKm } from '../src/components/StatusBanner';
 import { FooterBar } from '../src/components/FooterBar';
 import { Header } from '../src/components/Header';
 import {
@@ -174,6 +174,7 @@ const sampleTerkiniScene: HuluSceneData = {
     latensi_citra_menit: 20.5,
     fraksi_area_asap: 0.2814,
     total_hotspot_masukan: 0,
+    hotspot_dalam_jendela_12j: 0,
     jumlah_lolos: 0,
     peringatan_kualitas:
       'topeng tidak tervalidasi; pada adegan berawan tanpa asap metode ini menandai 26–30% area',
@@ -203,15 +204,72 @@ assert.ok(htmlBannerTerkiniSegar.includes('2026-12-16T03:10:00Z'));
 assert.ok(htmlBannerTerkiniSegar.includes('16/12/2026 10:10 WIB'));
 assert.ok(htmlBannerTerkiniSegar.includes('20.5 menit'));
 assert.ok(!htmlBannerTerkiniSegar.includes('data usang'));
-// (c) fraksi > 10%
+// (c) fraksi > 10% dan satu kalimat Otsu bersih tanpa pengulangan
 assert.ok(htmlBannerTerkiniSegar.includes('fraksi 28.14%'));
-assert.ok(htmlBannerTerkiniSegar.includes('kemungkinan besar awan; topeng belum tervalidasi'));
-// komponen & hotspot masukan
-assert.ok(htmlBannerTerkiniSegar.includes('Hotspot masukan:'));
+assert.ok(
+  htmlBannerTerkiniSegar.includes(
+    'Peringatan topeng Otsu:</strong> kemungkinan besar awan; topeng belum tervalidasi. Pada adegan berawan tanpa asap metode ini menandai 26–30% area.'
+  )
+);
+assert.ok(!htmlBannerTerkiniSegar.includes('topeng tidak tervalidasi'));
+// komponen & label jelas hotspot masuk (24 jam) & lolos +-12 j
+assert.ok(htmlBannerTerkiniSegar.includes('Hotspot masuk (24 jam):'));
+assert.ok(!htmlBannerTerkiniSegar.includes('Hotspot masukan:'));
+assert.ok(
+  htmlBannerTerkiniSegar.includes('Lolos: 0 dari 0 hotspot dalam jendela ±12 j dari scene')
+);
 assert.ok(htmlBannerTerkiniSegar.includes('Himawari:'));
 assert.ok(htmlBannerTerkiniSegar.includes('FIRMS:'));
 assert.ok(htmlBannerTerkiniSegar.includes('Open-Meteo:'));
 assert.ok(htmlBannerTerkiniSegar.includes('Data tidak lengkap (data tidak lengkap)'));
+// Panel mobile Rincian tertutup secara bawaan dan peringatan tidak ikut dilipat
+assert.ok(htmlBannerTerkiniSegar.includes('<details '));
+assert.ok(!htmlBannerTerkiniSegar.includes('<details open'));
+assert.ok(htmlBannerTerkiniSegar.includes('Rincian: RIAU'));
+const detailsIdx = htmlBannerTerkiniSegar.indexOf('<details ');
+const expIdx = htmlBannerTerkiniSegar.indexOf('EKSPERIMENTAL, bukan operasional');
+assert.ok(expIdx >= 0 && expIdx < detailsIdx);
+
+// Peringatan sebaran topeng: (i) jarak < d_maks -> tanpa peringatan; (ii) jarak > d_maks -> peringatan; (iii) null -> tanpa peringatan/error
+const sceneDekat: HuluSceneData = {
+  ...sampleHuluScene,
+  metadata: {
+    ...sampleHuluScene.metadata,
+    sentroid_asap: { lat: -2.0, lon: 114.0 },
+    tepi_hulu: { lat: -2.0, lon: 114.2 }, // ~22 km < d_maks 120 km
+    d_maks_km: 120.0
+  }
+};
+assert.ok(hitungJarakGeodesikKm(-2.0, 114.0, -2.0, 114.2) < 120);
+assert.equal(cekSebaranTopengHulu(sceneDekat.metadata), null);
+const htmlBannerDekat = renderToStaticMarkup(
+  <StatusBanner status={null} currentFrame={null} mode="hulu" huluScene={sceneDekat} />
+);
+assert.ok(!htmlBannerDekat.includes('Topeng tersebar:'));
+
+// (ii) sampleHuluScene: sentroid (-2.06107, 114.13627) ke tepi_hulu (-2.415, 115.375) ~143 km > d_maks 120 km
+const spreadInfo = cekSebaranTopengHulu(sampleHuluScene.metadata);
+assert.ok(spreadInfo !== null && Math.round(spreadInfo.jarakKm) === 143);
+assert.ok(
+  htmlBanner.includes(
+    'Topeng tersebar: jarak sentroid–tepi hulu 143 km melebihi jangkauan asap d_maks 120 km; titik acuan hulu tidak mewakili satu gumpalan asap. Hasil peringkat tidak bermakna.'
+  )
+);
+
+// (iii) JSON tanpa sentroid atau tepi hulu -> tanpa peringatan dan tanpa error
+const sceneTanpaKoordinat: HuluSceneData = {
+  ...sampleHuluScene,
+  metadata: {
+    ...sampleHuluScene.metadata,
+    sentroid_asap: null,
+    tepi_hulu: null
+  }
+};
+assert.equal(cekSebaranTopengHulu(sceneTanpaKoordinat.metadata), null);
+const htmlBannerTanpaKoord = renderToStaticMarkup(
+  <StatusBanner status={null} currentFrame={null} mode="hulu" huluScene={sceneTanpaKoordinat} />
+);
+assert.ok(!htmlBannerTanpaKoord.includes('Topeng tersebar:'));
 
 // (b) Usang > 24 jam -> peringatan merah "data usang"
 const usangNowMs = Date.parse('2026-12-17T06:10:00Z'); // 27 jam setelah scene
@@ -343,7 +401,7 @@ const sampleTerkiniDataset: HuluDataset = {
     tersedia: 'riau'
   });
 
-  console.log('WEB_HULU_RENDER_TESTS_PASSED: 12 assertions groups (a-e + wilayah + G2) OK');
+  console.log('WEB_HULU_RENDER_TESTS_PASSED: 16 assertions groups (a-e + wilayah + G2 + sebaran + label + mobile) OK');
 })().catch((err) => {
   console.error(err);
   process.exit(1);

@@ -67,7 +67,7 @@ export const Header: React.FC<HeaderProps> = ({
       {isHuluMode && (
         <div
           role="alert"
-          className="bg-orange-900 text-orange-100 font-bold px-3 py-1 text-xs tracking-wider uppercase text-center flex items-center justify-center gap-1.5 shadow-inner border-b border-orange-800"
+          className="bg-orange-900 text-orange-100 font-bold px-2.5 sm:px-3 py-0.5 sm:py-1 text-[10px] sm:text-xs leading-tight tracking-wider uppercase text-center flex items-center justify-center gap-1.5 shadow-inner border-b border-orange-800"
         >
           <ShieldAlert className="w-4 h-4 text-orange-300 flex-shrink-0" />
           <span>
@@ -95,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
                 Perkiraan, bukan jaminan
               </span>
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-300 truncate font-normal">
+            <p className="hidden sm:block text-[11px] sm:text-xs text-slate-300 truncate font-normal">
               {isModelMode
                 ? 'Inspeksi hasil model U-Net (Fase 1/1b) pada adegan historis Kalteng'
                 : isTerkiniMode

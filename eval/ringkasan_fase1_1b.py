@@ -12,6 +12,7 @@ dihasilkan oleh modul ini tanpa angka yang ditulis tangan.
 """
 
 import json
+import os
 import statistics
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -19,8 +20,9 @@ from typing import Any, Dict, List, Tuple
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Jalur berkas data eksternal (read-only)
-DIR_PILOT = Path(r"D:\upwind_data\pilot_hasil")
-DIR_FASE1B = Path(r"D:\upwind_data\fase1b_hasil")
+_UPWIND_DATA_ROOT = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data"))
+DIR_PILOT = _UPWIND_DATA_ROOT / "pilot_hasil"
+DIR_FASE1B = _UPWIND_DATA_ROOT / "fase1b_hasil"
 
 # Baseline deterministik kanonik mozaik 460x640 (dari eval/histogram_kelas.py & laporan pilot 2026-11-10)
 BASELINE_DETERMINISTIK = {

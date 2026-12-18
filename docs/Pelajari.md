@@ -85,7 +85,10 @@ Seluruh pekerjaan resmi berada di repositori lokal `upwind_proj` (dan *worktree*
 | `docs/KETERBATASAN_DAN_ETIKA.md` | Kewajiban verifikasi manusia, batasan non-operasional, peringatan bukan atribusi kausal, atribusi pihak ketiga, dan kontak issue. | **ADA** |
 | `docs/PANDUAN_TERKINI.md` | Panduan eksekusi satu-kali `pipeline/jalankan_terkini.py`, pengaturan `FIRMS_MAP_KEY` aman, dan contoh crontab tidak aktif. | **ADA** |
 | `docs/CATATAN_RILIS_v1.0.0.md` | Catatan rilis `v1.0.0` (rilis akademik eksperimental, apa yang disertakan/tidak, keterbatasan utama, dan lisensi). | **ADA** |
-| `CITATION.cff` | Metadata sitasi resmi CFF `1.2.0` untuk repositori perangkat lunak Upwind (`v1.0.0`). | **ADA** |
+| `docs/CATATAN_RILIS_v1.0.1.md` | Catatan rilis `v1.0.1` (pemisahan `requirements-terkini.txt`, skip tes tanpa data lokal, peringatan sebaran topeng, kejelasan label & tampilan HP). | **ADA** |
+| `docs/laporan/2026-12-18_sebaran-topeng.md` | Pengukuran jarak geodesik sentroid–tepi hulu vs `d_maks` untuk dua studi kasus G2 v3 (`143 km > 120 km` dan `122 km > 56 km`). | **ADA** |
+| `requirements-terkini.txt` | Daftar dependensi minimal untuk menjalankan `pipeline/jalankan_terkini.py` pada server produksi (tanpa `torch`). | **ADA** |
+| `CITATION.cff` | Metadata sitasi resmi CFF `1.2.0` untuk repositori perangkat lunak Upwind (`v1.0.1`). | **ADA** |
 
 ---
 

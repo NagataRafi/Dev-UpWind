@@ -8,10 +8,14 @@ Memastikan:
 """
 
 import json
+import os
 import struct
 from pathlib import Path
 
-DIR_OUTPUT_DEFAULT = Path("D:/upwind_data/dasbor_hasil")
+import pytest
+
+_UPWIND_DATA_ROOT = Path(os.environ.get("UPWIND_DATA_ROOT", "D:/upwind_data"))
+DIR_OUTPUT_DEFAULT = _UPWIND_DATA_ROOT / "dasbor_hasil"
 DIR_GALERI = DIR_OUTPUT_DEFAULT / "galeri"
 
 
@@ -24,13 +28,17 @@ def baca_dimensi_png(path: Path) -> tuple[int, int]:
     return width, height
 
 
+def _muat_index_galeri_atau_skip() -> dict:
+    index_path = DIR_GALERI / "index_galeri.json"
+    if not index_path.exists():
+        pytest.skip(f"Data lokal galeri dasbor tidak ditemukan: {index_path}")
+    with open(index_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
 def test_index_galeri_ada_dan_valid():
     """Memverifikasi index_galeri.json ada dan memuat struktur wajib."""
-    index_path = DIR_GALERI / "index_galeri.json"
-    assert index_path.exists(), f"Berkas tidak ditemukan: {index_path}"
-
-    with open(index_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    data = _muat_index_galeri_atau_skip()
 
     assert "keterangan_wajib" in data
     assert len(data["keterangan_wajib"]) >= 3
@@ -53,9 +61,7 @@ def test_index_galeri_ada_dan_valid():
 
 def test_berkas_panel_adegan_dan_dimensi():
     """Memverifikasi setiap adegan memiliki 4 panel visual berdimensi 640x460."""
-    index_path = DIR_GALERI / "index_galeri.json"
-    with open(index_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    data = _muat_index_galeri_atau_skip()
 
     for adg in data["adegan"]:
         sc_id = adg["scene_id"]
@@ -75,9 +81,7 @@ def test_berkas_panel_adegan_dan_dimensi():
 
 def test_grid_18_patch_integritas_dan_dimensi():
     """Memverifikasi 18 patch berurutan lengkap p00-p05 tanpa missing dan berdimensi 256x256."""
-    index_path = DIR_GALERI / "index_galeri.json"
-    with open(index_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    data = _muat_index_galeri_atau_skip()
 
     patch_set = set()
     for ptch in data["patches"]:

@@ -9,6 +9,7 @@ Memverifikasi bahwa:
 """
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,8 +28,9 @@ class TestAnalisisE4(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.repo_root = Path(__file__).resolve().parent.parent
-        cls.folder_fase1b = Path(r"D:\upwind_data\fase1b_hasil")
-        cls.folder_pilot = Path(r"D:\upwind_data\pilot_hasil")
+        data_root = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data"))
+        cls.folder_fase1b = data_root / "fase1b_hasil"
+        cls.folder_pilot = data_root / "pilot_hasil"
         cls.path_baru = cls.folder_fase1b / "evaluasi_fase1b.json"
         cls.path_lama = cls.folder_fase1b / "evaluasi_fase1b_sebelum_e4.json"
         
@@ -39,6 +41,8 @@ class TestAnalisisE4(unittest.TestCase):
             raise unittest.SkipTest(f"Berkas {cls.path_baru} tidak ditemukan.")
         if not cls.path_lama.exists():
             raise unittest.SkipTest(f"Berkas {cls.path_lama} tidak ditemukan.")
+        if not (cls.folder_pilot / "manifests").exists():
+            raise unittest.SkipTest(f"Direktori {cls.folder_pilot / 'manifests'} tidak ditemukan.")
 
         with open(cls.path_baru, "r", encoding="utf-8") as f:
             cls.data_fase1b = json.load(f)

@@ -55,7 +55,8 @@ def test_konsistensi_maju_mundur_indonesia():
 
 def test_adegan_nyata_dan_penjaga():
     """(c) Uji pada satu adegan nyata jika tersedia di D:\\upwind_data."""
-    pola = r"D:\upwind_data\noaa-himawari8\asap_2019-09-05\*_0300_B04_*.DAT.bz2"
+    data_root = os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data")
+    pola = os.path.join(data_root, "noaa-himawari8", "asap_2019-09-05", "*_0300_B04_*.DAT.bz2")
     berkas = sorted(glob.glob(pola))
     if not berkas:
         return  # Lewati bila data lokal tidak terpasang
