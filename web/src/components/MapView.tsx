@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { FrameBundle, LayerVisibility, RegionId, Hotspot } from '../types';
 import { formatToWIB } from '../api';
+import { formatKepercayaanHotspot, hitungBalikTeksPanahDeg } from '../utils/formatters';
 
 interface MapViewProps {
   regionId: RegionId;
@@ -170,6 +171,7 @@ export const MapView: React.FC<MapViewProps> = ({
           });
 
           // Popup detail sesuai FR-W4
+          const confFmt = formatKepercayaanHotspot(hp.confidence);
           const popupHtml = `
             <div style="font-family: inherit; font-size: 12px; line-height: 1.4; min-width: 170px;">
               <div style="font-weight: 700; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 4px;">
@@ -177,7 +179,7 @@ export const MapView: React.FC<MapViewProps> = ({
               </div>
               <div><strong>Waktu:</strong> ${formatToWIB(hp.time_utc)}</div>
               <div><strong>Sumber:</strong> ${hp.source}</div>
-              <div><strong>Kepercayaan:</strong> ${typeof hp.confidence === 'number' ? hp.confidence + '%' : hp.confidence}</div>
+              <div><strong>Kepercayaan:</strong> ${confFmt.tampil}${confFmt.catatan ? ` <span style="color:#64748b;font-size:10px;">(${confFmt.catatan})</span>` : ''}</div>
               <div><strong>FRP (Daya):</strong> ${hp.frp} MW</div>
               <div><strong>Lahan Gambut:</strong> <span style="color: ${hp.is_peat ? '#b91c1c' : '#047857'}; font-weight: 600;">${hp.is_peat ? 'Ya (Kubah Gambut)' : 'Tidak (Mineral)'}</span></div>
             </div>
@@ -242,11 +244,12 @@ export const MapView: React.FC<MapViewProps> = ({
 
         if (frame.motion.quality !== 'unavailable' && frame.motion.direction_deg != null) {
           const dirDeg = frame.motion.direction_deg;
+          const flipTextDeg = hitungBalikTeksPanahDeg(dirDeg);
           const arrowHtml = `
             <div style="transform: rotate(${dirDeg}deg); transform-origin: center; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));">
               <div style="background: rgba(16, 185, 129, 0.95); color: white; padding: 4px 8px; border-radius: 9999px; font-weight: 800; font-size: 11px; display: flex; align-items: center; gap: 4px; border: 1.5px solid white;">
                 <span>▲</span>
-                <span style="white-space: nowrap;">${frame.motion.speed_kmh} km/jam (${dirDeg}°)</span>
+                <span style="white-space: nowrap; display: inline-block; transform: rotate(${flipTextDeg}deg); transform-origin: center;">${frame.motion.speed_kmh} km/jam (${dirDeg}°)</span>
               </div>
             </div>
           `;

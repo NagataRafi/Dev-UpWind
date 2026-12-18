@@ -1,13 +1,26 @@
 /**
  * Layanan API Pembaca Data Upwind
- * Mengambil file JSON statis dari /data/ yang disediakan oleh generator mock atau pipeline data asli.
+ * Mengambil file JSON statis dari /data/, /hasil-model/, dan /hulu/ dengan penanganan galat HTML SPA yang ramah.
  */
 
-import { SystemStatus, FrameIndexItem, FrameBundle, RegionId, ModelIndex, ModelFrameBundle, HuluDataset, DashboardMode, HuluSourceMode } from './types';
+import {
+  SystemStatus,
+  FrameIndexItem,
+  FrameBundle,
+  RegionId,
+  ModelIndex,
+  ModelFrameBundle,
+  HuluDataset,
+  DashboardMode,
+  HuluSourceMode
+} from './types';
 
 // KEPUTUSAN 2026-10-23: Ambang usia data basi 60 menit (sama dengan
 // STALE_THRESHOLD_MINUTES di mock/generate_mock_data.py; ubah serentak).
 export const DATA_STALE_THRESHOLD_MINUTES = 60;
+
+export const FRIENDLY_DATA_UNAVAILABLE_PREFIX =
+  'Data untuk tampilan ini tidak tersedia pada instalasi ini';
 
 // Format waktu UTC string ke tampilan WIB (UTC+7)
 export function formatToWIB(utcString: string): string {
@@ -40,62 +53,80 @@ export function formatTimeOnlyWIB(utcString: string): string {
   }
 }
 
-export async function fetchSystemStatus(): Promise<SystemStatus> {
-  const res = await fetch('/data/status.json');
-  if (!res.ok) {
-    throw new Error(`Gagal memuat status sistem: ${res.statusText}`);
+/**
+ * Mengambil dan mengurai JSON dengan pemeriksaan HTML fallback (awal "<" atau content-type text/html)
+ * serta status HTTP non-2xx agar tidak memunculkan "Unexpected token '<'".
+ */
+export async function fetchJsonFriendly<T>(
+  url: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetchImpl(url);
+  } catch (err) {
+    console.error(`[Upwind] Gagal mengambil ${url}:`, err);
+    throw new Error(`${FRIENDLY_DATA_UNAVAILABLE_PREFIX} (${url})`);
   }
-  return res.json();
+
+  let text = '';
+  try {
+    text = await res.text();
+  } catch (err) {
+    console.error(`[Upwind] Gagal membaca badan respons ${url}:`, err);
+    throw new Error(`${FRIENDLY_DATA_UNAVAILABLE_PREFIX} (${url})`);
+  }
+
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  const trimmed = text.trimStart();
+  if (!res.ok || ct.includes('text/html') || trimmed.startsWith('<')) {
+    console.error(
+      `[Upwind] Berkas ${url} tidak valid/tidak tersedia (HTTP ${res.status} ${res.statusText}, content-type="${ct}", cuplikan="${trimmed.slice(0, 60)}")`
+    );
+    throw new Error(`${FRIENDLY_DATA_UNAVAILABLE_PREFIX} (${url})`);
+  }
+
+  try {
+    return JSON.parse(text) as T;
+  } catch (err) {
+    console.error(`[Upwind] Gagal mengurai JSON dari ${url}:`, err);
+    throw new Error(`${FRIENDLY_DATA_UNAVAILABLE_PREFIX} (${url})`);
+  }
+}
+
+export async function fetchSystemStatus(): Promise<SystemStatus> {
+  return fetchJsonFriendly<SystemStatus>('/data/status.json');
 }
 
 export async function fetchFrameIndex(regionId: RegionId): Promise<FrameIndexItem[]> {
-  const res = await fetch(`/data/${regionId}/index.json`);
-  if (!res.ok) {
-    throw new Error(`Gagal memuat indeks bingkai untuk wilayah ${regionId}: ${res.statusText}`);
-  }
-  return res.json();
+  return fetchJsonFriendly<FrameIndexItem[]>(`/data/${regionId}/index.json`);
 }
 
-export async function fetchFrameBundle(regionId: RegionId, timestampSafe: string): Promise<FrameBundle> {
-  const res = await fetch(`/data/${regionId}/${timestampSafe}.json`);
-  if (!res.ok) {
-    throw new Error(`Gagal memuat data bingkai ${timestampSafe}: ${res.statusText}`);
-  }
-  return res.json();
+export async function fetchFrameBundle(
+  regionId: RegionId,
+  timestampSafe: string
+): Promise<FrameBundle> {
+  return fetchJsonFriendly<FrameBundle>(`/data/${regionId}/${timestampSafe}.json`);
 }
 
 export async function fetchModelIndex(): Promise<ModelIndex> {
-  const res = await fetch('/hasil-model/index.json');
-  if (!res.ok) {
-    throw new Error(`Gagal memuat indeks hasil model: ${res.statusText}`);
-  }
-  return res.json();
+  return fetchJsonFriendly<ModelIndex>('/hasil-model/index.json');
 }
 
 export async function fetchModelBundle(bundleFile: string): Promise<ModelFrameBundle> {
-  const res = await fetch(`/hasil-model/${bundleFile}`);
-  if (!res.ok) {
-    throw new Error(`Gagal memuat bundel hasil model ${bundleFile}: ${res.statusText}`);
-  }
-  return res.json();
+  return fetchJsonFriendly<ModelFrameBundle>(`/hasil-model/${bundleFile}`);
 }
 
 export async function fetchHuluDataset(): Promise<HuluDataset> {
-  const res = await fetch('/hulu/studi_kasus_g2.json');
-  if (!res.ok) {
-    throw new Error(`Gagal memuat data studi kasus hulu asap: ${res.statusText}`);
-  }
-  return res.json();
+  return fetchJsonFriendly<HuluDataset>('/hulu/studi_kasus_g2.json');
 }
 
-async function _fetchHuluJsonIfValid(urlPath: string): Promise<HuluDataset | null> {
+async function _fetchHuluJsonIfValid(
+  urlPath: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<HuluDataset | null> {
   try {
-    const res = await fetch(urlPath);
-    const ct = res.headers.get('content-type') || '';
-    if (!res.ok || !ct.includes('application/json')) {
-      return null;
-    }
-    const data = await res.json();
+    const data = await fetchJsonFriendly<unknown>(urlPath, fetchImpl);
     return isValidTerkiniDataset(data) ? data : null;
   } catch {
     return null;
@@ -118,16 +149,31 @@ export async function fetchHuluTerkiniDatasetForRegion(
     if (perWilayah) {
       return { dataset: perWilayah, fromFallback: false, fetchedPath: perWilayahPath };
     }
+    const fallback = await fetcher('/hulu/terkini.json');
+    if (fallback) {
+      return {
+        dataset: fallback,
+        fromFallback: true,
+        fetchedPath: '/hulu/terkini.json'
+      };
+    }
+    throw new Error(`${FRIENDLY_DATA_UNAVAILABLE_PREFIX} (${perWilayahPath})`);
   }
-  const fallback = await fetcher('/hulu/terkini.json');
-  if (fallback) {
-    return {
-      dataset: fallback,
-      fromFallback: Boolean(regionId),
-      fetchedPath: '/hulu/terkini.json'
-    };
+
+  // Tanpa ?wilayah=: periksa terkini.json, lalu terkini_kalteng.json, lalu terkini_riau.json secara paralel
+  const candidates = ['/hulu/terkini.json', '/hulu/terkini_kalteng.json', '/hulu/terkini_riau.json'];
+  const results = await Promise.all(candidates.map((p) => fetcher(p)));
+  for (let i = 0; i < candidates.length; i += 1) {
+    const found = results[i];
+    if (found) {
+      return {
+        dataset: found,
+        fromFallback: false,
+        fetchedPath: candidates[i]
+      };
+    }
   }
-  throw new Error('Data terkini belum dihasilkan');
+  throw new Error(`${FRIENDLY_DATA_UNAVAILABLE_PREFIX} (/hulu/terkini.json)`);
 }
 
 export function cekKetidakcocokanWilayahTerkini(
@@ -159,13 +205,76 @@ export function isValidTerkiniDataset(data: unknown): data is HuluDataset {
   );
 }
 
-export async function probeTerkiniDataset(regionId?: RegionId): Promise<HuluDataset | null> {
+export async function probeTerkiniDataset(
+  regionId?: RegionId,
+  fetcher?: (path: string) => Promise<HuluDataset | null>
+): Promise<HuluDataset | null> {
   try {
-    const { dataset } = await fetchHuluTerkiniDatasetForRegion(regionId);
+    const { dataset } = await fetchHuluTerkiniDatasetForRegion(regionId, fetcher);
     return dataset;
   } catch {
     return null;
   }
+}
+
+export interface ModeAvailabilityFlags {
+  terkini: boolean;
+  huluG2: boolean;
+  model: boolean;
+  mock: boolean;
+}
+
+export interface ModeAvailabilityResult extends ModeAvailabilityFlags {
+  preloadedTerkini: HuluDataset | null;
+}
+
+async function _probeJsonEndpoint(
+  url: string,
+  validator?: (data: unknown) => boolean,
+  fetchImpl: typeof fetch = fetch
+): Promise<boolean> {
+  try {
+    const data = await fetchJsonFriendly<unknown>(url, fetchImpl);
+    return validator ? validator(data) : true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pemeriksaan ringan saat startup untuk mengetahui mode mana yang indeks datanya tersedia.
+ */
+export async function probeModeAvailability(
+  regionId?: RegionId,
+  fetchImpl: typeof fetch = fetch
+): Promise<ModeAvailabilityResult> {
+  const terkiniFetcher = (p: string) => _fetchHuluJsonIfValid(p, fetchImpl);
+  const [preloadedTerkini, huluG2, model, mock] = await Promise.all([
+    probeTerkiniDataset(regionId, terkiniFetcher),
+    _probeJsonEndpoint(
+      '/hulu/studi_kasus_g2.json',
+      (d) => Array.isArray((d as HuluDataset)?.scenes) && (d as HuluDataset).scenes.length > 0,
+      fetchImpl
+    ),
+    _probeJsonEndpoint(
+      '/hasil-model/index.json',
+      (d) => Array.isArray((d as ModelIndex)?.runs),
+      fetchImpl
+    ),
+    _probeJsonEndpoint(
+      '/data/status.json',
+      (d) => Boolean((d as SystemStatus)?.sources_status),
+      fetchImpl
+    )
+  ]);
+
+  return {
+    terkini: isValidTerkiniDataset(preloadedTerkini),
+    huluG2,
+    model,
+    mock,
+    preloadedTerkini
+  };
 }
 
 export interface InitialRouteResolution {
@@ -174,9 +283,21 @@ export interface InitialRouteResolution {
   preloadedTerkini: HuluDataset | null;
 }
 
+export interface InitialRouteProbes {
+  probeTerkini?: () => Promise<HuluDataset | null>;
+  availability?: Partial<ModeAvailabilityFlags>;
+}
+
+/**
+ * Menentukan rute awal dasbor:
+ * 1) Parameter eksplisit (?mode=mock|model|hulu) dipatuhi langsung.
+ * 2) Tanpa ?mode=: Terkini valid -> Hulu Studi Kasus G2 -> Model -> Mock.
+ */
 export async function resolveInitialRoute(
   search: string,
-  probeFn: () => Promise<HuluDataset | null> = probeTerkiniDataset
+  probeOrOptions:
+    | (() => Promise<HuluDataset | null>)
+    | InitialRouteProbes = probeTerkiniDataset
 ): Promise<InitialRouteResolution> {
   const params = new URLSearchParams(search);
   const m = params.get('mode');
@@ -190,9 +311,30 @@ export async function resolveInitialRoute(
     const s = params.get('sumber') === 'terkini' ? 'terkini' : 'g2';
     return { mode: 'hulu', huluSource: s, preloadedTerkini: null };
   }
-  const terkini = await probeFn();
+
+  const opts: InitialRouteProbes =
+    typeof probeOrOptions === 'function' ? { probeTerkini: probeOrOptions } : probeOrOptions;
+
+  const probeTerkiniFn = opts.probeTerkini ?? (() => probeTerkiniDataset());
+  const avail: ModeAvailabilityFlags = {
+    terkini: opts.availability?.terkini ?? true,
+    huluG2: opts.availability?.huluG2 ?? true,
+    model: opts.availability?.model ?? true,
+    mock: opts.availability?.mock ?? true
+  };
+
+  const terkini = avail.terkini ? await probeTerkiniFn() : null;
   if (isValidTerkiniDataset(terkini)) {
     return { mode: 'hulu', huluSource: 'terkini', preloadedTerkini: terkini };
   }
-  return { mode: 'model', huluSource: 'g2', preloadedTerkini: null };
+  if (avail.huluG2) {
+    return { mode: 'hulu', huluSource: 'g2', preloadedTerkini: null };
+  }
+  if (avail.model) {
+    return { mode: 'model', huluSource: 'g2', preloadedTerkini: null };
+  }
+  if (avail.mock) {
+    return { mode: 'mock', huluSource: 'g2', preloadedTerkini: null };
+  }
+  return { mode: 'hulu', huluSource: 'g2', preloadedTerkini: null };
 }

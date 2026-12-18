@@ -76,24 +76,32 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
               <strong>Data yang ditampilkan saat ini adalah data contoh</strong> (penanda <code>is_mock</code>), dibuat oleh generator untuk verifikasi antarmuka. Bukan data asli Himawari, FIRMS, atau ERA5, dan tidak boleh dijadikan acuan operasional lapangan.
             </div>
             <h3 className="font-bold text-white text-xs uppercase tracking-wider text-slate-400">
-              Atribusi Sumber Data yang Direncanakan (FR-W14)
+              Atribusi Sumber Data &amp; Rujukan (FR-W14)
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
               <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50">
-                <span className="font-semibold text-white block">Satelit Himawari-9</span>
-                <span className="text-slate-400">JMA / NOAA Open Data AWS</span>
+                <span className="font-semibold text-white block">Satelit Himawari-8/9 AHI</span>
+                <span className="text-slate-400">
+                  JMA / NOAA AWS Open Data (diolah Upwind; bukan data asli JMA).
+                </span>
               </div>
               <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50">
-                <span className="font-semibold text-white block">Titik Panas (Hotspot)</span>
-                <span className="text-slate-400">NASA FIRMS (VIIRS NOAA-20 & Suomi-NPP)</span>
+                <span className="font-semibold text-white block">Titik Panas (NASA LANCE FIRMS)</span>
+                <span className="text-slate-400">
+                  VIIRS NOAA-20 &amp; NOAA-21 NRT (S-NPP NRT berhenti 2 Nov 2026). We acknowledge the use of imagery from the NASA LANCE FIRMS (https://earthdata.nasa.gov/firms), part of the NASA Earth Science Data and Information System (ESDIS).
+                </span>
               </div>
               <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50">
                 <span className="font-semibold text-white block">Vektor Angin Permukaan</span>
-                <span className="text-slate-400">Prakiraan Model Open-Meteo (CC BY 4.0, non-komersial) & ECMWF ERA5-Land Reanalysis (hindcast)</span>
+                <span className="text-slate-400">
+                  Weather data by Open-Meteo.com (CC BY 4.0) &amp; Copernicus CDS ERA5 (historis).
+                </span>
               </div>
               <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50">
-                <span className="font-semibold text-white block">Peta Dasar</span>
-                <span className="text-slate-400">OpenStreetMap Contributors</span>
+                <span className="font-semibold text-white block">Rujukan Pralatih &amp; Peta Dasar</span>
+                <span className="text-slate-400">
+                  SmokeViz (CC BY 4.0): Koki et al., NeurIPS 2025 (DOI: belum diverifikasi); Peta dasar © Kontributor OpenStreetMap (ODbL).
+                </span>
               </div>
             </div>
           </div>

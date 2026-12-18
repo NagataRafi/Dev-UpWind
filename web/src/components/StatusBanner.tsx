@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   SystemStatus,
   SmokeFrame,
@@ -6,10 +6,14 @@ import {
   HuluSceneData,
   HuluSourceMode,
   HuluSceneMetadata,
-  RegionId
+  RegionId,
+  Hotspot
 } from '../types';
-import { formatToWIB, DATA_STALE_THRESHOLD_MINUTES } from '../api';
-import { Clock, Moon, CloudRain, AlertCircle, AlertTriangle, ChevronDown } from 'lucide-react';
+import { formatToWIB, formatTimeOnlyWIB, DATA_STALE_THRESHOLD_MINUTES } from '../api';
+import { formatRibuanId } from '../utils/formatters';
+import { Collapsible, readStorageBool, writeStorageBool } from './Collapsible';
+import { SummaryCards } from './SummaryCards';
+import { Clock, Moon, CloudRain, AlertCircle, AlertTriangle } from 'lucide-react';
 
 interface StatusBannerProps {
   status: SystemStatus | null;
@@ -19,6 +23,10 @@ interface StatusBannerProps {
   huluSource?: HuluSourceMode;
   nowUtcMs?: number;
   terkiniRegionMismatch?: { diminta: RegionId; tersedia: string } | null;
+  huluScenes?: HuluSceneData[];
+  selectedHuluSceneId?: string;
+  onSelectHuluScene?: (sceneId: string) => void;
+  mockHotspots?: Hotspot[];
 }
 
 export const HULU_USANG_THRESHOLD_MINUTES = 24 * 60;
@@ -208,16 +216,42 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({
   huluScene = null,
   huluSource = 'g2',
   nowUtcMs = Date.now(),
-  terkiniRegionMismatch = null
+  terkiniRegionMismatch = null,
+  huluScenes = [],
+  selectedHuluSceneId,
+  onSelectHuluScene,
+  mockHotspots = []
 }) => {
+  const storageKey =
+    mode === 'hulu'
+      ? huluSource === 'terkini'
+        ? 'upwind_rincian_hulu_terkini'
+        : 'upwind_rincian_hulu_g2'
+      : 'upwind_rincian_mock';
+
+  const [rincianOpen, setRincianOpen] = useState<boolean>(() =>
+    readStorageBool(storageKey, false)
+  );
+
+  useEffect(() => {
+    setRincianOpen(readStorageBool(storageKey, false));
+  }, [storageKey]);
+
+  const openRincianFromChip = () => {
+    setRincianOpen(true);
+    writeStorageBool(storageKey, true);
+  };
+
   if (mode === 'hulu') {
     const meta = huluScene?.metadata ?? null;
-    const isTerkini = huluSource === 'terkini' || Boolean(meta?.waktu_proses_utc || meta?.status_komponen);
+    const isTerkini =
+      huluSource === 'terkini' || Boolean(meta?.waktu_proses_utc || meta?.status_komponen);
     const sceneUtc = meta?.waktu_scene_utc ?? meta?.waktu_citra_utc ?? null;
     const ageMinutes = isTerkini
       ? computeSceneAgeMinutes(sceneUtc, meta?.latensi_citra_menit, nowUtcMs)
       : null;
-    const isUsang = isTerkini && typeof ageMinutes === 'number' && ageMinutes > HULU_USANG_THRESHOLD_MINUTES;
+    const isUsang =
+      isTerkini && typeof ageMinutes === 'number' && ageMinutes > HULU_USANG_THRESHOLD_MINUTES;
     const isHighCloudMask =
       typeof meta?.fraksi_area_asap === 'number' && meta.fraksi_area_asap > 0.1;
     const otsuWarningText = formatPeringatanOtsuBersih(isHighCloudMask, meta?.peringatan_kualitas);
@@ -225,195 +259,253 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({
     const jendelaJam = meta?.parameter_terkunci?.jendela_waktu_jam ?? 12;
     const hotspotDalamJendela = meta?.hotspot_dalam_jendela_12j ?? meta?.total_hotspot_masukan ?? 0;
 
-    const regionLabel = meta?.region_id ? meta.region_id.toUpperCase() : '—';
-    const ageSummary =
-      typeof ageMinutes === 'number'
-        ? `${ageMinutes >= 120 ? `${Math.round(ageMinutes / 60)}j` : `${ageMinutes.toFixed(0)}m`}`
-        : meta?.waktu_citra_utc?.slice(0, 10) ?? '—';
-    const fracSummary =
+    const regionNama = meta?.region_id === 'riau' ? 'Riau' : meta?.region_id === 'kalteng' ? 'Kalteng' : '—';
+    const sceneShortWib = sceneUtc
+      ? isTerkini
+        ? formatTimeOnlyWIB(sceneUtc)
+        : formatToWIB(sceneUtc)
+      : '—';
+    const areaShort =
       typeof meta?.fraksi_area_asap === 'number'
-        ? `${(meta.fraksi_area_asap * 100).toFixed(1)}%`
-        : `${meta?.smoke_pixels ?? 0} px`;
+        ? `${(meta.fraksi_area_asap * 100).toLocaleString('id-ID', {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1
+          })}%`
+        : meta
+        ? `${formatRibuanId(Math.round(meta.smoke_area_km2))} km²`
+        : '—';
+
+    const summaryLine = meta ? (
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-200">
+        <span className="font-medium text-white">
+          {regionNama} · scene {sceneShortWib}
+          {typeof ageMinutes === 'number' ? ` · usia ${Math.round(ageMinutes).toLocaleString('id-ID')} mnt` : ''}
+          {` · area topeng ${areaShort} · hotspot ${formatRibuanId(meta.total_hotspot_masukan)} (lolos ${formatRibuanId(meta.jumlah_lolos)})`}
+        </span>
+
+        {/* Chip peringatan pendek dapat diklik untuk membuka Rincian */}
+        <button
+          type="button"
+          onClick={openRincianFromChip}
+          title="Klik untuk membuka Rincian peringatan"
+          className="px-1.5 py-0.5 rounded bg-amber-950/90 border border-amber-500/60 text-amber-200 text-[10px] font-semibold hover:bg-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
+        >
+          Topeng belum tervalidasi
+        </button>
+
+        {spreadWarning && (
+          <button
+            type="button"
+            onClick={openRincianFromChip}
+            title="Klik untuk membuka Rincian sebaran topeng"
+            className="px-1.5 py-0.5 rounded bg-yellow-950/90 border border-yellow-500/70 text-yellow-200 text-[10px] font-semibold hover:bg-yellow-900 focus:outline-none focus:ring-2 focus:ring-yellow-400"
+          >
+            Topeng tersebar
+          </button>
+        )}
+
+        {isUsang && (
+          <button
+            type="button"
+            onClick={openRincianFromChip}
+            title="Klik untuk membuka Rincian data usang"
+            className="px-1.5 py-0.5 rounded bg-red-950/95 border border-red-500 text-red-200 text-[10px] font-bold hover:bg-red-900 focus:outline-none focus:ring-2 focus:ring-red-400"
+          >
+            Data usang
+          </button>
+        )}
+
+        {meta.catatan_kelengkapan && meta.catatan_kelengkapan.length > 0 && (
+          <button
+            type="button"
+            onClick={openRincianFromChip}
+            className="px-1.5 py-0.5 rounded bg-slate-900 border border-amber-500/40 text-amber-300 text-[10px] font-semibold hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+          >
+            Data tidak lengkap
+          </button>
+        )}
+
+        {isTerkini && terkiniRegionMismatch && (
+          <button
+            type="button"
+            onClick={openRincianFromChip}
+            className="px-1.5 py-0.5 rounded bg-red-950/95 border border-red-500 text-red-200 text-[10px] font-bold hover:bg-red-900 focus:outline-none focus:ring-2 focus:ring-red-400"
+          >
+            Wilayah cadangan ({terkiniRegionMismatch.tersedia})
+          </button>
+        )}
+      </div>
+    ) : (
+      <span className="text-[11px] text-slate-300">
+        {regionNama} · Memuat ringkasan adegan hulu asap...
+      </span>
+    );
 
     return (
-      <div className="flex flex-col gap-0.5 sm:gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 bg-slate-800/95 text-slate-200 border-b border-slate-700 text-[10px] sm:text-xs flex-shrink-0 leading-snug">
-        {/* Baris Peringatan Wajib (TIDAK pernah dilipat di HP maupun desktop) */}
-        <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-          <div className="flex items-center gap-1.5 bg-orange-950/90 border border-orange-500/50 text-orange-200 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md font-semibold">
-            <AlertTriangle className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-orange-400 flex-shrink-0" />
-            <span>EKSPERIMENTAL, bukan operasional, bukan atribusi kausal</span>
-          </div>
-          {isUsang && (
-            <div
-              role="alert"
-              className="flex items-center gap-1.5 bg-red-950/95 border border-red-500 text-red-200 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md font-bold"
-            >
-              <AlertCircle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
-              <span>data usang (&gt; 24 jam sejak scene: {Math.round(ageMinutes ?? 0).toLocaleString()} menit)</span>
-            </div>
-          )}
+      <div className="px-3 py-1 bg-slate-800/95 text-slate-200 border-b border-slate-700 text-xs flex-shrink-0">
+        <Collapsible
+          storageKey={storageKey}
+          defaultOpen={false}
+          controlledOpen={rincianOpen}
+          onOpenChange={setRincianOpen}
+          buttonLabel="Rincian"
+          summary={summaryLine}
+          contentClassName="mt-1.5 pt-1.5 border-t border-slate-700/80 space-y-1.5 text-[11px] text-slate-300"
+        >
           {meta && (
-            <div className="hidden sm:flex items-center gap-1.5 bg-slate-900/80 border border-slate-700 text-slate-200 px-2.5 py-1 rounded-md">
-              <span>
-                Angin 10 m: <strong className="text-sky-300">dari {meta.wind_direction_from_deg}° ({meta.wind_speed_kmh} km/h)</strong>
-                {' '}→ gerak asap <strong className="text-amber-300">{meta.arah_gerak_asap_deg}°</strong>
-                {' '}(d_maks {meta.d_maks_km} km)
-              </span>
-            </div>
-          )}
-        </div>
+            <>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>
+                  Angin 10 m:{' '}
+                  <strong className="text-sky-300">
+                    dari {meta.wind_direction_from_deg}° ({meta.wind_speed_kmh} km/h)
+                  </strong>{' '}
+                  → gerak asap <strong className="text-amber-300">{meta.arah_gerak_asap_deg}°</strong> (d_maks{' '}
+                  {meta.d_maks_km} km)
+                </span>
+                <span className="text-slate-500">|</span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-slate-400" />
+                  Waktu Scene: <strong className="text-white">{sceneUtc ?? meta.waktu_citra_utc}</strong> (
+                  <strong className="text-white">{formatToWIB(sceneUtc ?? meta.waktu_citra_utc)}</strong>)
+                </span>
+                {typeof ageMinutes === 'number' && (
+                  <>
+                    <span className="text-slate-500">|</span>
+                    <span>
+                      Usia data:{' '}
+                      <strong className={isUsang ? 'text-red-300' : 'text-sky-300'}>
+                        {ageMinutes.toFixed(1)} menit
+                      </strong>
+                      {typeof meta.latensi_citra_menit === 'number' && (
+                        <span className="text-slate-400">
+                          {' '}
+                          (latensi proses {meta.latensi_citra_menit.toFixed(1)} menit)
+                        </span>
+                      )}
+                    </span>
+                  </>
+                )}
+              </div>
 
-        {/* Desktop >= 640 px: strip info penuh */}
-        {meta && (
-          <div className="hidden sm:flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-slate-300">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
-              <span>
-                Waktu Scene: <strong className="text-white">{sceneUtc ?? meta.waktu_citra_utc}</strong>{' '}
-                (<strong className="text-white">{formatToWIB(sceneUtc ?? meta.waktu_citra_utc)}</strong>)
-              </span>
-              {typeof ageMinutes === 'number' && (
-                <>
-                  <span className="text-slate-500">|</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>
-                    Usia data:{' '}
-                    <strong className={isUsang ? 'text-red-300' : 'text-sky-300'}>
-                      {ageMinutes.toFixed(1)} menit
-                    </strong>
-                    {typeof meta.latensi_citra_menit === 'number' && (
-                      <span className="text-slate-400"> (latensi proses {meta.latensi_citra_menit.toFixed(1)} menit)</span>
+                    Area Topeng: <strong className="text-white">{formatRibuanId(meta.smoke_pixels)} px</strong>
+                    {typeof meta.fraksi_area_asap === 'number' && (
+                      <span> (fraksi {(meta.fraksi_area_asap * 100).toFixed(2)}%)</span>
                     )}
                   </span>
-                </>
-              )}
-              <span className="text-slate-500">|</span>
-              <span>
-                Area Topeng: <strong className="text-white">{meta.smoke_pixels.toLocaleString()} px</strong>
-                {typeof meta.fraksi_area_asap === 'number' && (
-                  <span className="text-slate-300"> (fraksi {(meta.fraksi_area_asap * 100).toFixed(2)}%)</span>
-                )}
-              </span>
-              <span className="text-slate-500">|</span>
-              <span>
-                {isTerkini ? 'Hotspot masuk (24 jam):' : 'Hotspot masukan:'}{' '}
-                <strong className="text-white">{meta.total_hotspot_masukan}</strong>{' '}
-                <span className="text-slate-300">
-                  {`(Lolos: ${meta.jumlah_lolos} dari ${hotspotDalamJendela} hotspot dalam jendela ±${jendelaJam} j dari scene)`}
-                </span>
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-slate-300">
-              {meta.status_komponen ? (
-                <>
-                  <span className="text-slate-400">Komponen:</span>
-                  <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">
-                    Himawari: <strong>{meta.status_komponen.himawari ?? '-'}</strong>
+                  <span className="text-slate-500">|</span>
+                  <span>
+                    {isTerkini ? 'Hotspot masuk (24 jam):' : 'Hotspot masukan:'}{' '}
+                    <strong className="text-white">{formatRibuanId(meta.total_hotspot_masukan)}</strong>{' '}
+                    <span className="text-slate-300">
+                      {`(Lolos: ${formatRibuanId(meta.jumlah_lolos)} dari ${formatRibuanId(
+                        hotspotDalamJendela
+                      )} hotspot dalam jendela ±${jendelaJam} j dari scene)`}
+                    </span>
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">
-                    FIRMS: <strong>{meta.status_komponen.firms ?? '-'}</strong>
+                  <span className="text-slate-500">|</span>
+                  <span>
+                    Jendela ±{jendelaJam}j UTC | Sektor ±{meta.parameter_terkunci.delta_theta_deg}°
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">
-                    Open-Meteo: <strong>{meta.status_komponen.open_meteo ?? '-'}</strong>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="text-slate-400">Sumber:</span>
-                  <span>{meta.sumber?.citra ?? 'Himawari/G2 v3'}</span>
-                  <span className="text-slate-600">•</span>
-                  <span>{meta.sumber?.hotspot ?? 'NASA FIRMS (VIIRS_SNPP_SP)'}</span>
-                  <span className="text-slate-600">•</span>
-                  <span>{meta.sumber?.angin ?? 'Open-Meteo Archive'}</span>
-                </>
-              )}
-            </div>
-          </div>
-        )}
+                </div>
 
-        {/* Mobile < 640 px: Rincian terlipat tertutup bawaan dengan 1 baris ringkasan */}
-        {meta && (
-          <details className="sm:hidden w-full rounded bg-slate-900/80 border border-slate-700 px-2 py-1 text-[11px] text-slate-200">
-            <summary className="cursor-pointer select-none flex items-center justify-between gap-2 font-medium">
-              <span className="truncate">
-                Rincian: {regionLabel} | {ageSummary} | Area {fracSummary} | Lolos {meta.jumlah_lolos}/{hotspotDalamJendela}
-              </span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-            </summary>
-            <div className="mt-1.5 pt-1.5 border-t border-slate-800 space-y-1 text-[11px] text-slate-300">
-              <div>
-                Angin 10 m: <strong className="text-sky-300">dari {meta.wind_direction_from_deg}° ({meta.wind_speed_kmh} km/h)</strong>{' '}
-                → gerak <strong className="text-amber-300">{meta.arah_gerak_asap_deg}°</strong> (d_maks {meta.d_maks_km} km)
-              </div>
-              <div>
-                Waktu Scene: <strong className="text-white">{sceneUtc ?? meta.waktu_citra_utc}</strong>{' '}
-                ({formatToWIB(sceneUtc ?? meta.waktu_citra_utc)})
-              </div>
-              {typeof ageMinutes === 'number' && (
-                <div>
-                  Usia data: <strong className={isUsang ? 'text-red-300' : 'text-sky-300'}>{ageMinutes.toFixed(1)} menit</strong>
-                  {typeof meta.latensi_citra_menit === 'number' && (
-                    <span className="text-slate-400"> (latensi proses {meta.latensi_citra_menit.toFixed(1)} menit)</span>
+                <div className="flex flex-wrap items-center gap-2 text-slate-300">
+                  {meta.status_komponen ? (
+                    <>
+                      <span className="text-slate-400">Komponen:</span>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">
+                        Himawari: <strong>{meta.status_komponen.himawari ?? '-'}</strong>
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">
+                        FIRMS: <strong>{meta.status_komponen.firms ?? '-'}</strong>
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">
+                        Open-Meteo: <strong>{meta.status_komponen.open_meteo ?? '-'}</strong>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-slate-400">Sumber:</span>
+                      <span>{meta.sumber?.citra ?? 'Himawari/G2 v3'}</span>
+                      <span className="text-slate-600">•</span>
+                      <span>{meta.sumber?.hotspot ?? 'NASA FIRMS (VIIRS_SNPP_SP)'}</span>
+                      <span className="text-slate-600">•</span>
+                      <span>{meta.sumber?.angin ?? 'Open-Meteo Archive'}</span>
+                    </>
                   )}
                 </div>
-              )}
-              <div>
-                Area Topeng: <strong className="text-white">{meta.smoke_pixels.toLocaleString()} px</strong>
-                {typeof meta.fraksi_area_asap === 'number' && (
-                  <span> (fraksi {(meta.fraksi_area_asap * 100).toFixed(2)}%)</span>
-                )}
               </div>
-              <div>
-                {isTerkini ? 'Hotspot masuk (24 jam):' : 'Hotspot masukan:'}{' '}
-                <strong className="text-white">{meta.total_hotspot_masukan}</strong>{' '}
-                <span>{`(Lolos: ${meta.jumlah_lolos} dari ${hotspotDalamJendela} hotspot dalam jendela ±${jendelaJam} j dari scene)`}</span>
-              </div>
-              <div>
-                Adegan: <strong className="text-orange-300">{meta.scene_id}</strong> | Sentroid:{' '}
-                {meta.sentroid_asap ? `${meta.sentroid_asap.lat}, ${meta.sentroid_asap.lon}` : '—'} | Tepi Hulu:{' '}
-                {meta.tepi_hulu ? `${meta.tepi_hulu.lat}, ${meta.tepi_hulu.lon}` : '—'}
-              </div>
-              {meta.status_komponen ? (
-                <div className="flex flex-wrap gap-1.5">
-                  <span>Himawari: <strong>{meta.status_komponen.himawari ?? '-'}</strong></span>
-                  <span>• FIRMS: <strong>{meta.status_komponen.firms ?? '-'}</strong></span>
-                  <span>• Open-Meteo: <strong>{meta.status_komponen.open_meteo ?? '-'}</strong></span>
-                </div>
-              ) : (
-                <div>
-                  Sumber: {meta.sumber?.citra ?? 'Himawari/G2 v3'} • {meta.sumber?.hotspot ?? 'NASA FIRMS'} • {meta.sumber?.angin ?? 'Open-Meteo'}
-                </div>
-              )}
-            </div>
-          </details>
-        )}
 
-        {/* Peringatan topeng & kelengkapan (TIDAK dilipat) */}
-        {otsuWarningText && (
-          <div className="w-full px-2 py-0.5 sm:py-1 rounded bg-amber-950/70 border border-amber-500/40 text-amber-200 text-[11px]">
-            <strong>Peringatan topeng Otsu:</strong> {otsuWarningText}
-          </div>
-        )}
-        {spreadWarning && (
-          <div
-            role="alert"
-            className="w-full px-2 py-0.5 sm:py-1 rounded bg-yellow-950/80 border border-yellow-500/50 text-yellow-200 text-[11px]"
-          >
-            {spreadWarning.pesan}
-          </div>
-        )}
-        {meta?.catatan_kelengkapan && meta.catatan_kelengkapan.length > 0 && (
-          <div className="w-full px-2 py-0.5 sm:py-1 rounded bg-slate-900/90 border border-amber-500/30 text-amber-300 text-[11px]">
-            <strong>Data tidak lengkap ({meta.status}):</strong> {meta.catatan_kelengkapan.join(' | ')}
-          </div>
-        )}
-        {isTerkini && terkiniRegionMismatch && (
-          <div
-            role="alert"
-            className="w-full px-2 py-0.5 sm:py-1 rounded bg-red-950/90 border border-red-500/60 text-red-200 text-[11px] font-semibold"
-          >
-            Peringatan wilayah: diminta &quot;{terkiniRegionMismatch.diminta}&quot;, namun berkas cadangan hanya berisi wilayah &quot;{terkiniRegionMismatch.tersedia}&quot;.
-          </div>
-        )}
+              {huluScenes.length > 1 && onSelectHuluScene && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-slate-400 font-medium">Adegan:</span>
+                  <div className="flex flex-wrap bg-slate-900 rounded-lg p-0.5 border border-slate-700 gap-1">
+                    {huluScenes.map((sc) => (
+                      <button
+                        key={sc.scene_id}
+                        type="button"
+                        onClick={() => onSelectHuluScene(sc.scene_id)}
+                        className={`px-2 py-0.5 rounded-md font-medium transition ${
+                          selectedHuluSceneId === sc.scene_id
+                            ? 'bg-orange-700 text-white'
+                            : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                        }`}
+                      >
+                        {sc.scene_id}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {isUsang && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-1.5 bg-red-950/95 border border-red-500 text-red-200 px-2 py-1 rounded-md font-bold"
+                >
+                  <AlertCircle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+                  <span>
+                    data usang (&gt; 24 jam sejak scene: {Math.round(ageMinutes ?? 0).toLocaleString('id-ID')} menit)
+                  </span>
+                </div>
+              )}
+
+              {otsuWarningText && (
+                <div className="w-full px-2 py-1 rounded bg-amber-950/70 border border-amber-500/40 text-amber-200">
+                  <strong>Peringatan topeng Otsu:</strong> {otsuWarningText}
+                </div>
+              )}
+
+              {spreadWarning && (
+                <div
+                  role="alert"
+                  className="w-full px-2 py-1 rounded bg-yellow-950/80 border border-yellow-500/50 text-yellow-200"
+                >
+                  {spreadWarning.pesan}
+                </div>
+              )}
+
+              {meta.catatan_kelengkapan && meta.catatan_kelengkapan.length > 0 && (
+                <div className="w-full px-2 py-1 rounded bg-slate-900/90 border border-amber-500/30 text-amber-300">
+                  <strong>Data tidak lengkap ({meta.status}):</strong>{' '}
+                  {meta.catatan_kelengkapan.join(' | ')}
+                </div>
+              )}
+
+              {isTerkini && terkiniRegionMismatch && (
+                <div
+                  role="alert"
+                  className="w-full px-2 py-1 rounded bg-red-950/90 border border-red-500/60 text-red-200 font-semibold"
+                >
+                  Peringatan wilayah: diminta &quot;{terkiniRegionMismatch.diminta}&quot;, namun berkas cadangan hanya berisi wilayah &quot;{terkiniRegionMismatch.tersedia}&quot;.
+                </div>
+              )}
+            </>
+          )}
+        </Collapsible>
       </div>
     );
   }
@@ -425,86 +517,154 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({
   const isHighCloud = currentFrame.cloud_cover_fraction > 0.7;
   const isDataStale =
     (status?.data_age_minutes ?? 0) > (DATA_STALE_THRESHOLD_MINUTES ?? 60);
-  // Sinkron dengan STALE_THRESHOLD_MINUTES di mock/generate_mock_data.py
   const motionUncomputable = currentFrame.motion?.quality === 'unavailable';
+  const regionNama = currentFrame.region_id === 'riau' ? 'Riau' : 'Kalteng';
+  const luasSummary =
+    currentFrame.area_km2 === null
+      ? 'belum tersedia'
+      : `${(currentFrame.daylight ? currentFrame.area_km2 : 0).toLocaleString('id-ID')} km²`;
 
   return (
-    <div className="flex flex-col gap-1 px-3 py-1.5 bg-slate-800/95 text-slate-200 border-b border-slate-700 text-xs">
-      {/* Peringatan Khusus Kasus Sulit (FR-W12, FR-W7, FR-W11) */}
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Penanda Model Asap Belum Tersedia */}
-        {currentFrame.area_km2 === null && (
-          <div className="flex items-center gap-1.5 bg-amber-950/80 border border-amber-500/40 text-amber-200 px-2.5 py-1 rounded-md font-medium">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-            <span>Model asap belum tersedia (fase P2 pengolahan citra)</span>
+    <div className="px-3 py-1 bg-slate-800/95 text-slate-200 border-b border-slate-700 text-xs flex-shrink-0">
+      <Collapsible
+        storageKey={storageKey}
+        defaultOpen={false}
+        controlledOpen={rincianOpen}
+        onOpenChange={setRincianOpen}
+        buttonLabel="Rincian"
+        contentClassName="mt-1.5 pt-1.5 border-t border-slate-700/80 space-y-2 text-[11px] text-slate-300"
+        summary={
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-200">
+            <span className="font-medium text-white">
+              {regionNama} · bingkai {formatTimeOnlyWIB(currentFrame.timestamp_utc)} · usia{' '}
+              {status?.data_age_minutes != null ? `${status.data_age_minutes} mnt` : '—'} · luas{' '}
+              {luasSummary} · hotspot {formatRibuanId(mockHotspots.length)}
+            </span>
+            {isDataStale && (
+              <button
+                type="button"
+                onClick={openRincianFromChip}
+                className="px-1.5 py-0.5 rounded bg-rose-950/90 border border-rose-500/60 text-rose-200 text-[10px] font-semibold"
+              >
+                Data basi
+              </button>
+            )}
+            {isNight && (
+              <button
+                type="button"
+                onClick={openRincianFromChip}
+                className="px-1.5 py-0.5 rounded bg-indigo-950/90 border border-indigo-500/60 text-indigo-200 text-[10px] font-semibold"
+              >
+                Malam
+              </button>
+            )}
+            {isHighCloud && !isNight && (
+              <button
+                type="button"
+                onClick={openRincianFromChip}
+                className="px-1.5 py-0.5 rounded bg-sky-950/90 border border-sky-500/60 text-sky-200 text-[10px] font-semibold"
+              >
+                Awan tebal
+              </button>
+            )}
+            {currentFrame.area_km2 === null && (
+              <button
+                type="button"
+                onClick={openRincianFromChip}
+                className="px-1.5 py-0.5 rounded bg-amber-950/90 border border-amber-500/60 text-amber-200 text-[10px] font-semibold"
+              >
+                Model belum tersedia
+              </button>
+            )}
           </div>
-        )}
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {currentFrame.area_km2 === null && (
+            <div className="flex items-center gap-1.5 bg-amber-950/80 border border-amber-500/40 text-amber-200 px-2.5 py-1 rounded-md font-medium">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+              <span>Model asap belum tersedia (fase P2 pengolahan citra)</span>
+            </div>
+          )}
+          {isNight && (
+            <div className="flex items-center gap-1.5 bg-indigo-950/80 border border-indigo-500/40 text-indigo-300 px-2.5 py-1 rounded-md font-medium">
+              <Moon className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Malam: tidak ada pembaruan asap (citra tampak tidak tersedia)</span>
+            </div>
+          )}
+          {isHighCloud && !isNight && (
+            <div className="flex items-center gap-1.5 bg-sky-950/80 border border-sky-500/40 text-sky-200 px-2.5 py-1 rounded-md font-medium">
+              <CloudRain className="w-3.5 h-3.5 text-sky-400" />
+              <span>
+                Awan tebal ({Math.round(currentFrame.cloud_cover_fraction * 100)}%): segmentasi optik mungkin terhalang
+              </span>
+            </div>
+          )}
+          {motionUncomputable && (currentFrame.area_km2 ?? 0) > 0 && !isNight && (
+            <div className="flex items-center gap-1.5 bg-amber-950/80 border border-amber-500/40 text-amber-200 px-2.5 py-1 rounded-md font-medium">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+              <span>
+                Arah gerak asap: <strong>tidak dapat dihitung</strong> (frame urutan tidak mencukupi)
+              </span>
+            </div>
+          )}
+          {isDataStale && (
+            <div className="flex items-center gap-1.5 bg-rose-950/80 border border-rose-500/40 text-rose-200 px-2.5 py-1 rounded-md font-medium">
+              <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
+              <span>
+                Peringatan: Usia data telah mencapai {status?.data_age_minutes} menit (melebihi ambang{' '}
+                {DATA_STALE_THRESHOLD_MINUTES} mnt)
+              </span>
+            </div>
+          )}
+        </div>
 
-        {/* FR-W12: Penanda Malam Hari */}
-        {isNight && (
-          <div className="flex items-center gap-1.5 bg-indigo-950/80 border border-indigo-500/40 text-indigo-300 px-2.5 py-1 rounded-md font-medium">
-            <Moon className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Malam: tidak ada pembaruan asap (citra tampak tidak tersedia)</span>
-          </div>
-        )}
-
-        {/* FR-W12: Penanda Tutupan Awan Tinggi */}
-        {isHighCloud && !isNight && (
-          <div className="flex items-center gap-1.5 bg-sky-950/80 border border-sky-500/40 text-sky-200 px-2.5 py-1 rounded-md font-medium">
-            <CloudRain className="w-3.5 h-3.5 text-sky-400" />
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <div className="flex items-center gap-2">
+            <Clock className="w-3.5 h-3.5 text-slate-400" />
             <span>
-              Awan tebal ({Math.round(currentFrame.cloud_cover_fraction * 100)}%): segmentasi optik mungkin terhalang
+              Waktu Bingkai: <strong className="text-white">{formatToWIB(currentFrame.timestamp_utc)}</strong>
+            </span>
+            <span className="text-slate-500">|</span>
+            <span>
+              Usia data:{' '}
+              <strong className={isDataStale ? 'text-rose-400' : 'text-emerald-400'}>
+                {status?.data_age_minutes != null ? `${status.data_age_minutes} menit` : '-'}
+              </strong>
             </span>
           </div>
-        )}
 
-        {/* FR-W7: Gerak Asap Tidak Dapat Dihitung */}
-        {motionUncomputable && (currentFrame.area_km2 ?? 0) > 0 && !isNight && (
-          <div className="flex items-center gap-1.5 bg-amber-950/80 border border-amber-500/40 text-amber-200 px-2.5 py-1 rounded-md font-medium">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-            <span>Arah gerak asap: <strong>tidak dapat dihitung</strong> (frame urutan tidak mencukupi)</span>
+          <div className="flex items-center gap-3">
+            <span className="text-slate-400 hidden sm:inline">Sumber:</span>
+            <span className="flex items-center gap-1">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  status?.sources_status.himawari === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'
+                }`}
+              />
+              {isMock ? 'Himawari-9 (contoh)' : 'Himawari-9'}
+            </span>
+            <span className="flex items-center gap-1">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  status?.sources_status.hotspot === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'
+                }`}
+              />
+              {isMock ? 'FIRMS (contoh)' : 'FIRMS'}
+            </span>
+            <span className="flex items-center gap-1">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  status?.sources_status.wind === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'
+                }`}
+              />
+              {isMock ? 'ERA5 (contoh)' : 'ERA5'}
+            </span>
           </div>
-        )}
-
-        {/* FR-W11: Peringatan Data Basi */}
-        {isDataStale && (
-          <div className="flex items-center gap-1.5 bg-rose-950/80 border border-rose-500/40 text-rose-200 px-2.5 py-1 rounded-md font-medium">
-            <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
-            <span>Peringatan: Usia data telah mencapai {status?.data_age_minutes} menit (melebihi ambang {DATA_STALE_THRESHOLD_MINUTES} mnt)</span>
-          </div>
-        )}
-      </div>
-
-      {/* FR-W11: Baris Status Data Terkini dan Usia Data */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-slate-300">
-        <div className="flex items-center gap-2">
-          <Clock className="w-3.5 h-3.5 text-slate-400" />
-          <span>
-            Waktu Bingkai: <strong className="text-white">{formatToWIB(currentFrame.timestamp_utc)}</strong>
-          </span>
-          <span className="text-slate-500">|</span>
-          <span>
-            Usia data: <strong className={isDataStale ? 'text-rose-400' : 'text-emerald-400'}>{status?.data_age_minutes != null ? `${status.data_age_minutes} menit` : '-'}</strong>
-          </span>
         </div>
 
-        {/* Status Sumber Data */}
-        <div className="flex items-center gap-3">
-          <span className="text-slate-400 hidden sm:inline">Sumber:</span>
-          <span className="flex items-center gap-1">
-            <span className={`w-2 h-2 rounded-full ${status?.sources_status.himawari === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-            {isMock ? 'Himawari-9 (contoh)' : 'Himawari-9'}
-          </span>
-          <span className="flex items-center gap-1">
-            <span className={`w-2 h-2 rounded-full ${status?.sources_status.hotspot === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-            {isMock ? 'FIRMS (contoh)' : 'FIRMS'}
-          </span>
-          <span className="flex items-center gap-1">
-            <span className={`w-2 h-2 rounded-full ${status?.sources_status.wind === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-            {isMock ? 'ERA5 (contoh)' : 'ERA5'}
-          </span>
-        </div>
-      </div>
+        <SummaryCards frame={currentFrame} hotspots={mockHotspots} />
+      </Collapsible>
     </div>
   );
 };

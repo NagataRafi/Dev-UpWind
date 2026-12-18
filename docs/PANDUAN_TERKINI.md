@@ -57,7 +57,7 @@ Argumen opsional:
 - `--out`: jalur keluaran JSON (bawaan `web/public/hulu/terkini.json`).
 - `--raw-dir`: direktori penyimpanan sementara segmen HSD `.DAT.bz2` (bawaan di bawah `DATA_ROOT/terkini_raw`, luar Git).
 
-Setelah selesai, jalankan dasbor web (`cd web && npm run dev`) lalu buka tab **Hulu Asap Terkini (eksperimental)** (atau tautan `?mode=hulu&sumber=terkini`). Bila `web/public/hulu/terkini.json` sudah tersedia dan valid saat aplikasi dibuka tanpa parameter `?mode=`, dasbor otomatis menampilkan mode Terkini; bila belum ada, dasbor jatuh ke mode **Hasil Model (data nyata, adegan historis)** (bukan mode contoh).
+Setelah selesai, jalankan dasbor web (`cd web && npm run dev`) lalu buka tab **Hulu Asap Terkini (eksperimental)** (atau tautan `?mode=hulu&sumber=terkini`). Tanpa parameter `?mode=`, dasbor memilih rute awal menurut ketersediaan indeks: **Hulu Asap Terkini** (memeriksa `terkini.json`, `terkini_kalteng.json`, `terkini_riau.json`) → **Hulu Asap Studi Kasus G2** → **Hasil Model** → **Rancangan Operasional**. Catatan: pada instalasi statis atau produksi yang hanya menyajikan berkas hasil *build* (`web/dist/`) tanpa me-*mount* `/hasil-model/` maupun `/data/`, tab **Hasil Model** dan **Rancangan Operasional (data contoh)** otomatis dinonaktifkan (abu-abu dengan *tooltip* `"Data tidak tersedia pada instalasi ini"`); perilaku ini wajar dan disengaja.
 
 ---
 

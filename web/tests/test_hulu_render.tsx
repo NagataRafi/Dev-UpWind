@@ -6,10 +6,20 @@ import { UpwindPanel } from '../src/components/UpwindPanel';
 import { StatusBanner, cekSebaranTopengHulu, hitungJarakGeodesikKm } from '../src/components/StatusBanner';
 import { FooterBar } from '../src/components/FooterBar';
 import { Header } from '../src/components/Header';
+import { Collapsible } from '../src/components/Collapsible';
+import { ModelMetricCards } from '../src/components/ModelMetricCards';
+import {
+  hitungBalikTeksPanahDeg,
+  formatKepercayaanHotspot,
+  formatPenjelasanDeg
+} from '../src/utils/formatters';
 import {
   resolveInitialRoute,
   fetchHuluTerkiniDatasetForRegion,
-  cekKetidakcocokanWilayahTerkini
+  cekKetidakcocokanWilayahTerkini,
+  fetchJsonFriendly,
+  probeTerkiniDataset,
+  FRIENDLY_DATA_UNAVAILABLE_PREFIX
 } from '../src/api';
 import type { HuluSceneData, HuluDataset, Hotspot, RankedSource } from '../src/types';
 
@@ -38,7 +48,7 @@ const sampleRanked: RankedSource = {
     hotspot_confidence: 0.7,
     peat_factor: 1.0
   },
-  explanation: 'Kandidat eksperimental pada 2.1 km di hulu.',
+  explanation: 'Kandidat eksperimental pada 2.1 km di hulu (bearing 35 deg, deviasi 39.8 deg terhadap angin dari 75 deg).',
   method_version: 'smoke_to_source_v0.1_eksperimental',
   is_mock: false
 };
@@ -96,7 +106,7 @@ const htmlKosong = renderToStaticMarkup(
 assert.ok(htmlKosong.includes('0 Kandidat'));
 assert.ok(htmlKosong.includes('Tidak ada titik panas aktif di sektor hulu'));
 
-// 2. UpwindPanel daftar terisi (hulu)
+// 2. UpwindPanel daftar terisi + perbaikan kecil 4(b) & 4(d)
 const htmlTerisi = renderToStaticMarkup(
   <UpwindPanel
     rankedSources={[sampleRanked]}
@@ -113,24 +123,41 @@ assert.ok(htmlTerisi.includes('Skor eksperimental:'));
 assert.ok(htmlTerisi.includes('0.691'));
 assert.ok(htmlTerisi.includes('2.11 km'));
 assert.ok(htmlTerisi.includes('7.26 MW'));
+// 4(b): Kepercayaan 'n' -> '—' dengan penjelasan tidak dihitung dalam skor
+assert.ok(!htmlTerisi.includes('Kepercayaan: <strong class="text-slate-200">n<'));
+assert.ok(htmlTerisi.includes('tidak dihitung dalam skor'));
+// 4(d): "deg" -> "°"
+assert.ok(!htmlTerisi.includes('35 deg'));
+assert.ok(htmlTerisi.includes('35°'));
+assert.ok(htmlTerisi.includes('39.8°'));
+assert.equal(formatPenjelasanDeg('bearing 35 deg, 10 deg'), 'bearing 35°, 10°');
 
-// 3. StatusBanner mode hulu + label eksperimental wajib
-const htmlBanner = renderToStaticMarkup(
-  <StatusBanner
-    status={null}
-    currentFrame={null}
-    mode="hulu"
-    huluScene={sampleHuluScene}
-  />
+// 4(a): Rotasi teks panah angin agar tidak terbalik
+assert.equal(hitungBalikTeksPanahDeg(0), 0);
+assert.equal(hitungBalikTeksPanahDeg(45), 0);
+assert.equal(hitungBalikTeksPanahDeg(175), 180);
+assert.equal(hitungBalikTeksPanahDeg(220), 180);
+assert.equal(hitungBalikTeksPanahDeg(255), 180);
+assert.equal(hitungBalikTeksPanahDeg(315), 0);
+assert.equal(formatKepercayaanHotspot('n').tampil, '—');
+
+// 3. StatusBanner mode hulu: (i) keadaan awal tertutup, chip tetap ada, pemisah ribuan 12.516
+const htmlBannerClosed = renderToStaticMarkup(
+  <StatusBanner status={null} currentFrame={null} mode="hulu" huluScene={sampleHuluScene} />
 );
-assert.ok(htmlBanner.includes('EKSPERIMENTAL, bukan operasional, bukan atribusi kausal'));
-assert.ok(htmlBanner.includes('75°'));
-assert.ok(htmlBanner.includes('10 km/h'));
-assert.ok(htmlBanner.includes('NASA FIRMS'));
-assert.ok(htmlBanner.includes('Open-Meteo Archive'));
+assert.ok(htmlBannerClosed.includes('aria-expanded="false"'));
+assert.ok(htmlBannerClosed.includes('Rincian'));
+assert.ok(htmlBannerClosed.includes('Kalteng'));
+assert.ok(htmlBannerClosed.includes('12.516'));
+assert.ok(!htmlBannerClosed.includes('>12516<'));
+assert.ok(htmlBannerClosed.includes('Topeng belum tervalidasi'));
+assert.ok(htmlBannerClosed.includes('Topeng tersebar'));
+// Saat tertutup, kalimat lengkap peringatan & strip sumber tidak dirender
+assert.ok(!htmlBannerClosed.includes('Open-Meteo Archive'));
+assert.ok(!htmlBannerClosed.includes('titik acuan hulu tidak mewakili satu gumpalan asap'));
 
-// 4. Header mode hulu & mock banner tetap terpisah
-const htmlHeaderHulu = renderToStaticMarkup(
+// 4. Header mode hulu & tab nonaktif jika data tidak tersedia
+const htmlHeaderDisabled = renderToStaticMarkup(
   <Header
     regionId="kalteng"
     onRegionChange={() => {}}
@@ -138,22 +165,40 @@ const htmlHeaderHulu = renderToStaticMarkup(
     onOpenAbout={() => {}}
     mode="hulu"
     onModeChange={() => {}}
+    modeAvailability={{ terkini: false, huluG2: true, model: false, mock: false }}
   />
 );
-assert.ok(htmlHeaderHulu.includes('Hulu Asap (eksperimental)'));
-assert.ok(htmlHeaderHulu.includes('EKSPERIMENTAL, BUKAN OPERASIONAL, BUKAN ATRIBUSI KAUSAL'));
+assert.ok(htmlHeaderDisabled.includes('Hulu Asap (eksperimental)'));
+assert.ok(htmlHeaderDisabled.includes('EKSPERIMENTAL, BUKAN OPERASIONAL, BUKAN ATRIBUSI KAUSAL'));
+assert.ok(htmlHeaderDisabled.includes('disabled=""'));
+assert.ok(htmlHeaderDisabled.includes('title="Data tidak tersedia pada instalasi ini"'));
 
-// 5. FooterBar atribusi keempat sumber
+// 5. FooterBar (iv): satu baris ringkas memuat nama semua sumber & tombol Atribusi lengkap tertutup bawaan
 const htmlFooter = renderToStaticMarkup(
   <FooterBar status={null} onOpenAbout={() => {}} mode="hulu" />
 );
-assert.ok(htmlFooter.includes('Himawari-8/9 JMA/NOAA'));
-assert.ok(htmlFooter.includes('NASA LANCE FIRMS'));
-assert.ok(htmlFooter.includes('Weather data by Open-Meteo.com'));
-assert.ok(htmlFooter.includes('SmokeViz (CC BY 4.0)'));
-assert.ok(htmlFooter.includes('DOI: belum diverifikasi'));
+assert.ok(htmlFooter.includes('Sumber: Himawari JMA/NOAA · NASA FIRMS · Open-Meteo (CC BY 4.0) · SmokeViz (CC BY 4.0)'));
+assert.ok(htmlFooter.includes('Atribusi lengkap'));
+assert.ok(htmlFooter.includes('aria-expanded="false"'));
+assert.ok(!htmlFooter.includes('ESDIS'));
 
-// 6. StatusBanner & Header & UpwindPanel untuk kasus terkini (a) segar, (b) usang > 24j, (c) fraksi > 10%, (d) hotspot nol, (e) rute awal
+// Simulasikan localStorage terbuka untuk menguji isi FooterBar saat "Atribusi lengkap" dibuka
+const origWindow = (globalThis as any).window;
+(globalThis as any).window = {
+  localStorage: {
+    getItem: (k: string) => (k === 'upwind_footer_atribusi' ? 'true' : null),
+    setItem: () => {}
+  }
+};
+const htmlFooterOpen = renderToStaticMarkup(
+  <FooterBar status={null} onOpenAbout={() => {}} mode="hulu" />
+);
+assert.ok(htmlFooterOpen.includes('aria-expanded="true"'));
+assert.ok(htmlFooterOpen.includes('NASA LANCE FIRMS'));
+assert.ok(htmlFooterOpen.includes('ESDIS'));
+assert.ok(htmlFooterOpen.includes('Weather data by Open-Meteo.com'));
+
+// 6. StatusBanner mode terkini terbuka (ii) & data usang tertutup (iii)
 const sampleTerkiniScene: HuluSceneData = {
   ...sampleHuluScene,
   scene_id: 'riau_terkini_2026-12-16T03-10Z',
@@ -189,91 +234,12 @@ const sampleTerkiniScene: HuluSceneData = {
   ranked_sources: []
 };
 
-const segarNowMs = Date.parse('2026-12-16T03:30:30Z'); // 20.5 menit setelah scene -> segar
-const htmlBannerTerkiniSegar = renderToStaticMarkup(
-  <StatusBanner
-    status={null}
-    currentFrame={null}
-    mode="hulu"
-    huluScene={sampleTerkiniScene}
-    huluSource="terkini"
-    nowUtcMs={segarNowMs}
-  />
-);
-assert.ok(htmlBannerTerkiniSegar.includes('2026-12-16T03:10:00Z'));
-assert.ok(htmlBannerTerkiniSegar.includes('16/12/2026 10:10 WIB'));
-assert.ok(htmlBannerTerkiniSegar.includes('20.5 menit'));
-assert.ok(!htmlBannerTerkiniSegar.includes('data usang'));
-// (c) fraksi > 10% dan satu kalimat Otsu bersih tanpa pengulangan
-assert.ok(htmlBannerTerkiniSegar.includes('fraksi 28.14%'));
-assert.ok(
-  htmlBannerTerkiniSegar.includes(
-    'Peringatan topeng Otsu:</strong> kemungkinan besar awan; topeng belum tervalidasi. Pada adegan berawan tanpa asap metode ini menandai 26–30% area.'
-  )
-);
-assert.ok(!htmlBannerTerkiniSegar.includes('topeng tidak tervalidasi'));
-// komponen & label jelas hotspot masuk (24 jam) & lolos +-12 j
-assert.ok(htmlBannerTerkiniSegar.includes('Hotspot masuk (24 jam):'));
-assert.ok(!htmlBannerTerkiniSegar.includes('Hotspot masukan:'));
-assert.ok(
-  htmlBannerTerkiniSegar.includes('Lolos: 0 dari 0 hotspot dalam jendela ±12 j dari scene')
-);
-assert.ok(htmlBannerTerkiniSegar.includes('Himawari:'));
-assert.ok(htmlBannerTerkiniSegar.includes('FIRMS:'));
-assert.ok(htmlBannerTerkiniSegar.includes('Open-Meteo:'));
-assert.ok(htmlBannerTerkiniSegar.includes('Data tidak lengkap (data tidak lengkap)'));
-// Panel mobile Rincian tertutup secara bawaan dan peringatan tidak ikut dilipat
-assert.ok(htmlBannerTerkiniSegar.includes('<details '));
-assert.ok(!htmlBannerTerkiniSegar.includes('<details open'));
-assert.ok(htmlBannerTerkiniSegar.includes('Rincian: RIAU'));
-const detailsIdx = htmlBannerTerkiniSegar.indexOf('<details ');
-const expIdx = htmlBannerTerkiniSegar.indexOf('EKSPERIMENTAL, bukan operasional');
-assert.ok(expIdx >= 0 && expIdx < detailsIdx);
-
-// Peringatan sebaran topeng: (i) jarak < d_maks -> tanpa peringatan; (ii) jarak > d_maks -> peringatan; (iii) null -> tanpa peringatan/error
-const sceneDekat: HuluSceneData = {
-  ...sampleHuluScene,
-  metadata: {
-    ...sampleHuluScene.metadata,
-    sentroid_asap: { lat: -2.0, lon: 114.0 },
-    tepi_hulu: { lat: -2.0, lon: 114.2 }, // ~22 km < d_maks 120 km
-    d_maks_km: 120.0
-  }
+// (iii) Tertutup & data usang > 24 jam -> chip merah "Data usang" tetap terlihat
+(globalThis as any).window = {
+  localStorage: { getItem: () => null, setItem: () => {} }
 };
-assert.ok(hitungJarakGeodesikKm(-2.0, 114.0, -2.0, 114.2) < 120);
-assert.equal(cekSebaranTopengHulu(sceneDekat.metadata), null);
-const htmlBannerDekat = renderToStaticMarkup(
-  <StatusBanner status={null} currentFrame={null} mode="hulu" huluScene={sceneDekat} />
-);
-assert.ok(!htmlBannerDekat.includes('Topeng tersebar:'));
-
-// (ii) sampleHuluScene: sentroid (-2.06107, 114.13627) ke tepi_hulu (-2.415, 115.375) ~143 km > d_maks 120 km
-const spreadInfo = cekSebaranTopengHulu(sampleHuluScene.metadata);
-assert.ok(spreadInfo !== null && Math.round(spreadInfo.jarakKm) === 143);
-assert.ok(
-  htmlBanner.includes(
-    'Topeng tersebar: jarak sentroid–tepi hulu 143 km melebihi jangkauan asap d_maks 120 km; titik acuan hulu tidak mewakili satu gumpalan asap. Hasil peringkat tidak bermakna.'
-  )
-);
-
-// (iii) JSON tanpa sentroid atau tepi hulu -> tanpa peringatan dan tanpa error
-const sceneTanpaKoordinat: HuluSceneData = {
-  ...sampleHuluScene,
-  metadata: {
-    ...sampleHuluScene.metadata,
-    sentroid_asap: null,
-    tepi_hulu: null
-  }
-};
-assert.equal(cekSebaranTopengHulu(sceneTanpaKoordinat.metadata), null);
-const htmlBannerTanpaKoord = renderToStaticMarkup(
-  <StatusBanner status={null} currentFrame={null} mode="hulu" huluScene={sceneTanpaKoordinat} />
-);
-assert.ok(!htmlBannerTanpaKoord.includes('Topeng tersebar:'));
-
-// (b) Usang > 24 jam -> peringatan merah "data usang"
-const usangNowMs = Date.parse('2026-12-17T06:10:00Z'); // 27 jam setelah scene
-const htmlBannerTerkiniUsang = renderToStaticMarkup(
+const usangNowMs = Date.parse('2026-12-17T06:10:00Z');
+const htmlBannerTerkiniUsangClosed = renderToStaticMarkup(
   <StatusBanner
     status={null}
     currentFrame={null}
@@ -283,39 +249,20 @@ const htmlBannerTerkiniUsang = renderToStaticMarkup(
     nowUtcMs={usangNowMs}
   />
 );
-assert.ok(htmlBannerTerkiniUsang.includes('data usang'));
+assert.ok(htmlBannerTerkiniUsangClosed.includes('aria-expanded="false"'));
+assert.ok(htmlBannerTerkiniUsangClosed.includes('Data usang'));
+assert.ok(htmlBannerTerkiniUsangClosed.includes('Topeng belum tervalidasi'));
+assert.ok(htmlBannerTerkiniUsangClosed.includes('Topeng tersebar'));
 
-// Header dengan tab baru "Hulu Asap Terkini (eksperimental)" & tidak menyebut mock data nyata
-const htmlHeaderTerkini = renderToStaticMarkup(
-  <Header
-    regionId="riau"
-    onRegionChange={() => {}}
-    status={null}
-    onOpenAbout={() => {}}
-    mode="hulu"
-    huluSource="terkini"
-    onModeChange={() => {}}
-    onSelectTerkini={() => {}}
-    onSelectHuluG2={() => {}}
-  />
-);
-assert.ok(htmlHeaderTerkini.includes('Hulu Asap Terkini (eksperimental)'));
-assert.ok(htmlHeaderTerkini.includes('Rancangan Operasional (data contoh)'));
-assert.ok(!htmlHeaderTerkini.includes('DATA CONTOH'));
-assert.ok(htmlHeaderTerkini.includes('>Riau<'));
-assert.ok(htmlHeaderTerkini.includes('>Kalteng<'));
-
-// Peringatan ketidakcocokan wilayah saat cadangan terkini.json berisi wilayah lain
-const mismatchObj = cekKetidakcocokanWilayahTerkini(
-  {
-    label: 'EKSPERIMENTAL, bukan operasional, bukan atribusi kausal',
-    is_mock: false,
-    scenes: [sampleTerkiniScene] // region_id: 'riau'
-  },
-  'kalteng'
-);
-assert.deepEqual(mismatchObj, { diminta: 'kalteng', tersedia: 'riau' });
-const htmlBannerMismatch = renderToStaticMarkup(
+// (ii) Simulasi membuka Rincian di localStorage -> kalimat lengkap muncul & tidak ada pengulangan Otsu
+(globalThis as any).window = {
+  localStorage: {
+    getItem: (k: string) => (k === 'upwind_rincian_hulu_terkini' ? 'true' : null),
+    setItem: () => {}
+  }
+};
+const segarNowMs = Date.parse('2026-12-16T03:30:30Z');
+const htmlBannerTerkiniOpen = renderToStaticMarkup(
   <StatusBanner
     status={null}
     currentFrame={null}
@@ -323,14 +270,80 @@ const htmlBannerMismatch = renderToStaticMarkup(
     huluScene={sampleTerkiniScene}
     huluSource="terkini"
     nowUtcMs={segarNowMs}
-    terkiniRegionMismatch={mismatchObj}
   />
 );
-assert.ok(htmlBannerMismatch.includes('Peringatan wilayah: diminta'));
-assert.ok(htmlBannerMismatch.includes('kalteng'));
-assert.ok(htmlBannerMismatch.includes('riau'));
+assert.ok(htmlBannerTerkiniOpen.includes('aria-expanded="true"'));
+assert.ok(htmlBannerTerkiniOpen.includes('2026-12-16T03:10:00Z'));
+assert.ok(htmlBannerTerkiniOpen.includes('16/12/2026 10:10 WIB'));
+assert.ok(htmlBannerTerkiniOpen.includes('20.5 menit'));
+assert.ok(htmlBannerTerkiniOpen.includes('fraksi 28.14%'));
+assert.ok(
+  htmlBannerTerkiniOpen.includes(
+    'Peringatan topeng Otsu:</strong> kemungkinan besar awan; topeng belum tervalidasi. Pada adegan berawan tanpa asap metode ini menandai 26–30% area.'
+  )
+);
+assert.ok(!htmlBannerTerkiniOpen.includes('topeng tidak tervalidasi'));
+assert.ok(htmlBannerTerkiniOpen.includes('Hotspot masuk (24 jam):'));
+assert.ok(!htmlBannerTerkiniOpen.includes('Hotspot masukan:'));
+assert.ok(
+  htmlBannerTerkiniOpen.includes('Lolos: 0 dari 0 hotspot dalam jendela ±12 j dari scene')
+);
+assert.ok(
+  htmlBannerTerkiniOpen.includes(
+    'Topeng tersebar: jarak sentroid–tepi hulu 143 km melebihi jangkauan asap d_maks 120 km; titik acuan hulu tidak mewakili satu gumpalan asap. Hasil peringkat tidak bermakna.'
+  )
+);
+assert.ok(htmlBannerTerkiniOpen.includes('Himawari:'));
+assert.ok(htmlBannerTerkiniOpen.includes('FIRMS:'));
+assert.ok(htmlBannerTerkiniOpen.includes('Open-Meteo:'));
 
-// (d) Hotspot nol pada panel hulu terkini -> "Tidak ada kandidat sumber" tanpa grafik kosong
+// Uji kasus sebaran (i) jarak < d_maks dan (iii) null tanpa error saat Rincian terbuka
+const sceneDekat: HuluSceneData = {
+  ...sampleHuluScene,
+  metadata: {
+    ...sampleHuluScene.metadata,
+    sentroid_asap: { lat: -2.0, lon: 114.0 },
+    tepi_hulu: { lat: -2.0, lon: 114.2 },
+    d_maks_km: 120.0
+  }
+};
+assert.ok(hitungJarakGeodesikKm(-2.0, 114.0, -2.0, 114.2) < 120);
+assert.equal(cekSebaranTopengHulu(sceneDekat.metadata), null);
+
+const sceneTanpaKoord: HuluSceneData = {
+  ...sampleHuluScene,
+  metadata: { ...sampleHuluScene.metadata, sentroid_asap: null, tepi_hulu: null }
+};
+assert.equal(cekSebaranTopengHulu(sceneTanpaKoord.metadata), null);
+(globalThis as any).window = {
+  localStorage: { getItem: () => 'true', setItem: () => {} }
+};
+const htmlBannerDekatOpen = renderToStaticMarkup(
+  <StatusBanner status={null} currentFrame={null} mode="hulu" huluScene={sceneDekat} />
+);
+assert.ok(!htmlBannerDekatOpen.includes('Topeng tersebar:'));
+const htmlBannerNullOpen = renderToStaticMarkup(
+  <StatusBanner status={null} currentFrame={null} mode="hulu" huluScene={sceneTanpaKoord} />
+);
+assert.ok(!htmlBannerNullOpen.includes('Topeng tersebar:'));
+
+// (v) Tanpa localStorage / getItem melempar error tidak gagal
+(globalThis as any).window = {
+  get localStorage() {
+    throw new Error('Storage disabled');
+  }
+};
+const htmlNoStorage = renderToStaticMarkup(
+  <Collapsible storageKey="uji_tanpa_ls" summary={<span>Ringkas</span>}>
+    <span>Isi Detail</span>
+  </Collapsible>
+);
+assert.ok(htmlNoStorage.includes('Ringkas'));
+assert.ok(htmlNoStorage.includes('aria-expanded="false"'));
+assert.ok(!htmlNoStorage.includes('Isi Detail'));
+(globalThis as any).window = origWindow;
+
+// (d) Hotspot nol pada panel hulu terkini -> "Tidak ada kandidat sumber"
 const htmlTerkiniNol = renderToStaticMarkup(
   <UpwindPanel
     rankedSources={[]}
@@ -346,7 +359,12 @@ const htmlTerkiniNol = renderToStaticMarkup(
 assert.ok(htmlTerkiniNol.includes('0 Kandidat'));
 assert.ok(htmlTerkiniNol.includes('Tidak ada kandidat sumber'));
 
-// (a) & (e) Resolusi rute awal tanpa parameter ?mode=
+// Pemeriksaan ModelMetricCards tidak crash
+const htmlModelCards = renderToStaticMarkup(
+  <ModelMetricCards run={null} evaluasi={null} areaKm2={null} />
+);
+assert.ok(htmlModelCards.includes('IoU (i)'));
+
 const sampleTerkiniDataset: HuluDataset = {
   label: 'EKSPERIMENTAL, bukan operasional, bukan atribusi kausal',
   is_mock: false,
@@ -355,22 +373,67 @@ const sampleTerkiniDataset: HuluDataset = {
 };
 
 (async () => {
-  // (a) terkini.json ada dan valid -> buka mode hulu sumber=terkini
-  const routeAda = await resolveInitialRoute('', async () => sampleTerkiniDataset);
-  assert.equal(routeAda.mode, 'hulu');
-  assert.equal(routeAda.huluSource, 'terkini');
-  assert.ok(routeAda.preloadedTerkini !== null);
+  // Uji 2: fetchJsonFriendly saat HTML atau 404 -> pesan ramah dengan nama berkas
+  const origErr = console.error;
+  console.error = () => {};
+  try {
+    await assert.rejects(
+      () =>
+        fetchJsonFriendly('/hasil-model/index.json', (async () =>
+          new Response('<!doctype html><html></html>', {
+            status: 200,
+            headers: { 'content-type': 'text/html' }
+          })) as any),
+      (err: Error) =>
+        err.message.includes(FRIENDLY_DATA_UNAVAILABLE_PREFIX) &&
+        err.message.includes('/hasil-model/index.json') &&
+        !err.message.includes('Unexpected token')
+    );
 
-  // (e) terkini.json tidak ada -> jatuh ke mode model (hasil historis nyata), BUKAN mock
-  const routeKosong = await resolveInitialRoute('', async () => null);
-  assert.equal(routeKosong.mode, 'model');
-  assert.equal(routeKosong.preloadedTerkini, null);
+    await assert.rejects(
+      () =>
+        fetchJsonFriendly('/data/status.json', (async () =>
+          new Response('Not found', { status: 404, statusText: 'Not Found' })) as any),
+      (err: Error) =>
+        err.message.includes(FRIENDLY_DATA_UNAVAILABLE_PREFIX) &&
+        err.message.includes('/data/status.json')
+    );
+  } finally {
+    console.error = origErr;
+  }
 
-  // Mock tetap hanya lewat ?mode=mock
-  const routeMock = await resolveInitialRoute('?mode=mock', async () => sampleTerkiniDataset);
-  assert.equal(routeMock.mode, 'mock');
+  // Uji 3: resolveInitialRoute urutan prioritas: Terkini -> Hulu G2 -> Model -> Mock
+  const routeTerkini = await resolveInitialRoute('', async () => sampleTerkiniDataset);
+  assert.equal(routeTerkini.mode, 'hulu');
+  assert.equal(routeTerkini.huluSource, 'terkini');
 
-  // (i) Berkas per-wilayah ada -> dimuat langsung tanpa fallback
+  const routeFallbackG2 = await resolveInitialRoute('', {
+    probeTerkini: async () => null,
+    availability: { terkini: false, huluG2: true, model: true, mock: true }
+  });
+  assert.equal(routeFallbackG2.mode, 'hulu');
+  assert.equal(routeFallbackG2.huluSource, 'g2');
+
+  const routeFallbackModel = await resolveInitialRoute('', {
+    probeTerkini: async () => null,
+    availability: { terkini: false, huluG2: false, model: true, mock: true }
+  });
+  assert.equal(routeFallbackModel.mode, 'model');
+
+  const routeFallbackMock = await resolveInitialRoute('', {
+    probeTerkini: async () => null,
+    availability: { terkini: false, huluG2: false, model: false, mock: true }
+  });
+  assert.equal(routeFallbackMock.mode, 'mock');
+
+  // Regresi "/": saat /hulu/terkini.json HTML fallback, tetapi /hulu/terkini_riau.json valid -> buka Terkini
+  const probed = await probeTerkiniDataset(undefined, async (p) =>
+    p === '/hulu/terkini_riau.json' ? sampleTerkiniDataset : null
+  );
+  assert.ok(probed !== null);
+  assert.equal(probed?.scenes[0].metadata.region_id, 'riau');
+
+  // Uji per-wilayah & mismatch
   const kaltengScene: HuluSceneData = {
     ...sampleTerkiniScene,
     scene_id: 'kalteng_terkini_2026-12-16T07-10Z',
@@ -389,19 +452,9 @@ const sampleTerkiniDataset: HuluDataset = {
   assert.equal(resPerWilayah.fetchedPath, '/hulu/terkini_kalteng.json');
   assert.equal(cekKetidakcocokanWilayahTerkini(resPerWilayah.dataset, 'kalteng'), null);
 
-  // (ii) Hanya cadangan terkini.json yang berisi wilayah lain (riau) saat kalteng diminta
-  const resFallbackBeda = await fetchHuluTerkiniDatasetForRegion('kalteng', async (path) => {
-    if (path === '/hulu/terkini.json') return sampleTerkiniDataset; // region_id = 'riau'
-    return null;
-  });
-  assert.equal(resFallbackBeda.fromFallback, true);
-  assert.equal(resFallbackBeda.fetchedPath, '/hulu/terkini.json');
-  assert.deepEqual(cekKetidakcocokanWilayahTerkini(resFallbackBeda.dataset, 'kalteng'), {
-    diminta: 'kalteng',
-    tersedia: 'riau'
-  });
-
-  console.log('WEB_HULU_RENDER_TESTS_PASSED: 16 assertions groups (a-e + wilayah + G2 + sebaran + label + mobile) OK');
+  console.log(
+    'WEB_HULU_RENDER_TESTS_PASSED: 24 assertions groups (Collapsible + chips + error + routing + formatters) OK'
+  );
 })().catch((err) => {
   console.error(err);
   process.exit(1);

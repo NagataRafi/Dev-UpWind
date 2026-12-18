@@ -39,8 +39,12 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ frame, hotspots }) =
         <div>
           <span className="text-[11px] text-slate-400 font-medium block">Titik Panas (Hotspot)</span>
           <div className="flex items-baseline gap-1 mt-0.5">
-            <span className="text-base sm:text-lg font-bold text-amber-400">{hotspots.length}</span>
-            <span className="text-[10px] text-red-400 font-medium">({peatHotspotsCount} di gambut)</span>
+            <span className="text-base sm:text-lg font-bold text-amber-400">
+              {hotspots.length.toLocaleString('id-ID')}
+            </span>
+            <span className="text-[10px] text-red-400 font-medium">
+              ({peatHotspotsCount.toLocaleString('id-ID')} di gambut)
+            </span>
           </div>
         </div>
         <div className="p-2 rounded-md bg-amber-950/60 text-amber-400">

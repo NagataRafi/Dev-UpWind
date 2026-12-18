@@ -36,15 +36,15 @@
 
 ## Tampilan Dasbor
 
-![Tampilan dasbor mode hasil model pada adegan historis Kalteng dengan lapisan selisih TP/FP/FN dan peta OpenStreetMap](docs/assets/dasbor-model.png)
-*(1) Hasil model pada adegan historis, data nyata*
+![Tampilan dasbor ringkas mode hasil model pada adegan historis Kalteng dengan spanduk atas, baris metrik IoU ringkas, tombol Rincian tertutup, dan footer ringkas](docs/assets/dasbor-model.png)
+*(1) Hasil model pada adegan historis (data nyata; kartu metrik dan atribusi lengkap dilipat di balik tombol `Rincian` dan `Atribusi lengkap`)*
 
 | | |
 | :---: | :---: |
-| ![Tampilan dasbor mode studi kasus peringkat titik panas hulu asap eksperimental pada Kalimantan Tengah dengan peta OpenStreetMap](docs/assets/dasbor-hulu.png) | ![Tampilan dasbor mode rancangan operasional menggunakan DATA CONTOH wilayah Riau pada peta OpenStreetMap](docs/assets/dasbor-rancangan.png) |
-| *(2) Studi kasus peringkat hulu, eksperimental, tanpa kebenaran dasar* | *(3) Rancangan operasional, DATA CONTOH, bukan hasil* |
+| ![Tampilan dasbor ringkas mode studi kasus peringkat titik panas hulu asap eksperimental Kalimantan Tengah dengan tombol informasi adegan i tertutup dan baris ringkas ber-chip](docs/assets/dasbor-hulu.png) | ![Tampilan dasbor ringkas mode rancangan operasional DATA CONTOH wilayah Riau dengan kartu ringkas tertutup dan linimasa](docs/assets/dasbor-rancangan.png) |
+| *(2) Studi kasus peringkat hulu G2, eksperimental, tombol `i` & `Rincian` tertutup* | *(3) Rancangan operasional, `DATA CONTOH`, bukan hasil* |
 
-> **Peringatan:** Topeng asap pada sistem ini belum tervalidasi dan tidak untuk keputusan operasional maupun atribusi kausal (lihat [`docs/KETERBATASAN_DAN_ETIKA.md`](docs/KETERBATASAN_DAN_ETIKA.md)).
+> **Peringatan:** Topeng asap pada sistem ini belum tervalidasi dan tidak untuk keputusan operasional maupun atribusi kausal (lihat [`docs/KETERBATASAN_DAN_ETIKA.md`](docs/KETERBATASAN_DAN_ETIKA.md)). Untuk rincian ketersediaan aset statis tiap mode pada build produksi maupun server pengembangan, lihat [`docs/laporan/2026-12-18_aset-statis-dasbor.md`](docs/laporan/2026-12-18_aset-statis-dasbor.md).
 
 ---
 
