@@ -21,7 +21,8 @@
 
 ## 3. Peringkat Titik Panas Hulu Asap Bukan Atribusi Kausal
 
-- Modul [`pipeline/smoke_to_source.py`](../pipeline/smoke_to_source.py) memeringkat **kandidat geometris** berdasarkan posisi relatif terhadap satu titik ekstrem tepi hulu topeng, vektor angin permukaan `10 m` (**Open-Meteo**), dan daya pancar api (**NASA FIRMS FRP**).
+- Modul [`pipeline/smoke_to_source.py`](../pipeline/smoke_to_source.py) memeringkat **kandidat geometris** berdasarkan posisi relatif terhadap satu titik ekstrem `tepi_hulu` topeng (`peringkat_hotspot_hulu`, bukan sentroid dan bukan gugus piksel topeng terdekat), vektor angin permukaan `10 m` (**Open-Meteo**), dan daya pancar api (**NASA FIRMS FRP**).
+- **Peringatan sebaran topeng (`jarak sentroid–tepi hulu > d_maks`):** Apabila topeng memuat banyak gumpalan terpisah atau positif palsu awan sehingga jarak geodesik antara `sentroid_asap` dan `tepi_hulu` melebihi `d_maks`, titik ekstrem `tepi_hulu` tidak mewakili satu gumpalan asap dan hasil peringkat menjadi tidak bermakna. Dasbor menampilkan peringatan kuning otomatis pada mode terkini maupun studi kasus G2 menggunakan ambang `d_maks` dari JSON (kedua adegan studi kasus [`docs/laporan/2026-12-18_sebaran-topeng.md`](laporan/2026-12-18_sebaran-topeng.md) tercatat melampaui `d_maks`: `143 km > 120 km` dan `122 km > 56 km`).
 - Analisis sensitivitas ([`docs/laporan/2026-12-16_sensitivitas-hulu.md`](laporan/2026-12-16_sensitivitas-hulu.md)) membuktikan daftar kandidat sangat rentan runtuh ke `0` atau berganti peringkat apabila jendela waktu, bukaan sudut, atau asumsi kecepatan angin diubah.
 - **Belum ada evaluasi kebenaran dasar (*ground truth* parut bakar / inspeksi lapangan)** pada peringkat hulu ini. Oleh karena itu, kemunculan suatu titik panas pada peringkat atas **tidak boleh ditafsirkan sebagai bukti penyebab kebakaran, kelalaian pihak tertentu, atau bukti pelanggaran hukum/konsesi**.
 

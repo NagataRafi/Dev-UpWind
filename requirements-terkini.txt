@@ -1,0 +1,13 @@
+# Dependensi minimal untuk menjalankan `pipeline/jalankan_terkini.py`
+# Dihasilkan dari penelusuran impor aktual AST + runtime pada Python 3.14.7:
+# - torch TIDAK dibutuhkan untuk `jalankan_terkini.py` (hanya untuk modul model
+#   `pilot/`, `pipeline/inferensi_hasil_dasbor.py`, dan menjalankan seluruh pytest).
+# - scipy dan matplotlib disertakan karena diimpor tingkat atas oleh
+#   `eval/histogram_kelas.py` saat `jalankan_terkini.py` mengimpor `hitung_ambang_otsu`.
+
+numpy>=2.2,<3.0
+pillow>=11.0,<14.0
+python-dotenv>=1.0,<2.0
+requests>=2.32,<3.0
+scipy>=1.15,<2.0
+matplotlib>=3.10,<4.0

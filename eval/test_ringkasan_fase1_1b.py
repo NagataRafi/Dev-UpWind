@@ -143,6 +143,8 @@ class TestRingkasanFase11b(unittest.TestCase):
 
     def test_verifikasi_tabel_utama_cocok_json(self):
         """Memverifikasi seluruh baris Tabel Utama cocok dengan manifest pilot & baseline."""
+        if not self.pilot_runs:
+            self.skipTest("Data lokal pilot_hasil tidak tersedia.")
         rows = self._parse_tabel("## 2. Tabel Hasil Utama per Lipatan")
         self._verifikasi_tabel_utama(rows)
 
@@ -151,6 +153,8 @@ class TestRingkasanFase11b(unittest.TestCase):
     # -----------------------------------------------------------------------
     def test_verifikasi_tabel_e0_cocok_json(self):
         """Memverifikasi Tabel E0 validasi SmokeViz cocok dengan evaluasi_fase1b.json."""
+        if not self.fase1b or "e0_smokeviz_val" not in self.fase1b:
+            self.skipTest("Data lokal fase1b_hasil (evaluasi_fase1b.json) tidak tersedia.")
         rows = self._parse_tabel("### 3.1 Eksperimen E0: Validasi Model Pralatih SmokeViz")
         self.assertEqual(len(rows), 6)  # seed 0,1,2, mean, konstan 1, konstan 0
         e0 = self.fase1b["e0_smokeviz_val"]
@@ -163,6 +167,8 @@ class TestRingkasanFase11b(unittest.TestCase):
 
     def test_verifikasi_tabel_e1_penurunan_b_fold1(self):
         """Memverifikasi Tabel E1 mendokumentasikan penurunan B Fold 1 ke sekitar 0.096."""
+        if not self.fase1b or "e1_runs" not in self.fase1b:
+            self.skipTest("Data lokal fase1b_hasil (evaluasi_fase1b.json) tidak tersedia.")
         rows = self._parse_tabel("### 3.2 Eksperimen E1: Eksplorasi Anggaran Langkah Gradien")
         self.assertEqual(len(rows), 12)  # A/B x 100/300 x 3 fold
         e1 = self.fase1b["e1_runs"]
@@ -225,6 +231,8 @@ class TestRingkasanFase11b(unittest.TestCase):
     # -----------------------------------------------------------------------
     def test_bukti_gagal_bila_satu_sel_tabel_utama_diubah(self):
         """Membuktikan secara eksplisit bahwa fungsi verifikasi GAGAL jika satu sel tabel diubah."""
+        if not self.pilot_runs:
+            self.skipTest("Data lokal pilot_hasil tidak tersedia.")
         rows = self._parse_tabel("## 2. Tabel Hasil Utama per Lipatan")
         rows_mutasi = copy.deepcopy(rows)
 

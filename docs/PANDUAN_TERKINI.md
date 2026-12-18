@@ -12,7 +12,7 @@
 1. Mencari slot waktu Himawari-9 Full Disk (`AHI-L1b-FLDK`) terbaru yang memiliki kelengkapan band `B01`, `B02`, `B03` dan segmen wilayah (`S05`, `S06`) di bucket publik AWS S3 `noaa-himawari9`.
 2. Mengunduh segmen HSD memakai `pipeline/pipeline_h9.py`, mengkalibrasi albedo fisik, menyusun statistik komposit RGB, dan merectifikasi ke grid proyek `0,01°` lewat `pipeline/navigasi_ahi.py`.
 3. Menghitung topeng asap sementara menggunakan `eval/histogram_kelas.py::hitung_ambang_otsu` pada kanal `B01` beserta sentroid dan titik tepi hulu asap.
-4. Mengunduh titik panas **NASA FIRMS** (`VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT`) dengan `days=2` mulai tanggal UTC kemarin agar mencakup hari ini dan kemarin (UTC), lalu menyaringnya ke **24 jam terakhir** dari waktu proses berdasarkan `acq_date` + `acq_time` (UTC) melalui `saring_hotspot_24_jam` apabila `FIRMS_MAP_KEY` tersedia di variabel lingkungan, serta angin 10 m terkini dari Open-Meteo Forecast API (`/v1/forecast`).
+4. Mengunduh titik panas **NASA FIRMS** (`VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT`) dengan `days=2` mulai tanggal UTC kemarin agar mencakup hari ini dan kemarin (UTC), lalu menyaringnya ke **24 jam terakhir** dari waktu proses berdasarkan `acq_date` + `acq_time` (UTC) melalui `saring_hotspot_24_jam` apabila `FIRMS_MAP_KEY` tersedia di variabel lingkungan, serta angin 10 m terkini dari Open-Meteo Forecast API (`/v1/forecast`). **Catatan batas spasial kotak FIRMS vs domain topeng Himawari:** kotak kueri FIRMS (`pipeline/unduh_hotspot_firms.py::BBOX_AREAS`: Riau `100,0–104,0 BT`, `-1,1–2,5 LU`; Kalteng `111,0–116,0 BT`, `-3,5–0,8 LU`) lebih kecil daripada domain topeng Himawari (`pipeline/pembuat_dataset.py::KOTAK_GRID`: Riau `97,5–106,5 BT`, `-2,6–2,4 LU`; Kalteng `109,8–116,2 BT`, `-4,8` s.d. `-0,2 LU`), sehingga bagian barat/timur/selatan topeng yang berada di luar kotak FIRMS tidak memiliki titik panas masukan pada kueri kotak wilayah.
 5. Menghitung peringkat kandidat hulu lewat `pipeline/smoke_to_source.py` (parameter terkunci) dan menyimpan berkas statis ke `web/public/hulu/terkini.json` (di-`.gitignore`, tidak pernah di-*commit* ke Git) untuk ditampilkan oleh dasbor pada `?mode=hulu&sumber=terkini`.
 
 ---
@@ -33,6 +33,14 @@ Kunci API NASA FIRMS hanya dibaca saat runtime lewat variabel lingkungan `FIRMS_
   ```
 
 Jika `FIRMS_MAP_KEY` tidak diatur, skrip **tidak berhenti secara paksa**: Himawari-9, Otsu B01, dan Open-Meteo tetap dijalankan, sedangkan komponen `firms` ditandai `tanpa_kunci`, daftar `hotspots` dan `ranked_sources` dikosongkan, dan status JSON keluaran disetel ke `"data tidak lengkap"`.
+
+---
+
+## 2a. Kebutuhan Paket Python (`requirements-terkini.txt`)
+
+Untuk menjalankan [`pipeline/jalankan_terkini.py`](../pipeline/jalankan_terkini.py) pada server produksi tanpa memasang paket pelatihan model, pasang [`requirements-terkini.txt`](../requirements-terkini.txt) (`pip install -r requirements-terkini.txt`), yang disusun dari penelusuran impor aktual jalur terkini pada Python `3.14`:
+- `numpy`, `pillow`, `python-dotenv`, `requests`, serta `scipy` dan `matplotlib` (keduanya diimpor pada tingkat atas `eval/histogram_kelas.py` saat `jalankan_terkini.py` mengimpor `hitung_ambang_otsu`).
+- **`torch` tidak dibutuhkan** untuk menjalankan `pipeline/jalankan_terkini.py` (`torch` hanya diperlukan untuk modul model `pilot/`, `pipeline/inferensi_hasil_dasbor.py`, dan eksekusi penuh rangkaian `pytest` pada `pilot/` serta `eval/`).
 
 ---
 

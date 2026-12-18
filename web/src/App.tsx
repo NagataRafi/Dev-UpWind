@@ -523,36 +523,42 @@ export const App: React.FC = () => {
           />
 
           {/* Bilah Kontrol Sumber, Adegan & Parameter Terkunci */}
-          <div className="bg-slate-900 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="bg-slate-900 border-b border-slate-800 px-2.5 sm:px-3 py-1 sm:py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-slate-200 flex-shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <div className="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700">
                 <button
                   type="button"
                   onClick={() => handleHuluSourceChange('g2')}
-                  className={`px-2.5 py-1 rounded-md font-medium transition ${
+                  className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md font-medium transition ${
                     huluSource === 'g2'
                       ? 'bg-sky-700 text-white'
                       : 'text-slate-300 hover:text-white hover:bg-slate-700'
                   }`}
                 >
-                  Studi Kasus G2 v3
+                  <span className="sm:hidden">G2 v3</span>
+                  <span className="hidden sm:inline">Studi Kasus G2 v3</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleHuluSourceChange('terkini')}
-                  className={`px-2.5 py-1 rounded-md font-medium transition ${
+                  className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md font-medium transition ${
                     huluSource === 'terkini'
                       ? 'bg-amber-700 text-white'
                       : 'text-slate-300 hover:text-white hover:bg-slate-700'
                   }`}
                 >
-                  Terkini (Eksperimental)
+                  <span className="sm:hidden">Terkini</span>
+                  <span className="hidden sm:inline">Terkini (Eksperimental)</span>
                 </button>
               </div>
-              <span className="text-slate-400 font-medium">
+              <span className="hidden sm:inline text-slate-400 font-medium">
                 {huluSource === 'terkini' ? 'Adegan Terkini:' : 'Adegan G2 v3:'}
               </span>
-              <div className="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700">
+              <div
+                className={`${
+                  (huluDataset?.scenes?.length ?? 0) <= 1 ? 'hidden sm:flex' : 'flex'
+                } bg-slate-800 rounded-lg p-0.5 border border-slate-700`}
+              >
                 {(huluDataset?.scenes ?? []).map((sc) => (
                   <button
                     key={sc.scene_id}
@@ -561,7 +567,7 @@ export const App: React.FC = () => {
                       setSelectedHuluSceneId(sc.scene_id);
                       setSelectedHuluHotspotId(null);
                     }}
-                    className={`px-2.5 py-1 rounded-md font-medium transition ${
+                    className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md font-medium transition ${
                       currentHuluScene?.scene_id === sc.scene_id
                         ? 'bg-orange-700 text-white'
                         : 'text-slate-300 hover:text-white hover:bg-slate-700'
@@ -572,11 +578,11 @@ export const App: React.FC = () => {
                 ))}
               </div>
               {currentHuluScene && (
-                <span className="text-[11px] text-slate-300">
+                <span className="hidden sm:inline text-[11px] text-slate-300">
                   Jendela ±{currentHuluScene.metadata.parameter_terkunci.jendela_waktu_jam}j UTC | Sektor ±
                   {currentHuluScene.metadata.parameter_terkunci.delta_theta_deg}° | Lolos:{' '}
                   <strong className="text-orange-300">{currentHuluScene.metadata.jumlah_lolos}</strong> dari{' '}
-                  {currentHuluScene.metadata.hotspot_dalam_jendela_12j} hotspot
+                  {currentHuluScene.metadata.hotspot_dalam_jendela_12j ?? currentHuluScene.metadata.total_hotspot_masukan} hotspot dalam jendela ±{currentHuluScene.metadata.parameter_terkunci.jendela_waktu_jam} j dari scene
                 </span>
               )}
             </div>
@@ -584,7 +590,7 @@ export const App: React.FC = () => {
             <button
               type="button"
               onClick={() => setHideHuluBasemap((v) => !v)}
-              className="text-[11px] px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300"
+              className="text-[11px] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300"
             >
               {hideHuluBasemap ? 'Tampilkan peta dasar' : 'Tanpa peta dasar'}
             </button>
@@ -627,7 +633,7 @@ export const App: React.FC = () => {
               )}
 
               {currentHuluScene && (
-                <div className="absolute top-3 left-3 z-[1000] max-w-xs bg-slate-900/90 border border-slate-700 rounded-lg p-2.5 text-[11px] text-slate-200 shadow-lg space-y-1">
+                <div className="hidden sm:block absolute top-3 left-3 z-[1000] max-w-xs bg-slate-900/90 border border-slate-700 rounded-lg p-2.5 text-[11px] text-slate-200 shadow-lg space-y-1">
                   <div className="font-bold text-orange-300">
                     {currentHuluScene.metadata.scene_id} ({formatToWIB(currentHuluScene.metadata.waktu_citra_utc)})
                   </div>

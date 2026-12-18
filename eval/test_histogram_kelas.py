@@ -127,7 +127,15 @@ class TestHistogramKelas(unittest.TestCase):
 
     def test_rincian_hanya_b_awan_dingin_14sep(self):
         """Memverifikasi perhitungan rincian per patch hanya-B yang beririsan dengan cloud_mask."""
-        from eval.histogram_kelas import hitung_rincian_hanya_b_awan_dingin_per_patch
+        from eval.histogram_kelas import (
+            DATASET_FISIK_DIR,
+            DATASET_LABEL_DIR,
+            hitung_rincian_hanya_b_awan_dingin_per_patch,
+        )
+        if not (DATASET_LABEL_DIR / "patch_asap_2019-09-14_kalteng_p00.npz").exists() or not (
+            DATASET_FISIK_DIR / "patch_asap_2019-09-14_kalteng_p00.npz"
+        ).exists():
+            self.skipTest("Data lokal dataset_p3a_label_v1 / dataset_p3a_fisik_v3 tidak tersedia.")
         rincian = hitung_rincian_hanya_b_awan_dingin_per_patch("asap_2019-09-14")
         self.assertEqual(len(rincian), 6)
         # Patch p00 harus memuat awan dingin terbanyak

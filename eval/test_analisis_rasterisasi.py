@@ -9,6 +9,7 @@ Memverifikasi:
 5. Kriteria materialitas terbekukan dievaluasi secara tepat.
 """
 import copy
+import os
 import re
 import unittest
 from pathlib import Path
@@ -61,20 +62,33 @@ class TestAnalisisRasterisasi(unittest.TestCase):
             }
             cls.hasil_iou_r0r1[adegan] = hitung_iou_r0_vs_r1_pasti(adegan)
 
-        cls.baseline_r1 = {}
-        for fold_idx in range(3):
-            cls.baseline_r1[fold_idx] = hitung_baseline_deterministik_r1(fold_idx)
+        cls.baseline_r1 = None
+        cls.hasil_lengkap = None
+        cls.temuan_material = None
 
-        cls.hasil_lengkap = {
-            "sintetis": cls.sintetis,
-            "piksel": cls.hasil_piksel,
-            "konsensus": cls.hasil_konsensus,
-            "iou_ab": cls.hasil_iou_ab,
-            "iou_r0r1_pasti": cls.hasil_iou_r0r1,
-            "baseline_r0": BASELINE_R0,
-            "baseline_r1": cls.baseline_r1,
-        }
-        cls.temuan_material = terapkan_kriteria_material(cls.hasil_lengkap)
+        data_root = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data"))
+        label_manifest = data_root / "dataset_p3a_label_v1" / "manifest.json"
+        fisik_dir = data_root / "dataset_p3a_fisik_v3"
+        if label_manifest.exists() and fisik_dir.exists():
+            try:
+                cls.baseline_r1 = {}
+                for fold_idx in range(3):
+                    cls.baseline_r1[fold_idx] = hitung_baseline_deterministik_r1(fold_idx)
+
+                cls.hasil_lengkap = {
+                    "sintetis": cls.sintetis,
+                    "piksel": cls.hasil_piksel,
+                    "konsensus": cls.hasil_konsensus,
+                    "iou_ab": cls.hasil_iou_ab,
+                    "iou_r0r1_pasti": cls.hasil_iou_r0r1,
+                    "baseline_r0": BASELINE_R0,
+                    "baseline_r1": cls.baseline_r1,
+                }
+                cls.temuan_material = terapkan_kriteria_material(cls.hasil_lengkap)
+            except FileNotFoundError:
+                cls.baseline_r1 = None
+                cls.hasil_lengkap = None
+                cls.temuan_material = None
 
     # -----------------------------------------------------------------------
     # 1. Tes Sintetis
@@ -230,11 +244,15 @@ class TestAnalisisRasterisasi(unittest.TestCase):
 
     def test_verifikasi_tabel_5_laporan(self):
         """Tabel 5 (baseline deterministik) di laporan cocok 100% dengan luaran program."""
+        if self.baseline_r1 is None:
+            self.skipTest("Data lokal dataset_p3a_label_v1 / dataset_p3a_fisik_v3 tidak tersedia.")
         rows = self._parse_tabel("### 4.5 Tabel 5: Baseline Deterministik (R0 vs R1)")
         self._verifikasi_tabel_5(rows)
 
     def test_verifikasi_tabel_6_laporan(self):
         """Tabel 6 (temuan material) di laporan cocok 100% dengan luaran program."""
+        if self.temuan_material is None:
+            self.skipTest("Data lokal dataset_p3a_label_v1 / dataset_p3a_fisik_v3 tidak tersedia.")
         rows = self._parse_tabel("### 4.6 Tabel 6: Ringkasan Temuan Material")
         self.assertEqual(len(rows), len(self.temuan_material))
         self.assertEqual(len(rows), 9)
@@ -259,6 +277,8 @@ class TestAnalisisRasterisasi(unittest.TestCase):
 
     def test_gagal_bila_satu_sel_tabel_5_diubah(self):
         """Membuktikan bahwa fungsi verifikasi GAGAL jika satu sel Tabel 5 diubah."""
+        if self.baseline_r1 is None:
+            self.skipTest("Data lokal dataset_p3a_label_v1 / dataset_p3a_fisik_v3 tidak tersedia.")
         rows = self._parse_tabel("### 4.5 Tabel 5: Baseline Deterministik (R0 vs R1)")
         rows_mutated = copy.deepcopy(rows)
         # Ubah satu IoU
@@ -272,6 +292,8 @@ class TestAnalisisRasterisasi(unittest.TestCase):
     # -----------------------------------------------------------------------
     def test_temuan_material_lengkap(self):
         """Memverifikasi tepat 9 temuan material dan rinciannya."""
+        if self.temuan_material is None:
+            self.skipTest("Data lokal dataset_p3a_label_v1 / dataset_p3a_fisik_v3 tidak tersedia.")
         self.assertEqual(len(self.temuan_material), 9)
 
         # Temuan 1: fraksi kelas pasti 05-Sep turun -8.94%

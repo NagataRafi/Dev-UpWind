@@ -6,6 +6,7 @@ dan pembuatan tabel menggunakan data sintetis kecil.
 
 import json
 import math
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -247,7 +248,7 @@ class TestAnalisisFase1b(unittest.TestCase):
         3. Fraksi prediksi positif Skenario B fold 1 mean pada 100 dan 300 langkah (2 nilai).
         Toleransi: 4 desimal (places=4).
         """
-        json_path = Path(r"D:\upwind_data\fase1b_hasil\evaluasi_fase1b.json")
+        json_path = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data")) / "fase1b_hasil" / "evaluasi_fase1b.json"
         if not json_path.exists():
             raise unittest.SkipTest(
                 f"Berkas data {json_path} tidak ditemukan; melewatkan tes angka kunci narasi."
@@ -326,8 +327,9 @@ class TestAnalisisFase1b(unittest.TestCase):
         import csv
         repo_root = Path(__file__).resolve().parent.parent
         md_path = repo_root / "docs" / "laporan" / "2026-11-19_fase1b-hasil.md"
-        json_path = Path(r"D:\upwind_data\fase1b_hasil\evaluasi_fase1b.json")
-        logs_dir = Path(r"D:\upwind_data\fase1b_hasil\logs")
+        data_fase1b = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data")) / "fase1b_hasil"
+        json_path = data_fase1b / "evaluasi_fase1b.json"
+        logs_dir = data_fase1b / "logs"
 
         if not json_path.exists():
             raise unittest.SkipTest(f"Berkas JSON sumber {json_path} tidak ditemukan; uji dilewati.")
