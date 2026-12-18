@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Image as ImageIcon, Grid, Layers, Info } from 'lucide-react';
+import { fetchJsonFriendly } from '../api';
 
 interface PatchItem {
   patch_id: string;
@@ -57,14 +58,13 @@ export const ModelGallery: React.FC<ModelGalleryProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    fetch('/hasil-model/galeri/index_galeri.json')
-      .then((res) => res.json())
+    fetchJsonFriendly<GaleriIndex>('/hasil-model/galeri/index_galeri.json')
       .then((data) => {
         setGaleriData(data);
         setLoading(false);
       })
       .catch((err) => {
-        console.warn('Gagal memuat galeri:', err);
+        console.warn('Galeri hasil model tidak tersedia:', err);
         setLoading(false);
       });
   }, []);

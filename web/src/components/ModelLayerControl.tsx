@@ -40,17 +40,16 @@ export const ModelLayerControl: React.FC<ModelLayerControlProps> = ({
   return (
     <div className="bg-slate-900/95 text-slate-100 rounded-xl border border-slate-700 shadow-xl backdrop-blur-md w-72 sm:w-80 text-xs overflow-hidden transition-all duration-200">
       {/* Header Panel */}
-      <div
-        className="px-3.5 py-2.5 bg-slate-800/80 border-b border-slate-700/80 flex items-center justify-between cursor-pointer select-none"
-        onClick={onToggleCollapse}
-      >
+      <div className="px-3.5 py-2.5 bg-slate-800/80 border-b border-slate-700/80 flex items-center justify-between select-none">
         <div className="flex items-center gap-2 font-bold text-slate-100">
           <Layers className="w-4 h-4 text-emerald-400" />
           <span>Lapisan Hasil Model (640×460)</span>
         </div>
         <button
           type="button"
-          className="text-slate-400 hover:text-white p-1 rounded transition"
+          onClick={onToggleCollapse}
+          aria-expanded={!isCollapsed}
+          className="text-slate-300 hover:text-white p-1 rounded transition focus:outline-none focus:ring-2 focus:ring-sky-400"
           aria-label={isCollapsed ? 'Buka kontrol lapisan' : 'Tutup kontrol lapisan'}
         >
           {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}

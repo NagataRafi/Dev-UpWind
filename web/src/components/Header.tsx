@@ -1,5 +1,6 @@
 import React from 'react';
 import { RegionId, SystemStatus, DashboardMode, HuluSourceMode } from '../types';
+import type { ModeAvailabilityFlags } from '../api';
 import { Flame, Info, AlertTriangle, ShieldAlert } from 'lucide-react';
 
 interface HeaderProps {
@@ -15,7 +16,10 @@ interface HeaderProps {
   huluRegionLabel?: string;
   terkiniRegionId?: RegionId;
   onTerkiniRegionChange?: (reg: RegionId) => void;
+  modeAvailability?: ModeAvailabilityFlags;
 }
+
+const TOOLTIP_TIDAK_TERSEDIA = 'Data tidak tersedia pada instalasi ini';
 
 export const Header: React.FC<HeaderProps> = ({
   regionId,
@@ -27,16 +31,43 @@ export const Header: React.FC<HeaderProps> = ({
   huluSource = 'g2',
   onSelectTerkini,
   onSelectHuluG2,
-  huluRegionLabel,
   terkiniRegionId = 'riau',
-  onTerkiniRegionChange
+  onTerkiniRegionChange,
+  modeAvailability = { terkini: true, huluG2: true, model: true, mock: true }
 }) => {
   const isMock = status?.is_mock ?? true;
   const isModelMode = mode === 'model';
   const isHuluMode = mode === 'hulu';
   const isTerkiniMode = isHuluMode && huluSource === 'terkini';
-  const nextMobileMode: DashboardMode = isModelMode ? 'hulu' : isHuluMode ? 'mock' : 'model';
-  const nextMobileLabel = isModelMode ? 'Hulu Asap' : isHuluMode ? 'Data Contoh' : 'Hasil Model';
+
+  const mobileTargets: Array<{ key: 'terkini' | 'g2' | 'model' | 'mock'; label: string; enabled: boolean }> = [
+    { key: 'terkini', label: 'Terkini', enabled: modeAvailability.terkini },
+    { key: 'g2', label: 'Hulu Asap', enabled: modeAvailability.huluG2 },
+    { key: 'model', label: 'Hasil Model', enabled: modeAvailability.model },
+    { key: 'mock', label: 'Data Contoh', enabled: modeAvailability.mock }
+  ];
+  const currentMobileKey = isTerkiniMode ? 'terkini' : isHuluMode ? 'g2' : isModelMode ? 'model' : 'mock';
+  const availableMobileTargets = mobileTargets.filter((t) => t.enabled);
+  const currentIdx = availableMobileTargets.findIndex((t) => t.key === currentMobileKey);
+  const nextMobileTarget =
+    availableMobileTargets.length > 0
+      ? availableMobileTargets[(currentIdx + 1) % availableMobileTargets.length]
+      : mobileTargets[1];
+
+  const handleMobileSwitch = () => {
+    if (!onModeChange || !nextMobileTarget.enabled) return;
+    if (nextMobileTarget.key === 'terkini') {
+      if (onSelectTerkini) onSelectTerkini();
+      else onModeChange('hulu');
+    } else if (nextMobileTarget.key === 'g2') {
+      if (onSelectHuluG2) onSelectHuluG2();
+      else onModeChange('hulu');
+    } else if (nextMobileTarget.key === 'model') {
+      onModeChange('model');
+    } else {
+      onModeChange('mock');
+    }
+  };
 
   return (
     <header className="bg-slate-900 text-white shadow-md z-30 flex-shrink-0 border-b border-slate-800">
@@ -112,9 +143,18 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="hidden lg:flex bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs font-semibold">
             <button
               type="button"
-              onClick={() => (onSelectTerkini ? onSelectTerkini() : onModeChange('hulu'))}
+              disabled={!modeAvailability.terkini}
+              aria-disabled={!modeAvailability.terkini}
+              title={!modeAvailability.terkini ? TOOLTIP_TIDAK_TERSEDIA : undefined}
+              onClick={() => {
+                if (!modeAvailability.terkini) return;
+                if (onSelectTerkini) onSelectTerkini();
+                else onModeChange('hulu');
+              }}
               className={`px-3 py-1.5 rounded-md transition-all ${
-                isTerkiniMode
+                !modeAvailability.terkini
+                  ? 'text-slate-500 opacity-50 cursor-not-allowed'
+                  : isTerkiniMode
                   ? 'bg-amber-700 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
@@ -123,9 +163,17 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onModeChange('model')}
+              disabled={!modeAvailability.model}
+              aria-disabled={!modeAvailability.model}
+              title={!modeAvailability.model ? TOOLTIP_TIDAK_TERSEDIA : undefined}
+              onClick={() => {
+                if (!modeAvailability.model) return;
+                onModeChange('model');
+              }}
               className={`px-3 py-1.5 rounded-md transition-all ${
-                isModelMode
+                !modeAvailability.model
+                  ? 'text-slate-500 opacity-50 cursor-not-allowed'
+                  : isModelMode
                   ? 'bg-purple-700 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
@@ -134,9 +182,18 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => (onSelectHuluG2 ? onSelectHuluG2() : onModeChange('hulu'))}
+              disabled={!modeAvailability.huluG2}
+              aria-disabled={!modeAvailability.huluG2}
+              title={!modeAvailability.huluG2 ? TOOLTIP_TIDAK_TERSEDIA : undefined}
+              onClick={() => {
+                if (!modeAvailability.huluG2) return;
+                if (onSelectHuluG2) onSelectHuluG2();
+                else onModeChange('hulu');
+              }}
               className={`px-3 py-1.5 rounded-md transition-all ${
-                isHuluMode && !isTerkiniMode
+                !modeAvailability.huluG2
+                  ? 'text-slate-500 opacity-50 cursor-not-allowed'
+                  : isHuluMode && !isTerkiniMode
                   ? 'bg-orange-700 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
@@ -145,9 +202,17 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onModeChange('mock')}
+              disabled={!modeAvailability.mock}
+              aria-disabled={!modeAvailability.mock}
+              title={!modeAvailability.mock ? TOOLTIP_TIDAK_TERSEDIA : undefined}
+              onClick={() => {
+                if (!modeAvailability.mock) return;
+                onModeChange('mock');
+              }}
               className={`px-3 py-1.5 rounded-md transition-all ${
-                mode === 'mock'
+                !modeAvailability.mock
+                  ? 'text-slate-500 opacity-50 cursor-not-allowed'
+                  : mode === 'mock'
                   ? 'bg-slate-700 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
@@ -201,11 +266,12 @@ export const Header: React.FC<HeaderProps> = ({
           {onModeChange && (
             <button
               type="button"
-              onClick={() => onModeChange(nextMobileMode)}
-              className="lg:hidden flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-700 transition"
+              onClick={handleMobileSwitch}
+              disabled={!nextMobileTarget.enabled || availableMobileTargets.length <= 1}
+              className="lg:hidden flex items-center gap-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-700 transition"
               title="Ganti Mode Dasbor"
             >
-              {nextMobileLabel}
+              {nextMobileTarget.label}
             </button>
           )}
 

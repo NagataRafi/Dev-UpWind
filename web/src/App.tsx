@@ -23,13 +23,15 @@ import {
   fetchHuluDataset,
   fetchHuluTerkiniDatasetForRegion,
   cekKetidakcocokanWilayahTerkini,
-  probeTerkiniDataset,
+  probeModeAvailability,
+  ModeAvailabilityFlags,
   resolveInitialRoute,
   formatToWIB
 } from './api';
+import { Collapsible } from './components/Collapsible';
+import { Info } from 'lucide-react';
 import { Header } from './components/Header';
 import { StatusBanner } from './components/StatusBanner';
-import { SummaryCards } from './components/SummaryCards';
 import { MapView } from './components/MapView';
 import { LayerControl } from './components/LayerControl';
 import { UpwindPanel } from './components/UpwindPanel';
@@ -43,40 +45,59 @@ import { ModelLayerControl } from './components/ModelLayerControl';
 import { ModelGallery } from './components/ModelGallery';
 
 export const App: React.FC = () => {
-  // Mode dasbor: 'model' (default bawaan bila terkini.json tidak ada), 'hulu', atau 'mock'
-  const [dashboardMode, setDashboardMode] = useState<DashboardMode>('model');
+  // Mode dasbor dan ketersediaan berkas indeks tiap mode
+  const [dashboardMode, setDashboardMode] = useState<DashboardMode>('hulu');
   const [initialRouteChecked, setInitialRouteChecked] = useState<boolean>(false);
+  const [modeAvailability, setModeAvailability] = useState<ModeAvailabilityFlags>({
+    terkini: true,
+    huluG2: true,
+    model: true,
+    mock: true
+  });
 
-  // Inisialisasi rute awal: jika tanpa ?mode=, buka Terkini bila valid, jika tidak -> Mode Model (BUKAN mock)
+  // Pemeriksaan ringan startup + resolusi rute awal: Terkini -> Hulu G2 -> Model -> Mock
   useEffect(() => {
     let active = true;
     const urlParams = new URLSearchParams(window.location.search);
     const paramWilayah = urlParams.get('wilayah');
     const requestedWilayah: RegionId | undefined =
       paramWilayah === 'kalteng' || paramWilayah === 'riau' ? paramWilayah : undefined;
-    resolveInitialRoute(window.location.search, () => probeTerkiniDataset(requestedWilayah)).then((res) => {
+
+    probeModeAvailability(requestedWilayah).then((avail) => {
       if (!active) return;
-      setDashboardMode(res.mode);
-      setHuluSource(res.huluSource);
-      if (requestedWilayah) {
-        setTerkiniRegionId(requestedWilayah);
-      } else if (res.preloadedTerkini?.scenes?.[0]?.metadata?.region_id) {
-        const reg = res.preloadedTerkini.scenes[0].metadata.region_id;
-        if (reg === 'riau' || reg === 'kalteng') {
-          setTerkiniRegionId(reg);
+      setModeAvailability({
+        terkini: avail.terkini,
+        huluG2: avail.huluG2,
+        model: avail.model,
+        mock: avail.mock
+      });
+      return resolveInitialRoute(window.location.search, {
+        probeTerkini: async () => avail.preloadedTerkini,
+        availability: avail
+      }).then((res) => {
+        if (!active) return;
+        setDashboardMode(res.mode);
+        setHuluSource(res.huluSource);
+        if (requestedWilayah) {
+          setTerkiniRegionId(requestedWilayah);
+        } else if (res.preloadedTerkini?.scenes?.[0]?.metadata?.region_id) {
+          const reg = res.preloadedTerkini.scenes[0].metadata.region_id;
+          if (reg === 'riau' || reg === 'kalteng') {
+            setTerkiniRegionId(reg);
+          }
         }
-      }
-      if (res.preloadedTerkini) {
-        setHuluDataset(res.preloadedTerkini);
-        if (res.preloadedTerkini.scenes.length > 0) {
-          setSelectedHuluSceneId(res.preloadedTerkini.scenes[0].scene_id);
+        if (res.preloadedTerkini) {
+          setHuluDataset(res.preloadedTerkini);
+          if (res.preloadedTerkini.scenes.length > 0) {
+            setSelectedHuluSceneId(res.preloadedTerkini.scenes[0].scene_id);
+          }
+          const url = new URL(window.location.href);
+          url.searchParams.set('mode', 'hulu');
+          url.searchParams.set('sumber', 'terkini');
+          window.history.replaceState({}, '', url.toString());
         }
-        const url = new URL(window.location.href);
-        url.searchParams.set('mode', 'hulu');
-        url.searchParams.set('sumber', 'terkini');
-        window.history.replaceState({}, '', url.toString());
-      }
-      setInitialRouteChecked(true);
+        setInitialRouteChecked(true);
+      });
     });
     return () => {
       active = false;
@@ -154,7 +175,9 @@ export const App: React.FC = () => {
   const [modelBundle, setModelBundle] = useState<ModelFrameBundle | null>(null);
   const [modelLoading, setModelLoading] = useState<boolean>(false);
   const [modelError, setModelError] = useState<string | null>(null);
-  const [isModelLayerCollapsed, setIsModelLayerCollapsed] = useState<boolean>(false);
+  const [isModelLayerCollapsed, setIsModelLayerCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1280 : true
+  );
 
   // Status Lapisan Peta Mode Model (Default Bawaan: Hanya Selisih aktif, Prediksi Biner & Label Konsensus mati)
   const [modelLayers, setModelLayers] = useState<ModelLayerVisibility>({
@@ -182,6 +205,7 @@ export const App: React.FC = () => {
   const [selectedHuluHotspotId, setSelectedHuluHotspotId] = useState<string | null>(null);
   const [isHuluMobilePanelOpen, setIsHuluMobilePanelOpen] = useState<boolean>(false);
   const [hideHuluBasemap, setHideHuluBasemap] = useState<boolean>(false);
+  const [isHuluInfoCardOpen, setIsHuluInfoCardOpen] = useState<boolean>(false);
 
   const handleToggleCompare = () => {
     setIsCompareMode((prev) => {
@@ -423,6 +447,7 @@ export const App: React.FC = () => {
         onSelectHuluG2={() => handleHuluSourceChange('g2')}
         terkiniRegionId={terkiniRegionId}
         onTerkiniRegionChange={handleTerkiniRegionChange}
+        modeAvailability={modeAvailability}
         huluRegionLabel={
           currentHuluScene
             ? `Terkini: ${currentHuluScene.metadata.region_id.toUpperCase()}`
@@ -433,19 +458,12 @@ export const App: React.FC = () => {
       {/* TAMPILAN BERDASARKAN MODE */}
       {dashboardMode === 'mock' ? (
         <>
-          {/* FR-W11, FR-W12: Bar Status Data, Usia Data & Indikator Malam/Awan */}
+          {/* FR-W11, FR-W12: Bar Status Data Ringkas + SummaryCards di dalam Rincian */}
           <StatusBanner
             status={status}
             currentFrame={bundle?.frame ?? null}
+            mockHotspots={bundle?.hotspots ?? []}
           />
-
-          {/* FR-W8: Kartu Ringkasan (Luas Asap, Hotspot, Penanganan Desa) */}
-          {bundle && (
-            <SummaryCards
-              frame={bundle.frame}
-              hotspots={bundle.hotspots}
-            />
-          )}
 
           {/* Area Tengah: Peta Utama & Panel Hulu Asap */}
           <div className="relative flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
@@ -520,17 +538,27 @@ export const App: React.FC = () => {
             huluScene={currentHuluScene}
             huluSource={huluSource}
             terkiniRegionMismatch={terkiniRegionMismatch}
+            huluScenes={huluDataset?.scenes ?? []}
+            selectedHuluSceneId={selectedHuluSceneId}
+            onSelectHuluScene={(id) => {
+              setSelectedHuluSceneId(id);
+              setSelectedHuluHotspotId(null);
+            }}
           />
 
-          {/* Bilah Kontrol Sumber, Adegan & Parameter Terkunci */}
-          <div className="bg-slate-900 border-b border-slate-800 px-2.5 sm:px-3 py-1 sm:py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-slate-200 flex-shrink-0">
+          {/* Bilah Kontrol Sumber & Peta Dasar Ringkas */}
+          <div className="bg-slate-900 border-b border-slate-800 px-2.5 sm:px-3 py-1 flex flex-wrap items-center justify-between gap-1.5 text-[11px] sm:text-xs text-slate-200 flex-shrink-0">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <div className="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700">
                 <button
                   type="button"
-                  onClick={() => handleHuluSourceChange('g2')}
+                  disabled={!modeAvailability.huluG2}
+                  title={!modeAvailability.huluG2 ? 'Data tidak tersedia pada instalasi ini' : undefined}
+                  onClick={() => modeAvailability.huluG2 && handleHuluSourceChange('g2')}
                   className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md font-medium transition ${
-                    huluSource === 'g2'
+                    !modeAvailability.huluG2
+                      ? 'text-slate-500 opacity-50 cursor-not-allowed'
+                      : huluSource === 'g2'
                       ? 'bg-sky-700 text-white'
                       : 'text-slate-300 hover:text-white hover:bg-slate-700'
                   }`}
@@ -540,9 +568,13 @@ export const App: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleHuluSourceChange('terkini')}
+                  disabled={!modeAvailability.terkini}
+                  title={!modeAvailability.terkini ? 'Data tidak tersedia pada instalasi ini' : undefined}
+                  onClick={() => modeAvailability.terkini && handleHuluSourceChange('terkini')}
                   className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md font-medium transition ${
-                    huluSource === 'terkini'
+                    !modeAvailability.terkini
+                      ? 'text-slate-500 opacity-50 cursor-not-allowed'
+                      : huluSource === 'terkini'
                       ? 'bg-amber-700 text-white'
                       : 'text-slate-300 hover:text-white hover:bg-slate-700'
                   }`}
@@ -551,38 +583,9 @@ export const App: React.FC = () => {
                   <span className="hidden sm:inline">Terkini (Eksperimental)</span>
                 </button>
               </div>
-              <span className="hidden sm:inline text-slate-400 font-medium">
-                {huluSource === 'terkini' ? 'Adegan Terkini:' : 'Adegan G2 v3:'}
-              </span>
-              <div
-                className={`${
-                  (huluDataset?.scenes?.length ?? 0) <= 1 ? 'hidden sm:flex' : 'flex'
-                } bg-slate-800 rounded-lg p-0.5 border border-slate-700`}
-              >
-                {(huluDataset?.scenes ?? []).map((sc) => (
-                  <button
-                    key={sc.scene_id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedHuluSceneId(sc.scene_id);
-                      setSelectedHuluHotspotId(null);
-                    }}
-                    className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md font-medium transition ${
-                      currentHuluScene?.scene_id === sc.scene_id
-                        ? 'bg-orange-700 text-white'
-                        : 'text-slate-300 hover:text-white hover:bg-slate-700'
-                    }`}
-                  >
-                    {sc.scene_id}
-                  </button>
-                ))}
-              </div>
               {currentHuluScene && (
-                <span className="hidden sm:inline text-[11px] text-slate-300">
-                  Jendela ±{currentHuluScene.metadata.parameter_terkunci.jendela_waktu_jam}j UTC | Sektor ±
-                  {currentHuluScene.metadata.parameter_terkunci.delta_theta_deg}° | Lolos:{' '}
-                  <strong className="text-orange-300">{currentHuluScene.metadata.jumlah_lolos}</strong> dari{' '}
-                  {currentHuluScene.metadata.hotspot_dalam_jendela_12j ?? currentHuluScene.metadata.total_hotspot_masukan} hotspot dalam jendela ±{currentHuluScene.metadata.parameter_terkunci.jendela_waktu_jam} j dari scene
+                <span className="hidden sm:inline text-[11px] text-slate-400 font-mono">
+                  {currentHuluScene.scene_id}
                 </span>
               )}
             </div>
@@ -605,9 +608,12 @@ export const App: React.FC = () => {
                       {huluSource === 'terkini' ? 'Data terkini belum dihasilkan' : 'Gagal memuat data hulu asap'}
                     </p>
                     <p className="text-xs text-slate-300">
-                      {huluSource === 'terkini'
-                        ? 'Jalankan skrip satu-kali `python -m pipeline.jalankan_terkini --wilayah kalteng` untuk menghasilkan /hulu/terkini.json secara lokal.'
-                        : huluError}
+                      {huluError}
+                      {huluSource === 'terkini' && (
+                        <span className="block mt-1 text-slate-400">
+                          Jalankan `python -m pipeline.jalankan_terkini --wilayah kalteng` bila ingin menghasilkan JSON lokal.
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -633,27 +639,41 @@ export const App: React.FC = () => {
               )}
 
               {currentHuluScene && (
-                <div className="hidden sm:block absolute top-3 left-3 z-[1000] max-w-xs bg-slate-900/90 border border-slate-700 rounded-lg p-2.5 text-[11px] text-slate-200 shadow-lg space-y-1">
-                  <div className="font-bold text-orange-300">
-                    {currentHuluScene.metadata.scene_id} ({formatToWIB(currentHuluScene.metadata.waktu_citra_utc)})
-                  </div>
-                  <div>
-                    Sentroid:{' '}
-                    {currentHuluScene.metadata.sentroid_asap
-                      ? `${currentHuluScene.metadata.sentroid_asap.lat}, ${currentHuluScene.metadata.sentroid_asap.lon}`
-                      : '—'}
-                  </div>
-                  <div>
-                    Tepi Hulu:{' '}
-                    {currentHuluScene.metadata.tepi_hulu
-                      ? `${currentHuluScene.metadata.tepi_hulu.lat}, ${currentHuluScene.metadata.tepi_hulu.lon}`
-                      : '—'}
-                  </div>
-                  <div className="text-slate-400 text-[10px] pt-1 border-t border-slate-800">
-                    {huluSource === 'terkini'
-                      ? 'Menampilkan maksimal 30 kandidat teratas (hasil eksperimental satu-kali Otsu B01 + NRT, bukan jaminan penyebab).'
-                      : `Menampilkan maksimal ${huluDataset?.metadata_global?.maks_kandidat_ditampilkan_per_adegan ?? 30} kandidat teratas (data statis G2 v3, tanpa kebenaran dasar sumber).`}
-                  </div>
+                <div className="absolute top-3 left-3 z-[1000] flex flex-col items-start gap-1.5">
+                  <button
+                    type="button"
+                    aria-expanded={isHuluInfoCardOpen}
+                    aria-label="Info adegan dan titik acuan"
+                    onClick={() => setIsHuluInfoCardOpen((v) => !v)}
+                    className="w-7 h-7 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-orange-300 font-bold text-xs shadow-lg flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-sky-400"
+                    title="Tampilkan info koordinat adegan"
+                  >
+                    <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  {isHuluInfoCardOpen && (
+                    <div className="max-w-xs bg-slate-900/95 border border-slate-700 rounded-lg p-2.5 text-[11px] text-slate-200 shadow-lg space-y-1">
+                      <div className="font-bold text-orange-300">
+                        {currentHuluScene.metadata.scene_id} ({formatToWIB(currentHuluScene.metadata.waktu_citra_utc)})
+                      </div>
+                      <div>
+                        Sentroid:{' '}
+                        {currentHuluScene.metadata.sentroid_asap
+                          ? `${currentHuluScene.metadata.sentroid_asap.lat}, ${currentHuluScene.metadata.sentroid_asap.lon}`
+                          : '—'}
+                      </div>
+                      <div>
+                        Tepi Hulu:{' '}
+                        {currentHuluScene.metadata.tepi_hulu
+                          ? `${currentHuluScene.metadata.tepi_hulu.lat}, ${currentHuluScene.metadata.tepi_hulu.lon}`
+                          : '—'}
+                      </div>
+                      <div className="text-slate-400 text-[10px] pt-1 border-t border-slate-800">
+                        {huluSource === 'terkini'
+                          ? 'Menampilkan maksimal 30 kandidat teratas (hasil eksperimental satu-kali Otsu B01 + NRT, bukan jaminan penyebab).'
+                          : `Menampilkan maksimal ${huluDataset?.metadata_global?.maks_kandidat_ditampilkan_per_adegan ?? 30} kandidat teratas (data statis G2 v3, tanpa kebenaran dasar sumber).`}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -694,12 +714,47 @@ export const App: React.FC = () => {
             currentRun={currentModelRun}
           />
 
-          {/* Kartu Metrik IoU(i), IoU(ii), Presisi, Recall, Baseline */}
-          <ModelMetricCards
-            run={currentModelRun}
-            evaluasi={modelBundle?.frame?.evaluasi ?? null}
-            areaKm2={modelBundle?.frame?.area_km2 ?? null}
-          />
+          {/* Baris Ringkas Metrik Model + Rincian Collapsible (tertutup bawaan) */}
+          {(() => {
+            const ev = modelBundle?.frame?.evaluasi ?? null;
+            const iouI = ev?.metrik?.iou_i ?? ev?.iou_i ?? currentModelRun?.evaluasi?.iou_i ?? (currentModelRun as any)?.iou_i ?? null;
+            const iouIi = ev?.metrik?.iou_ii ?? ev?.iou_ii ?? currentModelRun?.evaluasi?.iou_ii ?? (currentModelRun as any)?.iou_ii ?? null;
+            return (
+              <div className="bg-slate-900/95 border-b border-slate-800 px-3 py-1 flex-shrink-0 text-xs text-slate-200">
+                <Collapsible
+                  storageKey="upwind_rincian_model"
+                  defaultOpen={false}
+                  buttonLabel="Rincian"
+                  contentClassName="mt-1.5"
+                  summary={
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                      <span className="font-mono text-purple-300 font-semibold">
+                        {currentModelRun?.run_id ?? 'Indeks model'}
+                      </span>
+                      <span>
+                        IoU (i):{' '}
+                        <strong className="font-mono text-emerald-300">
+                          {typeof iouI === 'number' ? iouI.toFixed(4) : 'tidak tersedia'}
+                        </strong>
+                      </span>
+                      <span>
+                        IoU (ii):{' '}
+                        <strong className="font-mono text-sky-300">
+                          {typeof iouIi === 'number' ? iouIi.toFixed(4) : 'tidak tersedia'}
+                        </strong>
+                      </span>
+                    </div>
+                  }
+                >
+                  <ModelMetricCards
+                    run={currentModelRun}
+                    evaluasi={modelBundle?.frame?.evaluasi ?? null}
+                    areaKm2={modelBundle?.frame?.area_km2 ?? null}
+                  />
+                </Collapsible>
+              </div>
+            );
+          })()}
 
           {/* Area Peta Model (Tinggi tetap responsif pada desktop) */}
           <div className="relative w-full h-[520px] lg:h-[620px] flex-shrink-0 overflow-hidden bg-slate-900 border-b border-slate-800">

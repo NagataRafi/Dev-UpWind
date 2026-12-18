@@ -1,6 +1,7 @@
 import React from 'react';
 import { RankedSource, Hotspot } from '../types';
 import { Compass, Flame, ArrowUpRight, CheckCircle2, ChevronRight, AlertCircle } from 'lucide-react';
+import { formatKepercayaanHotspot, formatPenjelasanDeg, formatRibuanId } from '../utils/formatters';
 
 interface UpwindPanelProps {
   rankedSources: RankedSource[];
@@ -58,7 +59,7 @@ export const UpwindPanel: React.FC<UpwindPanelProps> = ({
         {/* Indikator Jumlah / Toggle Mobile */}
         <div className="flex items-center gap-2">
           <span className="bg-red-600/30 text-red-300 border border-red-500/40 text-[11px] font-bold px-2 py-0.5 rounded-full">
-            {rankedSources.length} Kandidat
+            {formatRibuanId(rankedSources.length)} Kandidat
           </span>
           <span className="md:hidden text-xs text-slate-400 font-medium">
             {isOpenMobile ? 'Tutup ↓' : 'Buka ↑'}
@@ -132,7 +133,7 @@ export const UpwindPanel: React.FC<UpwindPanelProps> = ({
 
                 {/* FR-W6: Penjelasan Satu Kalimat Bahasa Indonesia */}
                 <p className="text-[11px] text-slate-300 leading-relaxed mb-2">
-                  {item.explanation}
+                  {formatPenjelasanDeg(item.explanation)}
                 </p>
 
                 {/* Rincian Faktor Pendukung */}
@@ -160,10 +161,20 @@ export const UpwindPanel: React.FC<UpwindPanelProps> = ({
                     </strong>
                   </div>
                   <div>
-                    Kepercayaan:{' '}
-                    <strong className="text-slate-200">
-                      {hp ? (typeof hp.confidence === 'number' ? `${hp.confidence}%` : hp.confidence) : '—'}
-                    </strong>
+                    {(() => {
+                      const confFmt = formatKepercayaanHotspot(hp?.confidence);
+                      return (
+                        <>
+                          Kepercayaan:{' '}
+                          <strong className="text-slate-200">{confFmt.tampil}</strong>
+                          {confFmt.catatan && (
+                            <span className="block text-[9px] text-slate-400 font-normal">
+                              ({confFmt.catatan})
+                            </span>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
 
