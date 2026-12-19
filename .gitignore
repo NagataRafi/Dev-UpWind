@@ -79,3 +79,6 @@ web/dist/hulu/terkini*.json
 /_ne_coast.geojson
 /_gibs.xml
 docs/fm1/debug_*.png
+
+# Cache build TypeScript (tidak dilacak di git)
+*.tsbuildinfo
