@@ -148,4 +148,4 @@ Apabila merujuk repositori perangkat lunak ini dalam karya ilmiah, gunakan metad
 
 Untuk dataset acuan pra-latih **SmokeViz** (lisensi **CC BY 4.0**, <https://creativecommons.org/licenses/by/4.0/>, [`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md); data dan bobot model tidak disertakan di repositori ini dan dapat diunduh langsung dari <https://noaa-gsl-experimental-pds.s3.amazonaws.com/index.html#SmokeViz/>), sertakan sitasi resmi penulisnya:
 
-> Rey Koki, Michael McCabe, Dhruv Kedar, Josh Myers-Dean, Annabel Wade, Jebb Stewart, Christina Kumler-Bonfanti, Jed Brown (2025). *SmokeViz: A Large-Scale Satellite Dataset for Wildfire Smoke Detection and Segmentation*. NeurIPS 2025. <https://neurips.cc/virtual/2025/poster/121682> (DOI: `[Belum Diverifikasi]`).
+> Rey Koki, Michael McCabe, Dhruv Kedar, Josh Myers-Dean, Annabel Wade, Jebb Stewart, Christina Kumler-Bonfanti, Jed Brown (2025). *SmokeViz: A Large-Scale Satellite Dataset for Wildfire Smoke Detection and Segmentation*. *Advances in Neural Information Processing Systems 38 (NeurIPS 2025)*, hlm. 46368-46401. <https://neurips.cc/virtual/2025/poster/121682> (DOI: <https://doi.org/10.52202/085713-1383>).
