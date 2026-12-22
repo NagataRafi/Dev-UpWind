@@ -23,10 +23,10 @@
 - **Sitasi Resmi Wajib (persis sesuai [`docs/IZIN_SMOKEVIZ.md`](docs/IZIN_SMOKEVIZ.md)):**
   - **Judul:** *SmokeViz: A Large-Scale Satellite Dataset for Wildfire Smoke Detection and Segmentation*
   - **Penulis:** Rey Koki, Michael McCabe, Dhruv Kedar, Josh Myers-Dean, Annabel Wade, Jebb Stewart, Christina Kumler-Bonfanti, Jed Brown
-  - **Venue & Tahun:** NeurIPS 2025 (*published* `2025-09-19`)
+  - **Venue & Tahun:** *Advances in Neural Information Processing Systems 38 (NeurIPS 2025)*, hlm. 46368-46401 (*published* `2025-09-19`)
   - **URL Makalah:** <https://neurips.cc/virtual/2025/poster/121682>
   - **URL Dataset:** <https://noaa-gsl-experimental-pds.s3.amazonaws.com/index.html#SmokeViz/>
-  - **DOI:** `[Belum Diverifikasi]` *(tidak tercantum pada halaman poster NeurIPS yang dibuka)*
+  - **DOI:** <https://doi.org/10.52202/085713-1383>
 
 ---
 

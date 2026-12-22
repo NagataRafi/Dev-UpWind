@@ -33,7 +33,7 @@ cd web && npm install && npm run dev
 
 ## Lisensi & Atribusi
 
-Kode sumber dan dokumentasi buatan proyek ini berlisensi **MIT** ([`LICENSE`](../LICENSE)). Data eksternal tunduk pada ketentuan sumber masing-masing di [`DATA_NOTICE.md`](../DATA_NOTICE.md) dan [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) (Himawari-8/9 JMA/NOAA AWS Open Data, NASA LANCE FIRMS, Open-Meteo **CC BY 4.0**, dan SmokeViz **CC BY 4.0** oleh Koki dkk. NeurIPS 2025, DOI `[Belum Diverifikasi]`).
+Kode sumber dan dokumentasi buatan proyek ini berlisensi **MIT** ([`LICENSE`](../LICENSE)). Data eksternal tunduk pada ketentuan sumber masing-masing di [`DATA_NOTICE.md`](../DATA_NOTICE.md) dan [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) (Himawari-8/9 JMA/NOAA AWS Open Data, NASA LANCE FIRMS, Open-Meteo **CC BY 4.0**, dan SmokeViz **CC BY 4.0** oleh Koki dkk., *Advances in Neural Information Processing Systems 38 (NeurIPS 2025)*, hlm. 46368-46401, DOI <https://doi.org/10.52202/085713-1383>).
 
 ## Pekerjaan Lanjutan
 

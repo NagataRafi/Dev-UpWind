@@ -48,7 +48,7 @@ Mengacu pada [`Tujuan.md`](../Tujuan.md) (arahan `22 Oktober 2026`), proyek **Up
 2. Penambahan **adegan awan terang tanpa asap**, **adjudikasi piksel `ragu`** pada `kalteng_2023-10-02` (`16.453 px`), serta pengumpulan dan **validasi wilayah Riau**.
 3. Pengujian **Skenario B dan C** (memakai bobot pralatih berlisensi CC BY 4.0) pada `dataset_g2_v3` terkoreksi.
 4. **Evaluasi kuantitatif peringkat hulu** memakai kebenaran dasar parut bakar (*burn scars*) dan pembanding baseline sederhana (`eval/eval_hulu_asap.py`).
-5. Penambahan **overlay topeng asap di peta** dasbor (`MapView`), penyiapan **penjadwalan berkala di server** sesuai contoh [`docs/PANDUAN_TERKINI.md`](PANDUAN_TERKINI.md), serta pelengkapan **DOI resmi makalah SmokeViz** (`[Belum Diverifikasi]`).
+5. Penambahan **overlay topeng asap di peta** dasbor (`MapView`), penyiapan **penjadwalan berkala di server** sesuai contoh [`docs/PANDUAN_TERKINI.md`](PANDUAN_TERKINI.md), serta pelengkapan **DOI resmi makalah SmokeViz** (<https://doi.org/10.52202/085713-1383>).
 
 ---
 

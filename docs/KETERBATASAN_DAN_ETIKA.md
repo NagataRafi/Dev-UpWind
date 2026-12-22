@@ -42,7 +42,7 @@ Penggunaan ulang kode maupun keluaran proyek ini wajib mematuhi ketentuan atribu
 - **Himawari-8/9 AHI:** Data dihasilkan oleh JMA dan diakses via NOAA AWS Open Data (`https://registry.opendata.aws/noaa-himawari/`); citra olahan/resampel **tidak boleh disebut data asli JMA**.
 - **NASA LANCE FIRMS:** Sertakan pengakuan resmi *NASA LANCE FIRMS / ESDIS* (`https://earthdata.nasa.gov/firms`); ketahui bahwa `VIIRS_SNPP_NRT` telah dihentikan per `2026-11-02 13:00 UTC` sehingga data terkini memakai `VIIRS_NOAA20_NRT` dan `VIIRS_NOAA21_NRT`.
 - **Open-Meteo:** Berlisensi **CC BY 4.0** dengan atribusi `Weather data by Open-Meteo.com`.
-- **SmokeViz:** Berlisensi **CC BY 4.0** ([`docs/IZIN_SMOKEVIZ.md`](IZIN_SMOKEVIZ.md)) dengan atribusi penuh dan sitasi makalah **Koki et al. (NeurIPS 2025, DOI: `[Belum Diverifikasi]`)**; repositori ini tidak mendistribusikan data mentah SmokeViz.
+- **SmokeViz:** Berlisensi **CC BY 4.0** ([`docs/IZIN_SMOKEVIZ.md`](IZIN_SMOKEVIZ.md)) dengan atribusi penuh dan sitasi makalah **Koki et al. (*Advances in Neural Information Processing Systems 38 (NeurIPS 2025)*, hlm. 46368-46401, DOI: <https://doi.org/10.52202/085713-1383>)**; repositori ini tidak mendistribusikan data mentah SmokeViz.
 - **Privasi & Rahasia:** Versi ini **tidak mengumpulkan data pribadi relawan atau warga**. Kunci API (`FIRMS_MAP_KEY`) harus disediakan pengguna lewat variabel lingkungan lokal dan dilarang keras dimasukkan ke komit Git atau log publik.
 
 ---
