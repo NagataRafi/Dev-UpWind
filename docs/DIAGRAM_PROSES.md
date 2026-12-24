@@ -42,9 +42,9 @@ flowchart TD
   H2 --> API24
   M3 --> H3["Peringkat titik panas hulu asap"]:::jalan
   H3 --> W["Dashboard relawan"]:::jalan
-  H1 --> K1["Indeks kerawanan api: aturan dan CLI"]:::jalan
+  H1 --> K1["Indeks kerawanan api: aturan dan CLI"]:::selesai
   H2 --> K1
-  K1 --> K2["Backtest kerawanan ERA5 vs FIRMS"]:::blokir
+  K1 --> K2["Backtest kerawanan ERA5 vs FIRMS"]:::selesai
   K1 --> W
   classDef selesai fill:#2e7d32,color:#fff
   classDef jalan fill:#f9a825,color:#000
@@ -63,7 +63,7 @@ flowchart TD
 | `belum` | Abu-abu (`#9e9e9e`) | Pekerjaan belum dimulai, menunggu prasyarat alur hulu atau keputusan pemilik proyek. |
 | `blokir` | Merah (`#c62828`) | Pekerjaan terhenti akibat kendala teknis kritis, dependensi yang tidak tersedia, atau menunggu keputusan gerbang. |
 
-Terakhir diperbarui: 2026-12-23 19:14 WIB | commit 4c129bb
+Terakhir diperbarui: 2026-12-24 12:11 WIB | commit c68a679
 
 ---
 
@@ -159,8 +159,8 @@ Evaluasi *zero-shot* model `smp.Unet` (`efficientnet-b4`, 4 kelas, pralatih Smok
 ### EG2: Evaluasi eksternal Skenario A di G2 (`selesai`)
 Mode latih seluruh 18 *patch* Gelombang 1 (300 langkah, 3 *seed*) dan evaluasi eksternal pada `dataset_g2_v3` ditambahkan pada `pilot/latih.py` dan `pilot/eval_eksternal_g2_kaggle.ipynb`, lalu hasil eksekusi Kaggle pengguna didokumentasikan secara jujur pada `docs/laporan/2026-12-15_hasil-eksternal-g2.md` (rata-rata 2 positif IoU ≤ 0,12 untuk A, Otsu B01, dan C2; positif palsu 20–30% pada `kalteng_2019-10-18`).
 
-### K1: Indeks kerawanan api: aturan dan CLI (`jalan`)
-Konfigurasi tunggal `config/kerawanan.json` (grid `0,25°` selaras `BBOX_AREAS`, `633` sel, bobot sama rata, normalisasi `p01`–`p99`, `cdd_maks_hari=14`, model operasional terkunci `ecmwf_ifs`, sensor tunggal `VIIRS_NOAA20_SP/NRT`), modul inti [`pipeline/kerawanan.py`](../pipeline/kerawanan.py), CLI satu-kali [`pipeline/jalankan_kerawanan.py`](../pipeline/jalankan_kerawanan.py), dan 10 tes *offline* [`eval/test_kerawanan.py`](../eval/test_kerawanan.py) telah selesai dan lulus. Status `jalan` karena penguncian parameter `normalisasi.parameter` dan `kelas.ambang` menunggu unduhan ERA5 CDS.
+### K1: Indeks kerawanan api: aturan dan CLI (`selesai`)
+Konfigurasi tunggal terkunci `config/kerawanan.json` (SHA-256 `ef9d624002a58c7f529846102cab8e472710ea7ea47ac74e204207d826878d44`; grid `0,25°`, `583` sel darat setelah filter laut `ambang_sm_air_m3m3=0,005`, `cdd_maks_hari=14`, `ecmwf_ifs`, `pemetaan_kuantil_2022_sementara` berpenanda `di_luar_rentang_kalibrasi`, `VIIRS_NOAA20_SP/NRT`), [`pipeline/kerawanan.py`](../pipeline/kerawanan.py), [`pipeline/jalankan_kerawanan.py`](../pipeline/jalankan_kerawanan.py), `10` tes *offline* [`eval/test_kerawanan.py`](../eval/test_kerawanan.py), serta *dry-run* operasional pertama (`riau` `373,4 KB`, `kalteng` `554,0 KB`, `10/583` sel darat null `soil_moisture`) telah selesai dan terverifikasi.
 
-### K2: Backtest kerawanan ERA5 vs FIRMS (`blokir`)
-Modul [`eval/backtest_kerawanan.py`](../eval/backtest_kerawanan.py) telah ditulis dan `data_availability` `VIIRS_NOAA20_SP` (`2018-04-01` s.d. `2026-09-30`) terverifikasi. Berstatus `blokir` karena unduhan Copernicus CDS `reanalysis-era5-single-levels` mengembalikan `HTTP 403: required licences not accepted` sehingga pemilik akun perlu menyetujui lisensi dataset di portal CDS sebelum Langkah 1.0b, `fit-awal`, commit terpisah `docs/protokol_backtest_kerawanan.md`, dan eksekusi periode uji `2023–2025` dapat dijalankan.
+### K2: Backtest kerawanan ERA5 vs FIRMS (`selesai`)
+Protokol pra-registrasi [`docs/protokol_backtest_kerawanan.md`](protokol_backtest_kerawanan.md) di-commit terpisah pada `c68a679`, lalu [`eval/backtest_kerawanan.py`](../eval/backtest_kerawanan.py) dijalankan **tepat sekali** pada `2023–2025` (laporan ringkas di [`docs/laporan/2026-12-24_backtest-kerawanan.md`](laporan/2026-12-24_backtest-kerawanan.md)): lulus kriteria sukses terkunci (f) secara gabungan (`h0..h3` ΔROC `B3−B1` CI 95% `> 0`, ΔPR `> 0`), disertai laporan jujur temuan negatif subkelompok (musim basah & 2024 kalah dari klimatologi `B2`, 2025 melewati nol, dan pemetaan kuantil gabungan `2022` memperburuk diagnostik cuaca *out-of-sample* `2023–2025` pada kotak Riau).

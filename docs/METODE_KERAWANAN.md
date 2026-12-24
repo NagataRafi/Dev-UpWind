@@ -42,21 +42,25 @@ Seluruh ambang, bobot, ukuran grid, jendela hari, ambang hujan berarti, normalis
 ## 5. Sumber Data & Sensor Tunggal
 
 - **Hotspot (riwayat, label, dan operasi):** satu sensor konsisten — **NASA FIRMS NOAA-20 VIIRS** (`VIIRS_NOAA20_SP` terverifikasi `2018-04-01` s.d. `2026-09-30`; `VIIRS_NOAA20_NRT` terverifikasi `2026-10-01` s.d. `2026-12-23`, dicek via `/api/data_availability` pada `2026-12-23`). Penyaring `confidence`: hanya `nominal` dan `high` (membuang `low`). Definisi resmi kategori `confidence` berstatus **[Belum Diverifikasi]** karena halaman dokumentasi Earthdata mengembalikan `HTTP 403` dan halaman deskripsi FIRMS berupa shell JS saat diakses skrip.
-- **Cuaca backtest:** Copernicus CDS ERA5 `reanalysis-era5-single-levels` (0,25°, variabel `total_precipitation`, `2m_temperature`, `volumetric_soil_water_layer_1`).
-- **Cuaca operasi harian:** Open-Meteo Forecast API (`/v1/forecast`, CC BY 4.0) dengan model terkunci **`ecmwf_ifs`** (`past_days=14`, `forecast_days=4`, variabel per jam `precipitation`, `temperature_2m`, `soil_moisture_0_to_7cm`).
+- **Cuaca backtest:** Copernicus CDS ERA5 `reanalysis-era5-single-levels` (0,25°, variabel `total_precipitation`, `2m_temperature`, `volumetric_soil_water_layer_1`). Verifikasi kesetaraan terhadap Open-Meteo Archive (`models=era5`) pada `3` sel darat × `2022-07` (`n = 93` hari-sel): `precip_sum_mm` bias `-0,054 mm` / MAE `0,091 mm` / maks `0,340 mm`; `tmax_c` bias `+0,009 °C` / MAE `0,034 °C` / maks `0,075 °C`; `sm_mean_m3m3` bias `-0,00001` / MAE `0,00004` / maks `0,00012`. *(Catatan pemeriksaan `2018-12` di `riau`: sel pegunungan/lereng `r04_c04` `(0,0; 101,0)` menunjukkan selisih `tmax_c` `+1,07 °C` akibat koreksi elevasi Open-Meteo, dan `40/255` sel laut pada ERA5 memiliki `|swvl1| <= 1,5e-5` sehingga disaring dengan `ambang_sm_air_m3m3 = 0,005`.)*
+- **Cuaca operasi harian:** Open-Meteo Forecast API (`/v1/forecast`, CC BY 4.0) dengan model terkunci **`ecmwf_ifs`** (`past_days=14`, `forecast_days=4`, variabel per jam `precipitation`, `temperature_2m`, `soil_moisture_0_to_7cm`). Uji bias tahun `2022` (`35` sel darat, `ecmwf_ifs` *Historical Forecast API* vs ERA5) mendeteksi bias material pada `hujan_14h_mm`, `soil_moisture_0_7cm_m3m3`, dan `suhu_maks_c` (tidak material pada `precip_sum_mm` harian dan `cdd_hari`). Status kalibrasi saat ini **`pemetaan_kuantil_2022_sementara`** (21 simpul kuantil, **tanpa ekstrapolasi**; nilai di luar rentang 2022 dijepit dan ditandai `di_luar_rentang_kalibrasi`). Karena dipelajari dari tahun `2022` (relatif basah/La Niña), indeks operasional cenderung **meremehkan kekeringan ekstrem** dan **bukan "terkalibrasi penuh"**. Selain itu, dua sel pesisir Riau (`r00_c01` dan `r01_c15`) bernilai `null` pada `soil_moisture_0_to_7cm` di `ecmwf_ifs` (dilaporkan sebagai `tidak_ada_data`, bukan `0`); pada *dry-run* operasional `2026-12-24`, `10/583` sel darat ERA5 (`5` Riau, `5` Kalteng) bernilai `null` pada `soil_moisture` dan `0/583` pada empat komponen lainnya.
 
 ## 6. Hasil Validasi
 
-**Status saat ini:** **Tertahan menunggu persetujuan lisensi dataset ERA5 di portal Copernicus CDS** oleh pemilik akun (`HTTP 403: required licences not accepted` pada `reanalysis-era5-single-levels`). Langkah `cek-cds-vs-om`, `cek-bias-2022` (kalibrasi operasional 2022), `fit-awal`, penguncian SHA-256 di `docs/protokol_backtest_kerawanan.md`, dan eksekusi tunggal periode uji `2023–2025` belum dijalankan.
+Backtest terkunci (`docs/protokol_backtest_kerawanan.md`, commit `c68a679`, SHA-256 `ef9d624002a58c7f529846102cab8e472710ea7ea47ac74e204207d826878d44`) telah dijalankan **tepat sekali** pada `2023–2025` (`583` sel darat di dua kotak wilayah, ERA5 murni):
+- **Kriteria sukses terkunci (`f`): LULUS** pada gabungan dua kotak wilayah (`h0..h3` ROC-AUC `B3 = 0,8531..0,8558` vs `B1 = 0,8185..0,8381`, seluruh CI 95% `> 0`; PR-AUC `B3 = 0,2552..0,2563` vs `B1 = 0,1851..0,2089`, seluruh CI 95% `> 0`; dan unggul atas klimatologi `B2` gabungan).
+- **Temuan negatif yang wajib dicatat:** pada musim basah (`Nov–Mei`), `B3` **kalah tajam** dari klimatologi `B2` (PR `-0,0647`, CI 95% `[-0,0830; -0,0462]`); pada tahun `2024`, `B3` kalah PR-AUC dari `B2` (`-0,0366`, `[-0,0896; -0,0013]`); pada `2025`, selisih `B3 - B1` melewati nol; pada Riau, `ΔPR (B3 - B2)` melewati nol di semua horizon; dan ablasi `tanpa_kekeringan_tanah` (`0,8666 / 0,2714`) lebih tinggi dari `B3` penuh.
+- **Diagnostik cuaca *out-of-sample* pasca-uji (`2023–2025`, tanpa hotspot):** pemetaan kuantil gabungan `2022` memangkas bias di Kalteng, **tetapi memburukkan ketiga variabel di kotak Riau** (terutama `soil_moisture`: KS `0,0891 → 0,1947`). Pemetaan tidak di-refit otomatis.
+- Rincian lengkap ada di `docs/laporan/2026-12-24_backtest-kerawanan.md` (dan JSON mentah lokal di `D:\upwind_data\laporan_lokal\kerawanan\`).
 
 ## 7. Keterbatasan Utama
 
 1. Belum menggunakan peta kedalaman/batas lahan gambut, tutupan lahan, tinggi muka air tanah, maupun jarak ke aktivitas manusia/jalan/kanal.
 2. Label hotspot terbatas lintasan satelit polar dan dapat terhalang awan atau asap tebal; `>= 1` hotspot tidak mengukur luas terbakar.
-3. Backtest menggunakan reanalisis ERA5 (bukan prakiraan berjarak waktu `t+1..t+3`), sehingga metriknya optimistis untuk operasi nyata.
+3. Backtest menggunakan reanalisis ERA5 (bukan prakiraan berjarak waktu `t+1..t+3`), sehingga metriknya optimistis untuk operasi nyata; horizon `h = 0..3` pada backtest hanya mengukur kebasian riwayat hotspot.
 4. Evaluasi bersifat kotak wilayah (`BBOX_AREAS`), bukan batas administrasi provinsi.
-5. Status kalibrasi sumber operasional (`ecmwf_ifs`) terhadap ERA5 **belum selesai dikaji** (menunggu langkah 1.0b pada data CDS 2022).
-6. Indeks bukan probabilitas kejadian api dan bukan peringatan dini resmi.
+5. Sumber operasional memakai **`pemetaan_kuantil_2022_sementara`** (bukan "terkalibrasi penuh"); diagnostik *out-of-sample* `2023–2025` menunjukkan pemetaan gabungan `2022` memperburuk distribusi cuaca pada kotak Riau dan cenderung meremehkan kekeringan ekstrem di luar rentang `2022`.
+6. Indeks bukan probabilitas kejadian api (*precision* kelas `tinggi` hanya `7,4%–14,1%` pada periode uji) dan bukan peringatan dini resmi.
 
 ## 8. Penelitian Terkait
 
