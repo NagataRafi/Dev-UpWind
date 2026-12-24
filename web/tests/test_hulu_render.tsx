@@ -9,6 +9,10 @@ import { Header } from '../src/components/Header';
 import { Collapsible } from '../src/components/Collapsible';
 import { ModelMetricCards } from '../src/components/ModelMetricCards';
 import {
+  KerawananLayerControl,
+  buildKerawananPopupHtml
+} from '../src/components/KerawananLayerControl';
+import {
   hitungBalikTeksPanahDeg,
   formatKepercayaanHotspot,
   formatPenjelasanDeg
@@ -16,12 +20,22 @@ import {
 import {
   resolveInitialRoute,
   fetchHuluTerkiniDatasetForRegion,
+  fetchKerawananDatasetForRegion,
+  isKerawananDataStale,
+  isValidKerawananDataset,
   cekKetidakcocokanWilayahTerkini,
   fetchJsonFriendly,
   probeTerkiniDataset,
   FRIENDLY_DATA_UNAVAILABLE_PREFIX
 } from '../src/api';
-import type { HuluSceneData, HuluDataset, Hotspot, RankedSource } from '../src/types';
+import type {
+  HuluSceneData,
+  HuluDataset,
+  Hotspot,
+  RankedSource,
+  KerawananDataset,
+  KerawananCell
+} from '../src/types';
 
 const sampleHotspot: Hotspot = {
   id: 'hp_kalteng_2019-09-24_04580',
@@ -452,8 +466,214 @@ const sampleTerkiniDataset: HuluDataset = {
   assert.equal(resPerWilayah.fetchedPath, '/hulu/terkini_kalteng.json');
   assert.equal(cekKetidakcocokanWilayahTerkini(resPerWilayah.dataset, 'kalteng'), null);
 
+  // 7. Indeks Kerawanan Api (eksperimental): panel tertutup & default mati, legenda, horizon, chip usang, popup, error ramah
+  const sampleOkCell: KerawananCell = {
+    cell_id: 'r05_c08',
+    lat: -2.0,
+    lon: 113.5,
+    status: 'ok',
+    komponen_mentah: {
+      hujan_14h_mm: 42.5,
+      cdd_hari: 4,
+      soil_moisture_0_7cm_m3m3: 0.2145,
+      suhu_maks_c: 33.42,
+      hotspot_30h_3x3: 12
+    },
+    komponen_norm: {
+      defisit_hujan: 0.875,
+      cdd: 0.571,
+      kekeringan_tanah: 0.643,
+      suhu_maks: 0.861,
+      riwayat_hotspot: 0.371
+    },
+    indeks: 0.6642,
+    kelas: 'tinggi',
+    di_luar_rentang_kalibrasi: ['soil_moisture_0_7cm_m3m3']
+  };
+  const sampleNoDataCell: KerawananCell = {
+    cell_id: 'r00_c01',
+    lat: -1.0,
+    lon: 100.25,
+    status: 'tidak_ada_data',
+    komponen_mentah: {
+      hujan_14h_mm: 310.2,
+      cdd_hari: 0,
+      soil_moisture_0_7cm_m3m3: null,
+      suhu_maks_c: 29.1,
+      hotspot_30h_3x3: 0
+    },
+    komponen_norm: {
+      defisit_hujan: 0.0,
+      cdd: 0.0,
+      kekeringan_tanah: null,
+      suhu_maks: 0.367,
+      riwayat_hotspot: 0.0
+    },
+    indeks: null,
+    kelas: null,
+    di_luar_rentang_kalibrasi: []
+  };
+  const sampleKerawanan: KerawananDataset = {
+    schema_version: 'kerawanan_v1',
+    config_version: '1.0.0',
+    config_sha256: 'ef9d624002a58c7f529846102cab8e472710ea7ea47ac74e204207d826878d44',
+    label: 'EKSPERIMENTAL',
+    is_probability: false,
+    is_official_warning: false,
+    is_mock: false,
+    region_id: 'kalteng',
+    label_wilayah: 'Kotak wilayah Kalimantan Tengah',
+    bbox: [109.875, -4.125, 115.125, 0.375],
+    grid: { resolusi_deg: 0.25, n_lat: 18, n_lon: 21 },
+    waktu_terbit_utc: '2026-12-24T00:00:00Z',
+    waktu_ambil_data_utc: '2026-12-24T01:57:17Z',
+    sumber: {
+      cuaca_masa_lalu: 'Open-Meteo Forecast past_days=14 (model=ecmwf_ifs, CC BY 4.0)',
+      cuaca_prakiraan: 'Open-Meteo Forecast forecast_days=4 (model=ecmwf_ifs, CC BY 4.0)',
+      hotspot: 'NASA FIRMS VIIRS_NOAA20_NRT (confidence: nominal,high)'
+    },
+    model_operasional: 'ecmwf_ifs',
+    status_kalibrasi_operasional: 'pemetaan_kuantil_2022_sementara',
+    ringkasan_di_luar_rentang_kalibrasi: {
+      per_komponen_sel_hari: { soil_moisture_0_7cm_m3m3: 24 },
+      total_sel_horizon_terjepit: 24
+    },
+    ambang_kelas: { sedang_min: 0.352676, tinggi_min: 0.440945 },
+    ambang_data_usang_jam: 36,
+    status: 'ok',
+    catatan_kelengkapan: [],
+    horizons: [
+      { horizon_hari: 0, tanggal_target_utc: '2026-12-24', sel: [sampleOkCell] },
+      { horizon_hari: 1, tanggal_target_utc: '2026-12-25', sel: [sampleOkCell] },
+      { horizon_hari: 2, tanggal_target_utc: '2026-12-26', sel: [sampleOkCell, sampleNoDataCell] },
+      { horizon_hari: 3, tanggal_target_utc: '2026-12-27', sel: [sampleOkCell] }
+    ]
+  };
+
+  assert.equal(isValidKerawananDataset(sampleKerawanan), true);
+  assert.equal(isValidKerawananDataset({ schema_version: 'salah' }), false);
+
+  // Chip data usang memakai ambang_data_usang_jam (36 jam)
+  const freshMs = Date.parse('2026-12-24T12:00:00Z');
+  const staleMs = Date.parse('2026-12-25T16:00:00Z'); // ~38 jam > 36 jam
+  assert.equal(isKerawananDataStale(sampleKerawanan, freshMs).stale, false);
+  assert.equal(isKerawananDataStale(sampleKerawanan, staleMs).stale, true);
+
+  // (a) Tertutup bawaan & default mati + chip Data usang tetap tampak saat tertutup
+  const htmlKerClosedStale = renderToStaticMarkup(
+    <KerawananLayerControl
+      dataset={sampleKerawanan}
+      loading={false}
+      error={null}
+      enabled={false}
+      onToggleEnabled={() => {}}
+      horizon={0}
+      onChangeHorizon={() => {}}
+      nowUtcMs={staleMs}
+    />
+  );
+  assert.ok(htmlKerClosedStale.includes('Indeks Kerawanan (eksperimental)'));
+  assert.ok(htmlKerClosedStale.includes('aria-expanded="false"'));
+  assert.ok(htmlKerClosedStale.includes('Data usang'));
+  assert.ok(!htmlKerClosedStale.includes('Aktif ·'));
+
+  // (b) Terbuka: toggle mati (unchecked), horizon Hari ini/+1/+2/+3, legenda tidak ada data berpola arsir, disclaimer
+  const htmlKerOpen = renderToStaticMarkup(
+    <KerawananLayerControl
+      dataset={sampleKerawanan}
+      loading={false}
+      error={null}
+      enabled={false}
+      onToggleEnabled={() => {}}
+      horizon={2}
+      onChangeHorizon={() => {}}
+      nowUtcMs={freshMs}
+      controlledOpen={true}
+    />
+  );
+  assert.ok(htmlKerOpen.includes('type="checkbox"'));
+  assert.ok(!htmlKerOpen.includes('checked=""'));
+  assert.ok(htmlKerOpen.includes('Hari ini'));
+  assert.ok(htmlKerOpen.includes('>+1<'));
+  assert.ok(htmlKerOpen.includes('>+2<'));
+  assert.ok(htmlKerOpen.includes('>+3<'));
+  assert.ok(htmlKerOpen.includes('kerawanan-no-data-swatch'));
+  assert.ok(htmlKerOpen.includes('Tidak ada data'));
+  assert.ok(htmlKerOpen.includes('24 sel-horizon terjepit'));
+  assert.ok(htmlKerOpen.includes('BUKAN probabilitas kebakaran dan BUKAN peringatan resmi'));
+  assert.ok(htmlKerOpen.includes('BMKG dan SiPongi+'));
+  assert.ok(htmlKerOpen.includes('kurang andal pada musim basah (Nov–Mei)'));
+  assert.ok(htmlKerOpen.includes('kalibrasi cuaca operasional lebih lemah di kotak Riau'));
+
+  // (c) Nonaktif bila data tidak ada / error
+  const htmlKerDisabled = renderToStaticMarkup(
+    <KerawananLayerControl
+      dataset={null}
+      loading={false}
+      error="Data untuk tampilan ini tidak tersedia pada instalasi ini (/hulu/kerawanan_kalteng.json)"
+      enabled={false}
+      onToggleEnabled={() => {}}
+      horizon={0}
+      onChangeHorizon={() => {}}
+      controlledOpen={true}
+    />
+  );
+  assert.ok(htmlKerDisabled.includes('disabled=""'));
+  assert.ok(htmlKerDisabled.includes('Nonaktif'));
+  assert.ok(htmlKerDisabled.includes('/hulu/kerawanan_kalteng.json'));
+
+  // (d) Popup sel valid & sel tidak ada data
+  const popupOk = buildKerawananPopupHtml(sampleOkCell, sampleKerawanan, sampleKerawanan.horizons[2]);
+  assert.ok(popupOk.includes('Indeks Kerawanan (eksperimental)'));
+  assert.ok(popupOk.includes('r05_c08'));
+  assert.ok(popupOk.includes('0.6642'));
+  assert.ok(popupOk.includes('Tinggi'));
+  assert.ok(popupOk.includes('42.5 mm'));
+  assert.ok(popupOk.includes('0.875'));
+  assert.ok(popupOk.includes('0.2145 m³/m³'));
+  assert.ok(popupOk.includes('0.643'));
+  assert.ok(popupOk.includes('33.42 °C'));
+  assert.ok(popupOk.includes('12 titik'));
+  assert.ok(popupOk.includes('Di luar rentang kalibrasi 2022'));
+  assert.ok(popupOk.includes('24/12/2026 08:57 WIB'));
+  assert.ok(popupOk.includes('kurang andal pada musim basah (Nov–Mei)'));
+  assert.ok(popupOk.includes('kalibrasi cuaca operasional lebih lemah di kotak Riau'));
+  assert.ok(popupOk.includes('BUKAN probabilitas kebakaran dan BUKAN peringatan resmi (rujuk BMKG dan SiPongi+).'));
+
+  const popupNoData = buildKerawananPopupHtml(
+    sampleNoDataCell,
+    sampleKerawanan,
+    sampleKerawanan.horizons[2]
+  );
+  assert.ok(popupNoData.includes('Tidak ada data (bukan nol)'));
+  assert.ok(popupNoData.includes('tidak ada data'));
+  assert.ok(!popupNoData.includes('0.0000'));
+
+  // (e) fetchKerawananDatasetForRegion menolak HTML fallback secara ramah
+  const origErr2 = console.error;
+  console.error = () => {};
+  try {
+    await assert.rejects(
+      () =>
+        fetchKerawananDatasetForRegion('riau', (async () =>
+          new Response('<!doctype html><html></html>', {
+            status: 200,
+            headers: { 'content-type': 'text/html' }
+          })) as any),
+      (err: Error) =>
+        err.message.includes(FRIENDLY_DATA_UNAVAILABLE_PREFIX) &&
+        err.message.includes('/hulu/kerawanan_riau.json') &&
+        !err.message.includes('Unexpected token')
+    );
+  } finally {
+    console.error = origErr2;
+  }
+
+  // (f) FooterBar terbuka tetap memuat Open-Meteo & NASA FIRMS & menyebut Indeks Kerawanan
+  assert.ok(htmlFooterOpen.includes('Indeks Kerawanan Api (eksperimental)'));
+
   console.log(
-    'WEB_HULU_RENDER_TESTS_PASSED: 24 assertions groups (Collapsible + chips + error + routing + formatters) OK'
+    'WEB_HULU_RENDER_TESTS_PASSED: 30 assertions groups (Collapsible + chips + error + routing + formatters + kerawanan) OK'
   );
 })().catch((err) => {
   console.error(err);

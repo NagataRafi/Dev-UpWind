@@ -1,8 +1,46 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
-import { FrameBundle, LayerVisibility, RegionId, Hotspot } from '../types';
+import { FrameBundle, LayerVisibility, RegionId, KerawananDataset } from '../types';
 import { formatToWIB } from '../api';
 import { formatKepercayaanHotspot, hitungBalikTeksPanahDeg } from '../utils/formatters';
+import { KERAWANAN_COLORS, buildKerawananPopupHtml } from './KerawananLayerControl';
+
+function ensureKerawananHatchPattern(svgEl: SVGSVGElement | null): void {
+  if (!svgEl) return;
+  const patternId = 'kerawanan-nodata-hatch';
+  if (svgEl.querySelector(`#${patternId}`)) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  let defs = svgEl.querySelector('defs');
+  if (!defs) {
+    defs = document.createElementNS(ns, 'defs');
+    svgEl.insertBefore(defs, svgEl.firstChild);
+  }
+  const pattern = document.createElementNS(ns, 'pattern');
+  pattern.setAttribute('id', patternId);
+  pattern.setAttribute('width', '8');
+  pattern.setAttribute('height', '8');
+  pattern.setAttribute('patternUnits', 'userSpaceOnUse');
+  pattern.setAttribute('patternTransform', 'rotate(45)');
+
+  const bg = document.createElementNS(ns, 'rect');
+  bg.setAttribute('width', '8');
+  bg.setAttribute('height', '8');
+  bg.setAttribute('fill', '#334155');
+  bg.setAttribute('fill-opacity', '0.52');
+  pattern.appendChild(bg);
+
+  const stripe = document.createElementNS(ns, 'line');
+  stripe.setAttribute('x1', '0');
+  stripe.setAttribute('y1', '0');
+  stripe.setAttribute('x2', '0');
+  stripe.setAttribute('y2', '8');
+  stripe.setAttribute('stroke', '#cbd5e1');
+  stripe.setAttribute('stroke-width', '2.5');
+  stripe.setAttribute('stroke-opacity', '0.78');
+  pattern.appendChild(stripe);
+
+  defs.appendChild(pattern);
+}
 
 interface MapViewProps {
   regionId: RegionId;
@@ -11,6 +49,9 @@ interface MapViewProps {
   selectedHotspotId: string | null;
   onSelectHotspot: (id: string | null) => void;
   hideBasemap: boolean;
+  kerawananDataset?: KerawananDataset | null;
+  kerawananEnabled?: boolean;
+  kerawananHorizon?: number;
 }
 
 export const MapView: React.FC<MapViewProps> = ({
@@ -19,13 +60,17 @@ export const MapView: React.FC<MapViewProps> = ({
   layers,
   selectedHotspotId,
   onSelectHotspot,
-  hideBasemap
+  hideBasemap,
+  kerawananDataset = null,
+  kerawananEnabled = false,
+  kerawananHorizon = 0
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
 
   // Layer groups
+  const kerawananLayerGroupRef = useRef<L.LayerGroup | null>(null);
   const maskLayerRef = useRef<L.ImageOverlay | null>(null);
   const probLayerRef = useRef<L.ImageOverlay | null>(null);
   const uncLayerRef = useRef<L.ImageOverlay | null>(null);
@@ -64,7 +109,8 @@ export const MapView: React.FC<MapViewProps> = ({
     // Zoom control di kanan bawah agar nyaman di mobile
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    // Inisialisasi layer groups
+    // Inisialisasi layer groups (kerawanan di bawah hotspot/angin agar titik panas tetap mudah diklik)
+    kerawananLayerGroupRef.current = L.layerGroup().addTo(map);
     hotspotsLayerGroupRef.current = L.layerGroup().addTo(map);
     windLayerGroupRef.current = L.layerGroup().addTo(map);
     motionArrowGroupRef.current = L.layerGroup().addTo(map);
@@ -267,6 +313,63 @@ export const MapView: React.FC<MapViewProps> = ({
       }
     }
   }, [bundle, layers, regionId]);
+
+  // Lapisan Indeks Kerawanan Api (eksperimental; default mati, terpisah dari bundle utama)
+  useEffect(() => {
+    const group = kerawananLayerGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+    if (!kerawananEnabled || !kerawananDataset) return;
+
+    const horizonObj =
+      kerawananDataset.horizons.find((h) => h.horizon_hari === kerawananHorizon) ??
+      kerawananDataset.horizons[0];
+    if (!horizonObj) return;
+
+    const half = kerawananDataset.grid.resolusi_deg / 2;
+    let firstNoDataPath: SVGPathElement | null = null;
+
+    horizonObj.sel.forEach((cell) => {
+      const bounds: L.LatLngBoundsExpression = [
+        [cell.lat - half, cell.lon - half],
+        [cell.lat + half, cell.lon + half]
+      ];
+      const isOk = cell.status === 'ok' && cell.kelas !== null;
+      const palette = isOk && cell.kelas ? KERAWANAN_COLORS[cell.kelas] : KERAWANAN_COLORS.tidak_ada_data;
+
+      const rect = L.rectangle(bounds, {
+        color: palette.stroke,
+        weight: isOk ? 0.6 : 1.1,
+        opacity: isOk ? 0.45 : 0.85,
+        dashArray: isOk ? undefined : '4, 3',
+        fillColor: palette.fill,
+        fillOpacity: isOk ? palette.fillOpacity : 0.65,
+        interactive: true
+      });
+
+      rect.bindPopup(buildKerawananPopupHtml(cell, kerawananDataset, horizonObj), {
+        maxWidth: 310,
+        autoPan: true
+      });
+
+      rect.addTo(group);
+
+      if (!isOk) {
+        const el = rect.getElement() as SVGPathElement | undefined;
+        if (el) {
+          if (!firstNoDataPath) {
+            firstNoDataPath = el;
+          }
+          el.setAttribute('fill', 'url(#kerawanan-nodata-hatch)');
+          el.setAttribute('fill-opacity', '0.9');
+        }
+      }
+    });
+
+    if (firstNoDataPath) {
+      ensureKerawananHatchPattern((firstNoDataPath as SVGPathElement).ownerSVGElement);
+    }
+  }, [kerawananDataset, kerawananEnabled, kerawananHorizon]);
 
   // Penyorotan Marker Titik Panas yang dipilih dari panel FR-W6
   useEffect(() => {

@@ -295,3 +295,85 @@ export interface HuluDataset {
   };
   scenes: HuluSceneData[];
 }
+
+// ----------------------------------------------------
+// Lapisan Indeks Kerawanan Api (Eksperimental, skema kerawanan_v1)
+// ----------------------------------------------------
+export type KerawananClass = 'rendah' | 'sedang' | 'tinggi';
+
+export interface KerawananKomponenMentah {
+  hujan_14h_mm: number | null;
+  cdd_hari: number | null;
+  soil_moisture_0_7cm_m3m3: number | null;
+  suhu_maks_c: number | null;
+  hotspot_30h_3x3: number | null;
+}
+
+export interface KerawananKomponenNorm {
+  defisit_hujan: number | null;
+  cdd: number | null;
+  kekeringan_tanah: number | null;
+  suhu_maks: number | null;
+  riwayat_hotspot: number | null;
+}
+
+export interface KerawananCell {
+  cell_id: string;
+  lat: number;
+  lon: number;
+  status: 'ok' | 'tidak_ada_data';
+  komponen_mentah: KerawananKomponenMentah;
+  komponen_norm: KerawananKomponenNorm | null;
+  indeks: number | null;
+  kelas: KerawananClass | null;
+  di_luar_rentang_kalibrasi: string[];
+}
+
+export interface KerawananHorizon {
+  horizon_hari: number;
+  tanggal_target_utc: string;
+  sel: KerawananCell[];
+}
+
+export interface KerawananDataset {
+  schema_version: string;
+  config_version: string;
+  config_sha256: string;
+  label: string;
+  is_probability: boolean;
+  is_official_warning: boolean;
+  is_mock: boolean;
+  region_id: RegionId;
+  label_wilayah: string;
+  bbox: [number, number, number, number];
+  grid: {
+    resolusi_deg: number;
+    n_lat: number;
+    n_lon: number;
+  };
+  waktu_terbit_utc: string;
+  waktu_ambil_data_utc: string;
+  sumber: {
+    cuaca_masa_lalu?: string;
+    cuaca_prakiraan?: string;
+    hotspot?: string;
+    [key: string]: string | undefined;
+  };
+  model_operasional?: string;
+  status_kalibrasi_operasional?: string;
+  ringkasan_di_luar_rentang_kalibrasi?: {
+    per_komponen_sel_hari?: Record<string, number>;
+    total_sel_horizon_terjepit?: number;
+  };
+  catatan_kelas?: string;
+  catatan_resolusi_sumber?: string;
+  catatan_data_hilang?: string;
+  ambang_kelas: {
+    sedang_min: number;
+    tinggi_min: number;
+  };
+  ambang_data_usang_jam: number;
+  status: string;
+  catatan_kelengkapan: string[];
+  horizons: KerawananHorizon[];
+}

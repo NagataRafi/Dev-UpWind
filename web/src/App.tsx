@@ -12,7 +12,8 @@ import {
   DashboardMode,
   HuluDataset,
   HuluSceneData,
-  HuluSourceMode
+  HuluSourceMode,
+  KerawananDataset
 } from './types';
 import {
   fetchSystemStatus,
@@ -22,6 +23,7 @@ import {
   fetchModelBundle,
   fetchHuluDataset,
   fetchHuluTerkiniDatasetForRegion,
+  fetchKerawananDatasetForRegion,
   cekKetidakcocokanWilayahTerkini,
   probeModeAvailability,
   ModeAvailabilityFlags,
@@ -43,6 +45,7 @@ import { ModelMetricCards } from './components/ModelMetricCards';
 import { ModelMapView } from './components/ModelMapView';
 import { ModelLayerControl } from './components/ModelLayerControl';
 import { ModelGallery } from './components/ModelGallery';
+import { KerawananLayerControl } from './components/KerawananLayerControl';
 
 export const App: React.FC = () => {
   // Mode dasbor dan ketersediaan berkas indeks tiap mode
@@ -206,6 +209,13 @@ export const App: React.FC = () => {
   const [isHuluMobilePanelOpen, setIsHuluMobilePanelOpen] = useState<boolean>(false);
   const [hideHuluBasemap, setHideHuluBasemap] = useState<boolean>(false);
   const [isHuluInfoCardOpen, setIsHuluInfoCardOpen] = useState<boolean>(false);
+
+  // State untuk Lapisan Indeks Kerawanan Api (eksperimental; DEFAULT MATI)
+  const [kerawananDataset, setKerawananDataset] = useState<KerawananDataset | null>(null);
+  const [kerawananLoading, setKerawananLoading] = useState<boolean>(false);
+  const [kerawananError, setKerawananError] = useState<string | null>(null);
+  const [kerawananEnabled, setKerawananEnabled] = useState<boolean>(false);
+  const [kerawananHorizon, setKerawananHorizon] = useState<number>(0);
 
   const handleToggleCompare = () => {
     setIsCompareMode((prev) => {
@@ -382,6 +392,33 @@ export const App: React.FC = () => {
         setHuluError(err.message);
         setHuluLoading(false);
       });
+  }, [initialRouteChecked, dashboardMode, huluSource, terkiniRegionId]);
+
+  // 6b. Muat Lapisan Indeks Kerawanan Api hanya di mode Hulu Terkini (lapisan tetap default mati)
+  useEffect(() => {
+    if (!initialRouteChecked || dashboardMode !== 'hulu' || huluSource !== 'terkini') {
+      return;
+    }
+    let active = true;
+    setKerawananDataset(null);
+    setKerawananLoading(true);
+    setKerawananError(null);
+    fetchKerawananDatasetForRegion(terkiniRegionId)
+      .then((data) => {
+        if (!active) return;
+        setKerawananDataset(data);
+        setKerawananLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setKerawananDataset(null);
+        setKerawananEnabled(false);
+        setKerawananError(err.message);
+        setKerawananLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [initialRouteChecked, dashboardMode, huluSource, terkiniRegionId]);
 
   const terkiniRegionMismatch = React.useMemo(() => {
@@ -635,6 +672,9 @@ export const App: React.FC = () => {
                   selectedHotspotId={selectedHuluHotspotId}
                   onSelectHotspot={(id) => setSelectedHuluHotspotId(id)}
                   hideBasemap={hideHuluBasemap}
+                  kerawananDataset={huluSource === 'terkini' ? kerawananDataset : null}
+                  kerawananEnabled={huluSource === 'terkini' ? kerawananEnabled : false}
+                  kerawananHorizon={kerawananHorizon}
                 />
               )}
 
@@ -674,6 +714,20 @@ export const App: React.FC = () => {
                       </div>
                     </div>
                   )}
+                </div>
+              )}
+
+              {huluSource === 'terkini' && !huluError && (
+                <div className="absolute top-3 left-12 z-[1000]">
+                  <KerawananLayerControl
+                    dataset={kerawananDataset}
+                    loading={kerawananLoading}
+                    error={kerawananError}
+                    enabled={kerawananEnabled}
+                    onToggleEnabled={setKerawananEnabled}
+                    horizon={kerawananHorizon}
+                    onChangeHorizon={setKerawananHorizon}
+                  />
                 </div>
               )}
 
