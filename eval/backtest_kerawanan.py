@@ -377,6 +377,82 @@ def hitung_episode_independen(
     return {"jumlah_episode": len(episodes), "episode": episodes}
 
 
+def _area_gabung_cds(cfg: Mapping[str, Any]) -> List[float]:
+    ws = list(cfg["grid"]["wilayah"].values())
+    return [
+        max(float(w["lat_max"]) for w in ws),
+        min(float(w["lon_min"]) for w in ws),
+        min(float(w["lat_min"]) for w in ws),
+        max(float(w["lon_max"]) for w in ws),
+    ]
+
+
+def _unduh_cds_gabung(
+    tahun: int,
+    bulan_list: Sequence[int],
+    cfg: Mapping[str, Any],
+    cds_dir: Path,
+) -> Path:
+    import cdsapi  # type: ignore
+
+    cds_dir.mkdir(parents=True, exist_ok=True)
+    tag = f"{min(bulan_list):02d}" if len(bulan_list) == 1 else f"{min(bulan_list):02d}-{max(bulan_list):02d}"
+    out_file = cds_dir / f"era5_gabung_{tahun}_{tag}.nc"
+    if out_file.exists() and out_file.stat().st_size > 0:
+        return out_file
+    req = {
+        "product_type": ["reanalysis"],
+        "variable": list(cfg["api"]["cds_variabel"]),
+        "year": [f"{int(tahun):04d}"],
+        "month": [f"{int(m):02d}" for m in bulan_list],
+        "day": [f"{d:02d}" for d in range(1, 32)],
+        "time": [f"{h:02d}:00" for h in range(24)],
+        "data_format": "netcdf",
+        "download_format": "unarchived",
+        "area": _area_gabung_cds(cfg),
+    }
+    tmp_path = out_file.with_suffix(".part")
+    client = cdsapi.Client()
+    client.retrieve(cfg["api"]["cds_dataset"], req, str(tmp_path))
+    tmp_path.replace(out_file)
+    return out_file
+
+
+def _daftar_file_cds_tersedia(
+    wilayah: str,
+    tahun_list: Sequence[int],
+    bulan_2018: Sequence[int],
+    cds_dir: Path,
+) -> List[Path]:
+    nc_paths: List[Path] = []
+    if bulan_2018:
+        b_tag = f"{min(bulan_2018):02d}"
+        p_gab = cds_dir / f"era5_gabung_2018_{b_tag}.nc"
+        p_wil = cds_dir / f"era5_{wilayah}_2018_{b_tag}.nc"
+        if p_gab.exists():
+            nc_paths.append(p_gab)
+        elif p_wil.exists():
+            nc_paths.append(p_wil)
+        else:
+            raise FileNotFoundError(f"Berkas cache CDS ERA5 belum ada: {p_gab} / {p_wil}")
+    for th in tahun_list:
+        p_yr = cds_dir / f"era5_{wilayah}_{th}_01-12.nc"
+        p_h1 = cds_dir / f"era5_gabung_{th}_01-06.nc"
+        p_h2 = cds_dir / f"era5_gabung_{th}_07-12.nc"
+        if p_h1.exists() and p_h2.exists():
+            nc_paths.extend([p_h1, p_h2])
+        elif p_yr.exists():
+            nc_paths.append(p_yr)
+        else:
+            # Cek apakah potongan bulanan tersedia
+            bulanan = [cds_dir / f"era5_gabung_{th}_{m:02d}.nc" for m in range(1, 13)]
+            if all(p.exists() for p in bulanan):
+                nc_paths.extend(bulanan)
+            else:
+                raise FileNotFoundError(f"Berkas cache CDS ERA5 tahun {th} belum lengkap di {cds_dir}")
+    return nc_paths
+
+
 def _muat_cuaca_dan_hotspot_wilayah(
     wilayah: str,
     tahun_list: Sequence[int],
@@ -388,14 +464,7 @@ def _muat_cuaca_dan_hotspot_wilayah(
 ) -> Tuple[Dict[str, Any], Dict[str, Dict[str, Dict[str, Optional[float]]]], Dict[str, np.ndarray]]:
     grid_info = bangun_grid_sel(cfg, wilayah)
     cds_dir = cache_dir / "cds_era5"
-    nc_paths: List[Path] = []
-    if bulan_2018:
-        nc_paths.append(cds_dir / f"era5_{wilayah}_2018_{min(bulan_2018):02d}.nc")
-    for th in tahun_list:
-        nc_paths.append(cds_dir / f"era5_{wilayah}_{th}_01-12.nc")
-    for p in nc_paths:
-        if not p.exists():
-            raise FileNotFoundError(f"Berkas cache CDS ERA5 belum ada: {p}")
+    nc_paths = _daftar_file_cds_tersedia(wilayah, tahun_list, bulan_2018, cds_dir)
     cuaca_harian = baca_netcdf_cds_ke_harian(nc_paths, grid_info, cfg)
 
     src_hp = cfg["sensor_firms"]["arsip"]
@@ -634,15 +703,24 @@ def _rakit_dataset_fitur_vektor(
 
 
 def mode_unduh_awal(cfg: Mapping[str, Any], cache_dir: Path) -> None:
-    print("[unduh-awal] Mengunduh CDS ERA5 2018-12 dan 2019..2022 untuk riau & kalteng...")
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    cds_dir = cache_dir / "cds_era5"
+    tugas: List[Tuple[int, List[int]]] = [(2018, [12])]
+    for th in range(2019, 2023):
+        tugas.append((th, [1, 2, 3, 4, 5, 6]))
+        tugas.append((th, [7, 8, 9, 10, 11, 12]))
+
+    print(f"[unduh-awal] Mengunduh {len(tugas)} paket CDS ERA5 gabungan (2018-12..2022-12, max_workers=2)...")
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        futs = {ex.submit(_unduh_cds_gabung, th, bln, cfg, cds_dir): (th, bln) for th, bln in tugas}
+        for fut in as_completed(futs):
+            th, bln = futs[fut]
+            p = fut.result()
+            print(f"  OK {p.name} ({p.stat().st_size} B)")
+
+    src = cfg["sensor_firms"]["arsip"]
     for wil in ("riau", "kalteng"):
-        p_warm = unduh_cds_era5_bulanan(wil, 2018, [12], cfg, cache_dir=cache_dir / "cds_era5")
-        print(f"  OK {p_warm.name} ({p_warm.stat().st_size} B)")
-        for th in range(2019, 2023):
-            p_th = unduh_cds_era5_bulanan(wil, th, list(range(1, 13)), cfg, cache_dir=cache_dir / "cds_era5")
-            print(f"  OK {p_th.name} ({p_th.stat().st_size} B)")
-        src = cfg["sensor_firms"]["arsip"]
-        print(f"[unduh-awal] Mengunduh FIRMS {src} 2018-12-01..2022-12-31 untuk {wil}...")
         hps = unduh_firms_rentang_bercache(
             wil,
             cfg["pembagian_periode"]["warmup_mulai"],
@@ -655,15 +733,16 @@ def mode_unduh_awal(cfg: Mapping[str, Any], cache_dir: Path) -> None:
 
 
 def mode_cek_cds_vs_om(cfg: Mapping[str, Any], cache_dir: Path, out_dir: Path) -> Dict[str, Any]:
-    """Verifikasi kesetaraan CDS ERA5 harian UTC vs Open-Meteo Archive (models=era5) pada 3 sel x 1 bulan."""
+    """Verifikasi kesetaraan CDS ERA5 harian UTC vs Open-Meteo Archive (models=era5) pada 3 sel darat x 1 bulan."""
     sampel = [
         ("kalteng", 5, 8),   # darat Kalteng
-        ("kalteng", 10, 12), # tengah Kalteng
-        ("riau", 8, 8),      # tengah Riau
+        ("kalteng", 10, 12), # darat tengah Kalteng
+        ("riau", 8, 8),      # darat Riau
     ]
     start_s, end_s = "2022-07-01", "2022-07-31"
     laporan: Dict[str, Any] = {"periode": f"{start_s}..{end_s}", "sel": [], "ringkasan": {}}
     errs: Dict[str, List[float]] = {"precip_sum_mm": [], "tmax_c": [], "sm_mean_m3m3": []}
+    cds_dir = cache_dir / "cds_era5"
 
     for wil, r, c in sampel:
         gi = bangun_grid_sel(cfg, wil)
@@ -671,10 +750,8 @@ def mode_cek_cds_vs_om(cfg: Mapping[str, Any], cache_dir: Path, out_dir: Path) -
         s_obj = next(s for s in gi["sel"] if s["cell_id"] == cid)
         lat, lon = float(s_obj["lat"]), float(s_obj["lon"])
 
-        nc_fp = cache_dir / "cds_era5" / f"era5_{wil}_2022_01-12.nc"
-        if not nc_fp.exists():
-            nc_fp = cache_dir / "cds_era5" / f"era5_{wil}_2022_07.nc"
-        cds_data = baca_netcdf_cds_ke_harian([nc_fp], gi, cfg)[cid]
+        nc_paths = _daftar_file_cds_tersedia(wil, [2022], [], cds_dir)
+        cds_data = baca_netcdf_cds_ke_harian(nc_paths, gi, cfg)[cid]
 
         om_resp = ambil_open_meteo_hourly_batch(
             coords=[(lat, lon)],
@@ -716,6 +793,7 @@ def mode_cek_cds_vs_om(cfg: Mapping[str, Any], cache_dir: Path, out_dir: Path) -
                 "lon": lon,
                 "om_lat_snapped": om_resp.get("latitude"),
                 "om_lon_snapped": om_resp.get("longitude"),
+                "om_elevation_m": om_resp.get("elevation"),
                 "metrik": per_var,
             }
         )
@@ -746,13 +824,14 @@ def mode_cek_bias_2022(
 ) -> Dict[str, Any]:
     """
     Langkah 1.0b: bandingkan ERA5 (CDS) vs Historical Forecast API (models=ecmwf_ifs)
-    pada <= 40 sel di tahun 2022 (periode awal SAJA). Bila bias material menurut kriteria
+    pada <= 40 sel DARAT di tahun 2022 (periode awal SAJA). Bila bias material menurut kriteria
     terkunci, pelajari pemetaan kuantil 2022 -> simpan ke config/kerawanan.json.
     """
     sampel_def = [("riau", 15), ("kalteng", 20)]  # total 35 sel <= 40
     start_s, end_s = "2022-01-01", "2022-12-31"
     hf_cache_dir = cache_dir / "om_hf_2022"
     hf_cache_dir.mkdir(parents=True, exist_ok=True)
+    cds_dir = cache_dir / "cds_era5"
 
     pairs: Dict[str, Tuple[List[float], List[float], List[str]]] = {
         "hujan_14h_mm": ([], [], []),
@@ -764,12 +843,17 @@ def mode_cek_bias_2022(
 
     for wil, target_n in sampel_def:
         gi = bangun_grid_sel(cfg, wil)
-        nc_fp = cache_dir / "cds_era5" / f"era5_{wil}_2022_01-12.nc"
-        cds_all = baca_netcdf_cds_ke_harian([nc_fp], gi, cfg)
+        nc_paths = _daftar_file_cds_tersedia(wil, [2022], [], cds_dir)
+        cds_all = baca_netcdf_cds_ke_harian(nc_paths, gi, cfg)
 
-        # Pilih target_n sel merata deterministik
-        idxs = np.linspace(0, len(gi["sel"]) - 1, num=target_n, dtype=int)
-        chosen = [gi["sel"][i] for i in idxs]
+        # Pilih target_n sel DARAT (sm_mean_m3m3 valid pada >= 300 hari di 2022)
+        kandidat_darat = [
+            s
+            for s in gi["sel"]
+            if sum(1 for v in cds_all[s["cell_id"]].values() if v.get("sm_mean_m3m3") is not None) >= 300
+        ]
+        idxs = np.linspace(0, len(kandidat_darat) - 1, num=min(target_n, len(kandidat_darat)), dtype=int)
+        chosen = [kandidat_darat[i] for i in idxs]
         n_sel_tot += len(chosen)
 
         cache_fp = hf_cache_dir / f"hf_{wil}_2022_{cfg['api']['model_operasional']}_{target_n}sel.json"
@@ -918,10 +1002,12 @@ def mode_fit_awal(config_path: Path, cfg: Mapping[str, Any], cache_dir: Path) ->
 
     q_low = float(cfg["normalisasi"]["kuantil_bawah"])
     q_high = float(cfg["normalisasi"]["kuantil_atas"])
+    # Hanya sel darat (soil_moisture valid >= ambang_sm_air_m3m3) agar 50 sel laut tidak ikut memengaruhi kuantil p01-p99
+    mask_darat = np.isfinite(ds_raw["raw"]["soil_moisture_0_7cm_m3m3"])
     norm_params: Dict[str, Dict[str, Any]] = {}
     for _, (km, _) in KOMPONEN_MENTAH_MAP.items():
         arr = ds_raw["raw"][km]
-        valid = arr[np.isfinite(arr)]
+        valid = arr[mask_darat & np.isfinite(arr)]
         norm_params[km] = {
             "p_low": round(float(np.quantile(valid, q_low)), 6),
             "p_high": round(float(np.quantile(valid, q_high)), 6),
@@ -973,8 +1059,10 @@ def mode_fit_awal(config_path: Path, cfg: Mapping[str, Any], cache_dir: Path) ->
     ringkasan = {
         "periode_awal": f"{awal_mulai}..{awal_akhir}",
         "n_baris_valid_b3": int(b3_valid.size),
+        "n_baris_darat_sm": int(np.sum(mask_darat)),
         "n_baris_total": int(ds_raw["y"].size),
-        "base_rate_awal": round(float(np.mean(ds_raw["y"])), 6),
+        "base_rate_awal_darat": round(float(np.mean(ds_raw["y"][valid_all])), 6),
+        "base_rate_awal_semua_kotak": round(float(np.mean(ds_raw["y"])), 6),
         "normalisasi_parameter": norm_params,
         "ambang_kelas": ambang_kelas,
         "n_sel_bulan_b2": len(klim_b2),
@@ -985,13 +1073,24 @@ def mode_fit_awal(config_path: Path, cfg: Mapping[str, Any], cache_dir: Path) ->
 
 
 def mode_unduh_uji(config_path: Path, protocol_path: Path, cfg: Mapping[str, Any], cache_dir: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
     sha = verifikasi_kunci_protokol(config_path, protocol_path)
-    print(f"[unduh-uji] Kunci protokol TERVERIFIKASI (SHA-256={sha[:12]}...). Mengunduh data uji 2023..2025...")
+    cds_dir = cache_dir / "cds_era5"
+    tugas: List[Tuple[int, List[int]]] = []
+    for th in range(2023, 2026):
+        tugas.append((th, [1, 2, 3, 4, 5, 6]))
+        tugas.append((th, [7, 8, 9, 10, 11, 12]))
+
+    print(f"[unduh-uji] Kunci protokol TERVERIFIKASI (SHA-256={sha[:12]}...). Mengunduh {len(tugas)} paket CDS uji 2023..2025...")
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        futs = {ex.submit(_unduh_cds_gabung, th, bln, cfg, cds_dir): (th, bln) for th, bln in tugas}
+        for fut in as_completed(futs):
+            p = fut.result()
+            print(f"  OK {p.name} ({p.stat().st_size} B)")
+
+    src = cfg["sensor_firms"]["arsip"]
     for wil in ("riau", "kalteng"):
-        for th in range(2023, 2026):
-            p_th = unduh_cds_era5_bulanan(wil, th, list(range(1, 13)), cfg, cache_dir=cache_dir / "cds_era5")
-            print(f"  OK {p_th.name} ({p_th.stat().st_size} B)")
-        src = cfg["sensor_firms"]["arsip"]
         hps = unduh_firms_rentang_bercache(
             wil,
             cfg["pembagian_periode"]["uji_mulai"],
@@ -1016,6 +1115,7 @@ def _evaluasi_subset(
     tgl = ds["tanggal_target_ord"][mask]
     kls = ds["kelas"][mask]
     s1, s2, s3 = b1[mask], b2[mask], b3[mask]
+    valid_b3 = np.isfinite(s3)
     bs = cfg["bootstrap"]
     if dengan_bootstrap:
         cmp_b3_b1 = bootstrap_metrik_berpasangan(
@@ -1025,13 +1125,13 @@ def _evaluasi_subset(
             tgl, y, s3, s2, seed=int(bs["seed"]), n_iter=int(bs["n_iter"]), panjang_blok_hari=int(bs["panjang_blok_hari"])
         )
         freq_kls = hitung_frekuensi_per_kelas_bootstrap(
-            tgl, y, kls, seed=int(bs["seed"]), n_iter=int(bs["n_iter"]), panjang_blok_hari=int(bs["panjang_blok_hari"])
+            tgl[valid_b3], y[valid_b3], kls[valid_b3], seed=int(bs["seed"]), n_iter=int(bs["n_iter"]), panjang_blok_hari=int(bs["panjang_blok_hari"])
         )
     else:
         cmp_b3_b1 = {
-            "n": int(y.size),
-            "n_pos": int(np.sum(y == 1)),
-            "base_rate": round(float(np.mean(y)), 6) if y.size else None,
+            "n": int(np.sum(valid_b3)),
+            "n_pos": int(np.sum(y[valid_b3] == 1)),
+            "base_rate": round(float(np.mean(y[valid_b3])), 6) if np.any(valid_b3) else None,
             "roc_a": None if hitung_roc_auc(y, s3) is None else round(hitung_roc_auc(y, s3), 6),
             "roc_b": None if hitung_roc_auc(y, s1) is None else round(hitung_roc_auc(y, s1), 6),
             "pr_a": None if hitung_pr_auc(y, s3) is None else round(hitung_pr_auc(y, s3), 6),
@@ -1042,11 +1142,11 @@ def _evaluasi_subset(
             "pr_b": None if hitung_pr_auc(y, s2) is None else round(hitung_pr_auc(y, s2), 6),
         }
         freq_kls = {}
-    pr_kls = hitung_precision_recall_kelas(y, kls)
+    pr_kls = hitung_precision_recall_kelas(y[valid_b3], kls[valid_b3])
     return {
         "n_total": int(y.size),
-        "n_valid_b3": int(np.sum(np.isfinite(s3))),
-        "n_tidak_ada_data": int(np.sum(~np.isfinite(s3))),
+        "n_valid_b3": int(np.sum(valid_b3)),
+        "n_tidak_ada_data": int(np.sum(~valid_b3)),
         "b3_vs_b1": cmp_b3_b1,
         "b3_vs_b2": cmp_b3_b2,
         "precision_recall_kelas": pr_kls,
@@ -1099,15 +1199,14 @@ def mode_uji(
     bulan_kering = set(int(m) for m in cfg["pembagian_periode"]["bulan_musim_kering"])
     is_kering = np.isin(bulan_arr, list(bulan_kering))
 
-    # Episode independen per kotak wilayah (2023-01-01..2025-12-31)
+    # Episode independen per kotak wilayah (2023-01-01..2025-12-31, hanya sel darat yang dievaluasi)
     ep_cfg = cfg["episode"]
     episode_wil: Dict[str, Any] = {}
     for wil in ("riau", "kalteng"):
-        aktif_uji = {
-            tgl: cnt
-            for tgl, cnt in ds["sel_aktif_per_wil_tgl"][wil].items()
-            if uji_mulai <= tgl <= uji_akhir
-        }
+        mw = (h_arr == 0) & (w_arr == wil) & np.isfinite(b3)
+        aktif_uji: Dict[str, int] = {}
+        for ts_d, yv in zip(tgl_str[mw], ds["y"][mw]):
+            aktif_uji[ts_d] = aktif_uji.get(ts_d, 0) + int(yv)
         episode_wil[wil] = hitung_episode_independen(
             aktif_uji,
             min_sel_aktif_harian=int(ep_cfg["min_sel_aktif_harian"]),
@@ -1134,9 +1233,9 @@ def mode_uji(
     per_musim["kering_jun_okt_h0"] = _evaluasi_subset((h_arr == 0) & is_kering, ds, b1, b2, b3, cfg, dengan_bootstrap=True)
     per_musim["basah_nov_mei_h0"] = _evaluasi_subset((h_arr == 0) & (~is_kering), ds, b1, b2, b3, cfg, dengan_bootstrap=True)
 
-    # Ablasi diagnostik pada h=0 (gabungan)
+    # Ablasi diagnostik pada h=0 (gabungan, tepat pada baris valid B3)
     ablasi: Dict[str, Any] = {}
-    m0 = h_arr == 0
+    m0 = (h_arr == 0) & np.isfinite(b3)
     y0 = ds["y"][m0]
     bobot = cfg["bobot"]
     for komp in KOMPONEN_URUTAN:

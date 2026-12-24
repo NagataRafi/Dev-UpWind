@@ -150,13 +150,24 @@ def jalankan_kerawanan(
         status = "data tidak lengkap"
         catatan.append(f"Unduhan FIRMS gagal: {samarkan_kunci(str(exc), kunci_firms)}")
 
-    # Pemetaan kuantil ERA5 -> operasional bila tersedia dari kalibrasi 2022
+    # Pemetaan kuantil ERA5 -> operasional bila tersedia dari kalibrasi sementara 2022
     kal = cfg.get("kalibrasi_operasional") or {}
-    peta_kuantil = kal.get("pemetaan_kuantil") if kal.get("status") == "pemetaan_kuantil_2022" else None
+    status_kal = str(kal.get("status") or "")
+    peta_kuantil = (
+        kal.get("pemetaan_kuantil")
+        if status_kal in ("pemetaan_kuantil_2022", "pemetaan_kuantil_2022_sementara")
+        else None
+    )
     if cfg["normalisasi"].get("parameter") is None:
         status = "data tidak lengkap"
         catatan.append("Parameter normalisasi periode awal belum dikunci di config/kerawanan.json.")
 
+    clamp_per_komp: Dict[str, int] = {
+        "hujan_14h_mm": 0,
+        "soil_moisture_0_7cm_m3m3": 0,
+        "suhu_maks_c": 0,
+    }
+    total_sel_horizon_terjepit = 0
     horizons_data: List[Dict[str, Any]] = []
     for h in cfg["jendela"]["horizon_hari"]:
         baris = hitung_baris_fitur_sel(
@@ -172,6 +183,11 @@ def jalankan_kerawanan(
         for b in baris:
             km = dict(b["komponen_mentah"])
             km.pop("hotspot_30h_log1p", None)
+            dlr = list(b.get("di_luar_rentang_kalibrasi") or [])
+            if dlr:
+                total_sel_horizon_terjepit += 1
+                for k in dlr:
+                    clamp_per_komp[k] = clamp_per_komp.get(k, 0) + 1
             sel_out.append(
                 {
                     "cell_id": b["cell_id"],
@@ -182,6 +198,7 @@ def jalankan_kerawanan(
                     "komponen_norm": b["komponen_norm"],
                     "indeks": b["indeks"],
                     "kelas": b["kelas"],
+                    "di_luar_rentang_kalibrasi": dlr,
                 }
             )
         horizons_data.append(
@@ -197,6 +214,10 @@ def jalankan_kerawanan(
         "cuaca_prakiraan": f"Open-Meteo Forecast forecast_days={cfg['api']['forecast_days_operasional']} (model={cfg['api']['model_operasional']}, CC BY 4.0)",
         "hotspot": sumber_hp_desc,
     }
+    ringkasan_clamp = {
+        "per_komponen_sel_hari": clamp_per_komp,
+        "total_sel_horizon_terjepit": total_sel_horizon_terjepit,
+    }
     payload = bangun_payload_kerawanan_harian(
         wilayah=wilayah,
         grid_info=grid_info,
@@ -208,6 +229,7 @@ def jalankan_kerawanan(
         sumber=sumber,
         status=status,
         catatan_kelengkapan=catatan,
+        ringkasan_di_luar_rentang_kalibrasi=ringkasan_clamp,
     )
 
     out_path = Path(out_path)

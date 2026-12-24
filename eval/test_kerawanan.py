@@ -39,6 +39,7 @@ from pipeline.kerawanan import (
     pelajari_pemetaan_kuantil,
     saring_confidence_viirs,
     terapkan_pemetaan_kuantil,
+    terapkan_pemetaan_kuantil_berpenanda,
     tetapkan_kelas,
 )
 
@@ -232,6 +233,10 @@ def test_agregasi_jam_ke_harian_utc_dan_metrik_analitik():
     h_kurang = agregasi_jam_ke_harian_utc(times, p_kurang, t, s, cfg)
     assert h_kurang["2022-07-01"]["precip_sum_mm"] is None
 
+    # Sel laut (sm < ambang_sm_air_m3m3 = 0.005) -> sm_mean_m3m3 None (bukan 0.0 / kering maksimal)
+    h_laut = agregasi_jam_ke_harian_utc(times, p, t, [0.00001] * 24, cfg)
+    assert h_laut["2022-07-01"]["sm_mean_m3m3"] is None
+
     # ROC-AUC dan PR-AUC eksak
     y = np.array([0, 0, 1, 1])
     sc = np.array([0.1, 0.4, 0.35, 0.8])
@@ -314,6 +319,13 @@ def test_pemetaan_kuantil_dan_bootstrap():
     peta = pelajari_pemetaan_kuantil(np.linspace(0, 10, 50), np.linspace(5, 15, 50), tgls, cfg)
     assert terapkan_pemetaan_kuantil(0.0, peta) == pytest.approx(5.0, abs=0.2)
     assert terapkan_pemetaan_kuantil(10.0, peta) == pytest.approx(15.0, abs=0.2)
+    # Tanpa ekstrapolasi + penanda di_luar_rentang_kalibrasi
+    v_lo, flag_lo = terapkan_pemetaan_kuantil_berpenanda(-5.0, peta)
+    v_hi, flag_hi = terapkan_pemetaan_kuantil_berpenanda(20.0, peta)
+    v_mid, flag_mid = terapkan_pemetaan_kuantil_berpenanda(5.0, peta)
+    assert flag_lo is True and v_lo == pytest.approx(5.0, abs=0.2)
+    assert flag_hi is True and v_hi == pytest.approx(15.0, abs=0.2)
+    assert flag_mid is False and v_mid == pytest.approx(10.0, abs=0.2)
 
     # Bootstrap blok mingguan berpasangan
     rng = np.random.default_rng(7)

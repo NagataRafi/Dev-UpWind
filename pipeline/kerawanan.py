@@ -306,6 +306,7 @@ def agregasi_jam_ke_harian_utc(
     min_p = int(j["min_jam_hujan_valid"])
     min_t = int(j["min_jam_suhu_valid"])
     min_s = int(j["min_jam_soil_moisture_valid"])
+    amb_sm_air = float(cfg.get("ambang_sm_air_m3m3", 0.0))
 
     bucket_p: Dict[str, List[float]] = {}
     bucket_t: Dict[str, List[float]] = {}
@@ -330,10 +331,13 @@ def agregasi_jam_ke_harian_utc(
         lp = bucket_p.get(tgl, [])
         lt = bucket_t.get(tgl, [])
         ls = bucket_s.get(tgl, [])
+        sm_val = float(sum(ls) / len(ls)) if len(ls) >= min_s else None
+        if sm_val is not None and amb_sm_air > 0.0 and sm_val < amb_sm_air:
+            sm_val = None
         out[tgl] = {
             "precip_sum_mm": float(sum(lp)) if len(lp) >= min_p else None,
             "tmax_c": float(max(lt)) if len(lt) >= min_t else None,
-            "sm_mean_m3m3": float(sum(ls) / len(ls)) if len(ls) >= min_s else None,
+            "sm_mean_m3m3": sm_val,
         }
     return out
 
@@ -571,14 +575,28 @@ def pelajari_pemetaan_kuantil(
 
 
 def terapkan_pemetaan_kuantil(nilai: Optional[float], peta: Optional[Mapping[str, Sequence[float]]]) -> Optional[float]:
-    """Menerapkan pemetaan kuantil linier sepotong-sepotong bila tersedia."""
+    """Menerapkan pemetaan kuantil linier sepotong-sepotong tanpa ekstrapolasi (dijepit ke ujung)."""
+    hasil, _ = terapkan_pemetaan_kuantil_berpenanda(nilai, peta)
+    return hasil
+
+
+def terapkan_pemetaan_kuantil_berpenanda(
+    nilai: Optional[float],
+    peta: Optional[Mapping[str, Sequence[float]]],
+) -> Tuple[Optional[float], bool]:
+    """
+    Menerapkan pemetaan kuantil tanpa ekstrapolasi (dijepit ke simpul ujung rentang 2022).
+    Mengembalikan `(nilai_terpeta, di_luar_rentang)`.
+    """
     if nilai is None or not math.isfinite(float(nilai)):
-        return None
+        return None, False
     if not peta:
-        return float(nilai)
+        return float(nilai), False
+    v = float(nilai)
     sx = np.asarray(peta["sumber"], dtype=np.float64)
     ay = np.asarray(peta["acuan"], dtype=np.float64)
-    return float(np.interp(float(nilai), sx, ay))
+    di_luar = bool(v < float(sx[0]) or v > float(sx[-1]))
+    return float(np.interp(v, sx, ay)), di_luar
 
 
 def _csv_firms_ke_list(text: str, source: str) -> List[Dict[str, Any]]:
@@ -927,6 +945,7 @@ def baca_netcdf_cds_ke_harian(
     min_p = int(j["min_jam_hujan_valid"])
     min_t = int(j["min_jam_suhu_valid"])
     min_s = int(j["min_jam_soil_moisture_valid"])
+    amb_sm_air = float(cfg.get("ambang_sm_air_m3m3", 0.0))
 
     semua_tgl = sorted(set(p_cnt) | set(t_cnt) | set(s_cnt))
     hasil: Dict[str, Dict[str, Dict[str, Optional[float]]]] = {s["cell_id"]: {} for s in grid_info["sel"]}
@@ -942,6 +961,8 @@ def baca_netcdf_cds_ke_harian(
             pv = float(ps[r, c]) if (pc is not None and pc[r, c] >= min_p) else None
             tv = float(tx[r, c]) if (tc is not None and tc[r, c] >= min_t and math.isfinite(tx[r, c])) else None
             sv = float(ss[r, c] / sc[r, c]) if (sc is not None and sc[r, c] >= min_s) else None
+            if sv is not None and amb_sm_air > 0.0 and sv < amb_sm_air:
+                sv = None
             hasil[s["cell_id"]][d_str] = {
                 "precip_sum_mm": pv,
                 "tmax_c": tv,
@@ -993,10 +1014,17 @@ def hitung_baris_fitur_sel(
         sm_raw = target_c.get("sm_mean_m3m3")
         tmax_raw = target_c.get("tmax_c")
 
+        di_luar_rentang: List[str] = []
         if peta_kuantil:
-            hujan_14h = terapkan_pemetaan_kuantil(hujan_14h, peta_kuantil.get("hujan_14h_mm"))
-            sm_raw = terapkan_pemetaan_kuantil(sm_raw, peta_kuantil.get("soil_moisture_0_7cm_m3m3"))
-            tmax_raw = terapkan_pemetaan_kuantil(tmax_raw, peta_kuantil.get("suhu_maks_c"))
+            hujan_14h, clamp_h = terapkan_pemetaan_kuantil_berpenanda(hujan_14h, peta_kuantil.get("hujan_14h_mm"))
+            if clamp_h:
+                di_luar_rentang.append("hujan_14h_mm")
+            sm_raw, clamp_s = terapkan_pemetaan_kuantil_berpenanda(sm_raw, peta_kuantil.get("soil_moisture_0_7cm_m3m3"))
+            if clamp_s:
+                di_luar_rentang.append("soil_moisture_0_7cm_m3m3")
+            tmax_raw, clamp_t = terapkan_pemetaan_kuantil_berpenanda(tmax_raw, peta_kuantil.get("suhu_maks_c"))
+            if clamp_t:
+                di_luar_rentang.append("suhu_maks_c")
 
         hp_val = hp_30h_mat[r, c]
         hp_cnt: Optional[int] = None if not math.isfinite(float(hp_val)) else int(round(float(hp_val)))
@@ -1038,6 +1066,7 @@ def hitung_baris_fitur_sel(
             else {k: (None if v is None else round(float(v), 4)) for k, v in komponen_norm.items()},
             "indeks": None if indeks is None else round(float(indeks), 4),
             "kelas": kelas,
+            "di_luar_rentang_kalibrasi": di_luar_rentang,
         }
         if label_src is not None:
             mat_lbl = label_src.get(d_str)
@@ -1060,6 +1089,7 @@ def bangun_payload_kerawanan_harian(
     sumber: Mapping[str, str],
     status: str,
     catatan_kelengkapan: Sequence[str],
+    ringkasan_di_luar_rentang_kalibrasi: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Menyusun JSON berversi `kerawanan_v1` untuk keluaran harian dasbor/CLI."""
     kal = cfg.get("kalibrasi_operasional") or {}
@@ -1084,6 +1114,7 @@ def bangun_payload_kerawanan_harian(
         "sumber": dict(sumber),
         "model_operasional": cfg["api"]["model_operasional"],
         "status_kalibrasi_operasional": kal.get("status", "belum_dikalibrasi"),
+        "ringkasan_di_luar_rentang_kalibrasi": dict(ringkasan_di_luar_rentang_kalibrasi or {}),
         "catatan_kelas": cfg["catatan_kelas_relatif"],
         "catatan_resolusi_sumber": (
             "Nilai Open-Meteo diambil pada titik grid model terdekat dari pusat sel 0,25 deg, "
