@@ -184,16 +184,16 @@ Versi paket diambil dari `web/package-lock.json`; lisensi dibaca langsung dari `
 
 ## j. Open-Meteo (Data API CC BY 4.0 vs Kode Server AGPLv3)
 
-- **Sumber:** <https://open-meteo.com/en/licence> dan <https://open-meteo.com/en/terms> (diakses 2026-11-30)
-- **Lisensi Data API:** Creative Commons Attribution 4.0 International (`CC BY 4.0`) untuk penggunaan non-komersial (<10.000 panggilan/hari, <5.000/jam, <600/menit).
+- **Sumber:** <https://open-meteo.com/en/licence> dan <https://open-meteo.com/en/terms> (diakses 2026-11-30; diverifikasi ulang 2026-12-23)
+- **Lisensi Data API:** Creative Commons Attribution 4.0 International (`CC BY 4.0`) untuk penggunaan non-komersial (<10.000 panggilan/hari, <5.000/jam, <600/menit, 300.000/bulan dari `https://open-meteo.com/en/pricing`, diakses 2026-12-23).
 - **Lisensi Kode Sumber Server:** GNU Affero General Public License v3 (`AGPLv3` or any later version). **Sesuai AGENTS.md Aturan 11, kode sumber server Open-Meteo DILARANG disalin ke repositori ini; proyek hanya memanggil API data publiknya.**
-- **Kutipan atribusi wajib (verbatim dari halaman Licence):**
+- **Kutipan atribusi wajib (verbatim dari halaman Licence, diakses 2026-12-23):**
   > API data are offered under Attribution 4.0 International (CC BY 4.0)
   >
   > You must include a link next to any location Open-Meteo data are displayed, for example:
   > `<a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>`
-- **Sifat penggunaan:** Sumber data vektor angin prakiraan dan arsip ($u, v$ 10 m) untuk rancangan *Smoke-to-Source* (`docs/DESAIN_TITIK_PANAS_HULU.md`, `web/src/components/FooterBar.tsx`).
-- **Status:** **TEVERIFIKASI** (halaman Licence dan Terms dibuka 2026-11-30).
+- **Sifat penggunaan:** Sumber data vektor angin prakiraan dan arsip ($u, v$ 10 m) untuk rancangan *Smoke-to-Source* (`docs/DESAIN_TITIK_PANAS_HULU.md`, `web/src/components/FooterBar.tsx`), serta data cuaca per jam operasional (`precipitation`, `temperature_2m`, `soil_moisture_0_to_7cm`, model terkunci `ecmwf_ifs`) dan verifikasi kesetaraan/bias (`archive-api` `models=era5` dan `historical-forecast-api`) untuk Indeks Kerawanan Api eksperimental (`pipeline/kerawanan.py`, `pipeline/jalankan_kerawanan.py`, `eval/backtest_kerawanan.py`). **Status indikasi perubahan CC BY 4.0:** data per jam diagregasi ke nilai harian UTC (jumlah hujan, suhu maks, rata-rata kelembapan tanah), dipetakan ke grid 0,25°, dan digabung ke indeks aturan 0–1 (bukan data asli Open-Meteo).
+- **Status:** **TERVERIFIKASI** (halaman Licence, Terms, dan Pricing dibuka langsung pada 2026-11-30 dan 2026-12-23).
 
 ---
 

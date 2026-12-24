@@ -1,0 +1,397 @@
+{
+  "schema_version": "kerawanan_v1",
+  "config_version": "1.0.0",
+  "catatan_kelas_relatif": "Kelas rendah/sedang/tinggi ditentukan dari kuantil indeks B3 pada periode awal 2019-2022 (relatif terhadap periode tersebut, bukan risiko absolut dan bukan probabilitas kebakaran).",
+  "grid": {
+    "resolusi_deg": 0.25,
+    "acuan_kotak": "BBOX_AREAS di pipeline/unduh_hotspot_firms.py (bukan batas administrasi provinsi)",
+    "wilayah": {
+      "riau": {
+        "label_tampilan": "Kotak wilayah Riau (mencakup sebagian wilayah tetangga)",
+        "bbox_firms": [
+          100.0,
+          -1.1,
+          104.0,
+          2.5
+        ],
+        "lat_min": -1.0,
+        "lat_max": 2.5,
+        "lon_min": 100.0,
+        "lon_max": 104.0
+      },
+      "kalteng": {
+        "label_tampilan": "Kotak wilayah Kalimantan Tengah (mencakup sebagian wilayah tetangga)",
+        "bbox_firms": [
+          111.0,
+          -3.5,
+          116.0,
+          0.8
+        ],
+        "lat_min": -3.5,
+        "lat_max": 0.75,
+        "lon_min": 111.0,
+        "lon_max": 116.0
+      }
+    }
+  },
+  "jendela": {
+    "hujan_defisit_hari": 14,
+    "cdd_maks_hari": 14,
+    "hotspot_riwayat_hari": 30,
+    "horizon_hari": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "min_jam_hujan_valid": 24,
+    "min_jam_suhu_valid": 18,
+    "min_jam_soil_moisture_valid": 18
+  },
+  "ambang_hujan_berarti_mm": 1.0,
+  "ambang_sm_air_m3m3": 0.005,
+  "sensor_firms": {
+    "arsip": "VIIRS_NOAA20_SP",
+    "operasional": "VIIRS_NOAA20_NRT",
+    "confidence_lolos": [
+      "nominal",
+      "high"
+    ],
+    "status_verifikasi_definisi_confidence": "Belum Diverifikasi (halaman Earthdata HTTP 403; FIRMS_VIIRS_Firehotspots.html berbasis JS)",
+    "min_date_arsip_terverifikasi": "2018-04-01",
+    "max_date_arsip_terverifikasi": "2026-09-30",
+    "min_date_nrt_terverifikasi": "2026-10-01",
+    "max_date_nrt_terverifikasi": "2026-12-23",
+    "tanggal_verifikasi_availability": "2026-12-23"
+  },
+  "pembagian_periode": {
+    "warmup_mulai": "2018-12-01",
+    "warmup_akhir": "2018-12-31",
+    "awal_mulai": "2019-01-01",
+    "awal_akhir": "2022-12-31",
+    "uji_mulai": "2023-01-01",
+    "uji_akhir": "2025-12-31",
+    "bulan_musim_kering": [
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  "bobot": {
+    "defisit_hujan": 0.2,
+    "cdd": 0.2,
+    "kekeringan_tanah": 0.2,
+    "suhu_maks": 0.2,
+    "riwayat_hotspot": 0.2
+  },
+  "normalisasi": {
+    "metode": "p01_p99_clip",
+    "kuantil_bawah": 0.01,
+    "kuantil_atas": 0.99,
+    "cakupan": "gabungan dua kotak wilayah (sel darat, ambang_sm_air_m3m3>=0.005; 50 sel laut dikeluarkan) dan seluruh hari periode awal 2019-2022",
+    "parameter": {
+      "hujan_14h_mm": {
+        "p_low": 7.335939,
+        "p_high": 288.562121,
+        "n_valid": 851580
+      },
+      "cdd_hari": {
+        "p_low": 0.0,
+        "p_high": 7.0,
+        "n_valid": 851580
+      },
+      "soil_moisture_0_7cm_m3m3": {
+        "p_low": 0.018626,
+        "p_high": 0.567654,
+        "n_valid": 851580
+      },
+      "suhu_maks_c": {
+        "p_low": 25.882227,
+        "p_high": 34.639307,
+        "n_valid": 851580
+      },
+      "hotspot_30h_log1p": {
+        "p_low": 0.0,
+        "p_high": 6.903747,
+        "n_valid": 851580
+      }
+    }
+  },
+  "kelas": {
+    "kuantil_sedang": 0.5,
+    "kuantil_tinggi": 0.8,
+    "ambang": {
+      "sedang_min": 0.352676,
+      "tinggi_min": 0.440945
+    }
+  },
+  "kalibrasi_operasional": {
+    "model_operasional": "ecmwf_ifs",
+    "status": "pemetaan_kuantil_2022_sementara",
+    "periode_kalibrasi": "2022-01-01..2022-12-31",
+    "catatan": "Bias material terdeteksi pada tumpang tindih 2022 (ERA5 vs Historical Forecast ecmwf_ifs) untuk hujan_14h_mm, soil_moisture_0_7cm_m3m3, dan suhu_maks_c; pemetaan kuantil sementara tanpa ekstrapolasi dipelajari hanya dari 2022 (tahun relatif basah; bukan terkalibrasi penuh). cdd_hari dan precip_sum harian tidak dipetakan. Backtest tetap memakai ERA5 murni.",
+    "kriteria_bias_material": {
+      "abs_bias_mean_per_std_era5_lebih_dari": 0.25,
+      "ks_stat_lebih_dari": 0.15,
+      "rasio_std_min": 0.8,
+      "rasio_std_maks": 1.25
+    },
+    "pemetaan_kuantil": {
+      "hujan_14h_mm": {
+        "kuantil": [
+          0.0,
+          0.05,
+          0.1,
+          0.15,
+          0.2,
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75,
+          0.8,
+          0.85,
+          0.9,
+          0.95,
+          1.0
+        ],
+        "sumber": [
+          2.4,
+          51.8,
+          66.8,
+          77.685,
+          87.0,
+          95.8,
+          103.8,
+          112.0,
+          119.6,
+          126.9,
+          135.3,
+          143.145,
+          152.0,
+          160.5,
+          169.7,
+          180.7,
+          192.1,
+          207.2,
+          227.3,
+          256.2,
+          475.8
+        ],
+        "acuan": [
+          0.358105,
+          46.450901,
+          59.126282,
+          68.832612,
+          76.451874,
+          83.883286,
+          90.380239,
+          96.998358,
+          103.369427,
+          110.321951,
+          116.619825,
+          122.319174,
+          128.770828,
+          135.334182,
+          142.825127,
+          152.196169,
+          162.216091,
+          174.583435,
+          191.919374,
+          219.212961,
+          570.494175
+        ]
+      },
+      "soil_moisture_0_7cm_m3m3": {
+        "kuantil": [
+          0.0,
+          0.05,
+          0.1,
+          0.15,
+          0.2,
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75,
+          0.8,
+          0.85,
+          0.9,
+          0.95,
+          1.0
+        ],
+        "sumber": [
+          0.132958,
+          0.266258,
+          0.290725,
+          0.307983,
+          0.329,
+          0.355875,
+          0.372417,
+          0.385308,
+          0.394608,
+          0.4015,
+          0.40725,
+          0.412,
+          0.416375,
+          0.420458,
+          0.426833,
+          0.461208,
+          0.477542,
+          0.487708,
+          0.494625,
+          0.50025,
+          0.513292
+        ],
+        "acuan": [
+          0.012849,
+          0.104084,
+          0.221842,
+          0.270441,
+          0.289286,
+          0.302029,
+          0.315903,
+          0.334224,
+          0.356759,
+          0.37714,
+          0.392591,
+          0.401988,
+          0.408279,
+          0.414036,
+          0.418535,
+          0.423239,
+          0.432902,
+          0.445173,
+          0.459474,
+          0.485196,
+          0.511262
+        ]
+      },
+      "suhu_maks_c": {
+        "kuantil": [
+          0.0,
+          0.05,
+          0.1,
+          0.15,
+          0.2,
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75,
+          0.8,
+          0.85,
+          0.9,
+          0.95,
+          1.0
+        ],
+        "sumber": [
+          20.5,
+          26.57,
+          27.6,
+          28.2,
+          28.5,
+          28.8,
+          29.1,
+          29.3,
+          29.5,
+          29.8,
+          30.0,
+          30.17,
+          30.3,
+          30.5,
+          30.7,
+          30.9,
+          31.2,
+          31.4,
+          31.8,
+          32.2,
+          34.8
+        ],
+        "acuan": [
+          24.161279,
+          27.64895,
+          28.144434,
+          28.555249,
+          28.920264,
+          29.243433,
+          29.55752,
+          29.834839,
+          30.116797,
+          30.36958,
+          30.635645,
+          30.893994,
+          31.146826,
+          31.384058,
+          31.650879,
+          31.907861,
+          32.180371,
+          32.491821,
+          32.887451,
+          33.374756,
+          36.847559
+        ]
+      }
+    }
+  },
+  "api": {
+    "cds_dataset": "reanalysis-era5-single-levels",
+    "cds_variabel": [
+      "total_precipitation",
+      "2m_temperature",
+      "volumetric_soil_water_layer_1"
+    ],
+    "open_meteo_archive_url": "https://archive-api.open-meteo.com/v1/archive",
+    "open_meteo_historical_forecast_url": "https://historical-forecast-api.open-meteo.com/v1/forecast",
+    "open_meteo_forecast_url": "https://api.open-meteo.com/v1/forecast",
+    "model_archive": "era5",
+    "model_operasional": "ecmwf_ifs",
+    "variabel_hourly": [
+      "precipitation",
+      "temperature_2m",
+      "soil_moisture_0_to_7cm"
+    ],
+    "past_days_operasional": 14,
+    "forecast_days_operasional": 4,
+    "batch_ukuran_koordinat": 50,
+    "jeda_request_detik": 0.5,
+    "firms_day_range_arsip": 5,
+    "firms_jeda_request_detik": 0.2
+  },
+  "ambang_data_usang_jam": 36,
+  "episode": {
+    "min_sel_aktif_harian": 5,
+    "jeda_hari_pisah": 7
+  },
+  "bootstrap": {
+    "seed": 42,
+    "n_iter": 2000,
+    "panjang_blok_hari": 7
+  },
+  "kriteria_sukses": {
+    "roc_auc_b3_minus_b1_ci95_bawah_lebih_dari": 0.0,
+    "pr_auc_b3_minus_b1_titik_minimal": 0.0,
+    "pr_auc_b3_minus_b1_ci95_bawah_minimal": -0.005
+  },
+  "cache_subdir": "kerawanan_cache"
+}
