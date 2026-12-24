@@ -15,3 +15,16 @@ html, body, #root {
   height: 100%;
   font-family: inherit;
 }
+
+/* Pola arsir diagonal untuk sel "tidak ada data" Indeks Kerawanan (berbeda jelas dari rendah) */
+.kerawanan-no-data-swatch {
+  background-color: rgba(51, 65, 85, 0.72);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(203, 213, 225, 0.55) 0,
+    rgba(203, 213, 225, 0.55) 2px,
+    transparent 2px,
+    transparent 5px
+  );
+  border: 1px dashed #cbd5e1;
+}

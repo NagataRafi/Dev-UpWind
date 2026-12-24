@@ -44,7 +44,8 @@ export const FooterBar: React.FC<FooterBarProps> = ({ status, onOpenAbout, mode 
           Weather data by Open-Meteo.com
         </a>{' '}
         (CC BY 4.0).{' '}
-        Pralatih SmokeViz (CC BY 4.0): Koki et al. (NeurIPS 2025, DOI: belum diverifikasi).
+        Pralatih SmokeViz (CC BY 4.0): Koki et al. (NeurIPS 2025, DOI: belum diverifikasi).{' '}
+        Indeks Kerawanan Api (eksperimental) memakai ulang Open-Meteo (CC BY 4.0) dan NASA FIRMS.
       </span>
       <button
         type="button"

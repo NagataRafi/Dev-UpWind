@@ -11,6 +11,7 @@ import {
   ModelIndex,
   ModelFrameBundle,
   HuluDataset,
+  KerawananDataset,
   DashboardMode,
   HuluSourceMode
 } from './types';
@@ -337,4 +338,71 @@ export async function resolveInitialRoute(
     return { mode: 'mock', huluSource: 'g2', preloadedTerkini: null };
   }
   return { mode: 'hulu', huluSource: 'g2', preloadedTerkini: null };
+}
+
+/**
+ * Validasi struktur minimal keluaran kerawanan_v1.
+ */
+export function isValidKerawananDataset(data: unknown): data is KerawananDataset {
+  if (!data || typeof data !== 'object') return false;
+  const obj = data as Partial<KerawananDataset>;
+  if (typeof obj.schema_version !== 'string' || !obj.schema_version.startsWith('kerawanan_')) {
+    return false;
+  }
+  if (!obj.grid || typeof obj.grid.resolusi_deg !== 'number' || obj.grid.resolusi_deg <= 0) {
+    return false;
+  }
+  if (typeof obj.ambang_data_usang_jam !== 'number' || obj.ambang_data_usang_jam <= 0) {
+    return false;
+  }
+  if (typeof obj.waktu_terbit_utc !== 'string' || typeof obj.waktu_ambil_data_utc !== 'string') {
+    return false;
+  }
+  if (!Array.isArray(obj.horizons) || obj.horizons.length === 0) {
+    return false;
+  }
+  return obj.horizons.every(
+    (h) => h && typeof h.horizon_hari === 'number' && Array.isArray(h.sel)
+  );
+}
+
+/**
+ * Mengambil lapisan Indeks Kerawanan Api untuk wilayah tertentu dari /hulu/kerawanan_<wilayah>.json.
+ */
+export async function fetchKerawananDatasetForRegion(
+  regionId: RegionId,
+  fetchImpl: typeof fetch = fetch
+): Promise<KerawananDataset> {
+  const url = `/hulu/kerawanan_${regionId}.json`;
+  const data = await fetchJsonFriendly<unknown>(url, fetchImpl);
+  if (!isValidKerawananDataset(data)) {
+    console.error(`[Upwind] Skema JSON kerawanan tidak valid pada ${url}`);
+    throw new Error(`${FRIENDLY_DATA_UNAVAILABLE_PREFIX} (${url})`);
+  }
+  return data;
+}
+
+export interface KerawananStaleStatus {
+  stale: boolean;
+  ageHours: number | null;
+  thresholdHours: number;
+}
+
+/**
+ * Menilai apakah data kerawanan harian melebihi ambang_data_usang_jam dari konfigurasi JSON.
+ */
+export function isKerawananDataStale(
+  dataset: KerawananDataset | null,
+  nowUtcMs: number = Date.now()
+): KerawananStaleStatus {
+  const thresholdHours = dataset?.ambang_data_usang_jam ?? 0;
+  if (!dataset || thresholdHours <= 0) {
+    return { stale: false, ageHours: null, thresholdHours };
+  }
+  const refMs = Date.parse(dataset.waktu_ambil_data_utc || dataset.waktu_terbit_utc);
+  if (Number.isNaN(refMs)) {
+    return { stale: false, ageHours: null, thresholdHours };
+  }
+  const ageHours = Math.max(0, (nowUtcMs - refMs) / (1000 * 60 * 60));
+  return { stale: ageHours > thresholdHours, ageHours, thresholdHours };
 }
