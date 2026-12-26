@@ -1,0 +1,122 @@
+{
+  "nama_protokol": "protokol_segmentasi_v1",
+  "versi": "1.0.0",
+  "fase": "S1",
+  "tanggal_kunci": "2026-12-26",
+  "status": "terkunci_sebelum_anotasi",
+  "komit_dasar": "dbdcb35",
+  "anotator_utama": "Nagata (target ~25 adegan/minggu)",
+  "anotator_kedua": "[ISI-pengguna]",
+  "target_subset_anotasi_ganda": 10,
+  "seed_tetap": {
+    "split_sampling": 20261226,
+    "bootstrap_evaluasi": 20261226,
+    "permutasi_evaluasi": 20261226,
+    "seed_pelatihan": [0, 1, 2]
+  },
+  "pemisahan_data": {
+    "satuan_pemisahan": "episode_tanggal_dengan_penyangga",
+    "max_gap_pengelompokan_episode_hari": 3,
+    "min_buffer_lintas_split_hari": 7,
+    "min_jarak_aktual_uji_vs_latih_val_hari": 8,
+    "pasangan_terdekat_uji_vs_latih_val": ["2020-10-30", "2020-10-22"],
+    "min_jarak_ke_g1g2_hari": 7,
+    "tanggal_g1g2_dikecualikan": [
+      "2019-01-15",
+      "2019-08-12",
+      "2019-09-05",
+      "2019-09-12",
+      "2019-09-14",
+      "2019-09-24",
+      "2019-10-15",
+      "2019-10-18",
+      "2023-10-02",
+      "2026-10-23"
+    ],
+    "jumlah_uji": 50,
+    "jumlah_latih_val": 75,
+    "uji_riau": 16,
+    "uji_kalteng": 34,
+    "uji_positif_diharapkan": 30,
+    "uji_negatif_berawan_diharapkan": 20,
+    "uji_anotasi_ganda": 10
+  },
+  "hash_split": {
+    "uji_v1_path": "config/split_s1/uji_v1.json",
+    "uji_v1_sha256": "aef42a02c357642ac4ac993edaeb851be9642e86308dce374e0cd564ee5258c7",
+    "latih_val_v1_path": "config/split_s1/latih_val_v1.json",
+    "latih_val_v1_sha256": "35592fa9129e07870c64c9fb15459a848529ed97b441fbaa4cebb6f8fa81f051"
+  },
+  "perlakuan_kelas_ragu": {
+    "skenario_utama": "ragu_sama_dengan_bukan_asap",
+    "skenario_sensitivitas": "ragu_diabaikan",
+    "kode_mask_konsensus": {
+      "bukan_asap": 0,
+      "asap_pasti": 1,
+      "ragu": 255
+    }
+  },
+  "kriteria_lulus_opsi_b": {
+    "label": "Opsi B (Moderat - Defensif)",
+    "satuan_independen": "adegan",
+    "positif_definisi": "mean IoU(i) >= 0.35 DAN batas bawah CI95 bootstrap berstrata tingkat adegan (10000 resample) >= 0.35",
+    "positif_mean_iou_i_min": 0.35,
+    "positif_ci95_bawah_iou_i_min": 0.35,
+    "negatif_fp_piksel_per_adegan_maks_pct": 5.0,
+    "negatif_syarat_cakupan": "lulus <= 5.0% FP piksel pada 20/20 adegan negatif berawan terkonfirmasi",
+    "ambang_alarm_tingkat_adegan_luas_pct": 1.0,
+    "negatif_alarm_palsu_adegan_maks_pct": 20.0,
+    "negatif_alarm_wilson95_atas_catatan": "0/20 -> 16.1% (lulus <= 20%), 1/20 -> 23.6% (melewati 20%)"
+  },
+  "uji_statistik": {
+    "bootstrap_n_resample": 10000,
+    "bootstrap_stratifikasi": ["region", "harapan_awal"],
+    "uji_berpasangan": "wilcoxon_signed_rank_dan_permutasi_berpasangan_dua_sisi",
+    "alpha": 0.05,
+    "batas_bawah_wilson_z": 1.959964
+  },
+  "pembanding_wajib": [
+    "otsu_b01",
+    "otsu_b03",
+    "c2_argmax_dengan_perbaikan_jahitan_patch_softmax_overlap",
+    "baseline_fisik_tabular_logreg_dan_gbm_d2"
+  ],
+  "aturan_set_uji": {
+    "maks_eksekusi_evaluasi_akhir": 1,
+    "dilarang_untuk_pelatihan_atau_penyetelan": true,
+    "perubahan_split_hanya_melalui_amandemen_tertulis": true
+  },
+  "skema_data": {
+    "skema_kanal": "v2_28",
+    "rektifikasi": "pipeline/navigasi_ahi.py (EPSG:4326, 0.01 deg/px)",
+    "ukuran_patch": [256, 256],
+    "channels": [
+      "t0_B01_albedo", "t0_B02_albedo", "t0_B03_albedo", "t0_B04_albedo",
+      "t0_B05_albedo", "t0_B06_albedo",
+      "t0_B07_TB_kelvin", "t0_B13_TB_kelvin", "t0_B14_TB_kelvin", "t0_B15_TB_kelvin",
+      "tm10_B03_albedo", "tm10_B04_albedo", "tm10_B05_albedo",
+      "tm10_B07_TB_kelvin", "tm10_B13_TB_kelvin", "tm10_B15_TB_kelvin",
+      "tm30_B03_albedo", "tm30_B04_albedo", "tm30_B05_albedo",
+      "tm30_B07_TB_kelvin", "tm30_B13_TB_kelvin", "tm30_B15_TB_kelvin",
+      "tm40_B03_albedo", "tm40_B04_albedo", "tm40_B05_albedo",
+      "tm40_B07_TB_kelvin", "tm40_B13_TB_kelvin", "tm40_B15_TB_kelvin"
+    ]
+  },
+  "versi_perangkat_lunak": {
+    "python": "3.14.7",
+    "numpy": "2.5.2",
+    "scipy": "1.18.1",
+    "pillow": "13.0.0",
+    "matplotlib": "3.11.1",
+    "torch": "2.15.0+cpu",
+    "segmentation_models_pytorch": "0.6.0"
+  },
+  "kuota_kaggle_terverifikasi_2026_12_26": {
+    "gpu_mingguan_jam": "30 hours or sometimes higher depending on demand and resources",
+    "sesi_maks_jam": 12,
+    "akselerator": ["NVIDIA Tesla P100", "2x NVIDIA Tesla T4"],
+    "batas_dataset_gb": 200,
+    "batas_privat_gb": 200,
+    "maks_berkas_top_level": 50
+  }
+}
