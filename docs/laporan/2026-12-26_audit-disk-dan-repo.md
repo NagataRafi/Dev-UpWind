@@ -12,6 +12,7 @@
   - Namun commit **`14e559f422a013523c6666b31b650c9881ef4400`** (`2026-10-27 10:25:09 +0700`, `"chore: update project without raw satellite dataset"`) memuat `.env`, dan commit **`8141eb58aeed639b4fa23fba5e5150071edff96b`** (`2026-10-27 11:01:31 +0700`, `"fix(sec): cabut pelacakan .env, sediakan .env.example, dan ganti nama ARSITEKTUR.md"`) hanya mencabut pelacakan tanpa menghapus blob dari riwayat. Seluruh cabang remote termasuk `origin/main` masih memuat riwayat tersebut (terverifikasi lewat `gh api` HTTP 200).
 - **Klon lama `D:\upwind_proj` (`32` commit, HEAD `4a25a39`)** melacak **`.env` (`74 B`) di `HEAD` dan commit `c4012c029c8b8fbb1a8463499fe35573f6307c69`** (`2026-10-26 22:33:48 +0700`, `"chore: perbarui pelacakan berkas setelah menonaktifkan gitignore"`). Commit `4a25a39` **tidak** ditemukan lagi di GitHub (`HTTP 422`), sehingga riwayat klon lama tersebut tidak ada di cabang `Dev-UpWind` saat ini.
 - **Isi `.env` tidak pernah dibuka atau dibaca** pada audit ini (hanya nama dan ukuran berkas).
+- **Status rotasi:** kunci sudah diputar: menunggu konfirmasi pengguna.
 - **Tindakan segera yang disarankan kepada pengguna:**
   1. **Putar/cabut (*rotate/revoke*) seluruh kunci/token** yang pernah berada di `.env` pada `2026-10-26`–`2026-10-27` (termasuk `FIRMS_MAP_KEY` atau kredensial lain yang pernah tersimpan).
   2. Setelah rotasi, pertimbangkan pembersihan riwayat `.env` di `NagataRafi/Dev-UpWind` (mis. `git filter-repo --path .env --invert-paths` + koordinasi *force-push* seluruh cabang/klon).
