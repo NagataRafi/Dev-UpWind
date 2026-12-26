@@ -484,7 +484,8 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 | `pipeline/pembuat_dataset.py` | `hitung_sudut_zenit_surya(dt_utc, lat, lon)` | `datetime`, `float`, `float` | `(float sza, bool daylight)` | Tidak ada |
 | `pipeline/pembuat_dataset.py` | `muat_satu_berkas_band(arg)` | `tuple` | `(band_key, info, plane)` | Membaca `.DAT.bz2` |
 | `pipeline/pembuat_dataset.py` | `saring_sentinel(info, counts)` | `dict`, `ndarray` | `ndarray` bertipe float | Tidak ada |
-| `pipeline/pembuat_dataset.py` | `proses_satu_adegan(sc, out_dir, b03_efektif="native")` | `dict`, `str`, `str` | `list` metadata patch | Menulis `.npz` |
+| `pipeline/pembuat_dataset.py` | `bangun_urutan_kanal(t_0, t_m10, t_m30, t_m40, skema_kanal="v1_15")` | `str`, `str`, `str`, `str`, `str` | `(urutan_kanal, nama_kanal_list)` | Tidak ada (`v1_15` atau opt-in `v2_28`) |
+| `pipeline/pembuat_dataset.py` | `proses_satu_adegan(sc, out_dir, b03_efektif="native", skema_kanal="v1_15", region_filter=None, raw_dir=None)` | `dict`, `str`, `str`, `str`, `list|None`, `str|None` | `list` metadata patch | Menulis `.npz` |
 | `pipeline/pembuat_dataset.py` | `buat_seluruh_dataset(out_dir=DATASET_DIR, b03_efektif="native")` | `str`, `str` | `dict` indeks | Menulis `.npz` & `dataset_index.json` |
 | `pipeline/pipeline_h9.py` | `unduh_h9_segmen(dt_utc, band_list, seg_list, raw_dir)` | `datetime`, `list`, `list`, `str` | `list` path | Mengunduh dari AWS S3 |
 | `pipeline/pipeline_h9.py` | `cek_daylight(dt_utc)` | `datetime` | `bool` | Tidak ada |
