@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Uji offline untuk skrip audit K0 dan validitas draf protokol K1 kerawanan v2."""
+"""Uji offline untuk skrip audit K0 dan validitas draf protokol K1/K1b kerawanan v2."""
 
 from __future__ import annotations
 
@@ -20,7 +20,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_hitung_sel_darat_persegi_dengan_lubang():
-    # Ring luar 1x1 deg [0..1, 0..1], lubang tengah [0.3..0.7, 0.3..0.7]
     outer = np.array([[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]])
     hole = np.array([[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7], [0.3, 0.3]])
     tanpa_lubang = hitung_sel_darat_untuk_rings([outer], 0.25)
@@ -88,9 +87,22 @@ def test_draf_protokol_v2_terkunci_aman_dan_hash_cocok():
     assert cfg["status_protokol"] == "DRAF_BELUM_TERKUNCI"
     assert cfg["IZINKAN_EVAL_UJI_SATU_KALI"] is False
     assert len(cfg["varian_praregistrasi"]) <= 5
+    assert cfg["varian_praregistrasi"][0]["id"] == "V0"
+    assert cfg["varian_praregistrasi"][0]["nama"] == "v1 diperluas, skala disamakan"
+    assert cfg["pembagian_periode"]["zona_waktu"] == "UTC"
     assert cfg["pembagian_periode"]["pengembangan_akhir"] == "2025-12-31"
     assert cfg["pembagian_periode"]["uji_terkunci_mulai"] == "2026-01-01"
     assert cfg["pembagian_periode"]["uji_terkunci_akhir"] == "2026-11-30"
+
+    # Pastikan aturan pemilihan varian, skala fisik, variabel CDS, koreksi kuantil & rencana uji prospektif ada
+    assert cfg["aturan_pemilihan_varian"]["aturan_seri"]["margin_seri_pr_auc"] == 0.002
+    assert cfg["skala_komponen_fisik"]["komponen"]["riwayat_hotspot"]["skala_v2_deg"] == 0.7
+    vars_cds = cfg["sumber_data"]["cuaca_latih_dan_backtest"]["variabel_resmi_cds"]
+    assert vars_cds["curah_hujan"]["nama_api"] == "total_precipitation"
+    assert vars_cds["suhu_2m"]["nama_api"] == "2m_temperature"
+    assert vars_cds["kelembapan_tanah_lapisan_1"]["nama_api"] == "volumetric_soil_water_layer_1"
+    assert cfg["koreksi_kuantil_ifs_vs_era5_land"]["status"] == "BAGIAN_TERINTEGRASI_PROTOKOL_PRAREGISTRASI"
+    assert cfg["rencana_uji_prospektif_sekunder"]["status"] == "HANYA_RENCANA_BELUM_DIBANGUN"
 
     wil = cfg["grid"]["wilayah"]
     tot_010 = sum(w["sel_darat_0_10_deg"] for w in wil.values())
