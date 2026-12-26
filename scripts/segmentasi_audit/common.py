@@ -19,8 +19,14 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage, optimize, stats
 
+import sys
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DATA_ROOT = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data"))
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+from pipeline.config import get_data_dir
+
+DATA_ROOT = get_data_dir()
 OUT_DIR = DATA_ROOT / "laporan_lokal" / "segmentasi"
 COAST_PATH = REPO_ROOT / "data" / "coast_ne10m.geojson"
 

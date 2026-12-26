@@ -29,10 +29,13 @@ from pipeline.smoke_to_source import (
     peringkat_hotspot_hulu,
 )
 
+from pipeline.config import get_data_dir
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_G2_LABEL_DIR = Path(r"D:\upwind_data\dataset_g2_v3\label")
-DEFAULT_FIRMS_CACHE_DIR = Path(r"D:\upwind_data\firms_cache")
-DEFAULT_RAW_OUT_DIR = Path(r"D:\upwind_data\laporan_lokal\hulu")
+_DATA_DIR = get_data_dir()
+DEFAULT_G2_LABEL_DIR = _DATA_DIR / "dataset_g2_v3" / "label"
+DEFAULT_FIRMS_CACHE_DIR = _DATA_DIR / "firms_cache"
+DEFAULT_RAW_OUT_DIR = _DATA_DIR / "laporan_lokal" / "hulu"
 DEFAULT_WEB_JSON_PATH = REPO_ROOT / "web" / "public" / "hulu" / "studi_kasus_g2.json"
 
 KALTENG_BBOX: List[float] = [109.8, -4.8, 116.2, -0.2]  # [min_lon, min_lat, max_lon, max_lat]

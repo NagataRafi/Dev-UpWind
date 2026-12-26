@@ -21,11 +21,13 @@ if str(AKAR_REPO) not in sys.path:
 from eval.metrik import hitung_metrik_biner
 from eval.registrasi_label import SLICES_KALTENG
 from pilot.dataset import render_himawari_rgb
+from pipeline.config import get_data_dir
 
-DIR_OUTPUT_DEFAULT = Path(os.environ.get("UPWIND_HASIL_DIR", "D:/upwind_data/dasbor_hasil"))
+_DATA_DIR = get_data_dir()
+DIR_OUTPUT_DEFAULT = Path(os.environ.get("UPWIND_HASIL_DIR") or (_DATA_DIR / "dasbor_hasil"))
 DIR_GALERI = DIR_OUTPUT_DEFAULT / "galeri"
-DIR_LABEL_V1 = Path("D:/upwind_data/dataset_p3a_label_v1")
-DIR_FISIK_V3 = Path("D:/upwind_data/dataset_p3a_fisik_v3")
+DIR_LABEL_V1 = _DATA_DIR / "dataset_p3a_label_v1"
+DIR_FISIK_V3 = _DATA_DIR / "dataset_p3a_fisik_v3"
 
 ADEGAN_INFO = [
     {

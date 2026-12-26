@@ -27,8 +27,10 @@ from eval.analisis_e4 import (
 class TestAnalisisE4(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        from pipeline.config import get_data_dir
+
         cls.repo_root = Path(__file__).resolve().parent.parent
-        data_root = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data"))
+        data_root = get_data_dir()
         cls.folder_fase1b = data_root / "fase1b_hasil"
         cls.folder_pilot = data_root / "pilot_hasil"
         cls.path_baru = cls.folder_fase1b / "evaluasi_fase1b.json"

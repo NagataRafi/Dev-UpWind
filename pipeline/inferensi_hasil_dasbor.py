@@ -36,8 +36,10 @@ from pilot.metrik import (
     W_GRID,
 )
 
+from pipeline.config import get_data_dir
+
 # Konfigurasi Jalur Baku
-DIR_DATA = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data"))
+DIR_DATA = get_data_dir()
 DIR_FISIK = DIR_DATA / "dataset_p3a_fisik_v3"
 DIR_LABEL = DIR_DATA / "dataset_p3a_label_v1"
 DIR_PILOT_CKPT = DIR_DATA / "pilot_hasil" / "checkpoints"

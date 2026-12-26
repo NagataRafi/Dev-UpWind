@@ -435,7 +435,9 @@ def buat_tabel_durasi(e1_runs: Dict[str, Any]) -> str:
 
 
 def main():
-    folder = Path("D:/upwind_data/fase1b_hasil")
+    from pipeline.config import get_data_dir
+
+    folder = get_data_dir() / "fase1b_hasil"
     if not folder.exists():
         print(f"Direktori tidak ditemukan: {folder}")
         return

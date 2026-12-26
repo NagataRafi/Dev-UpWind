@@ -185,7 +185,9 @@ def test_metrik_18_run_konsisten_dan_positif():
     runs = meta["runs"]
     assert len(runs) == 18
     
-    dir_hist = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data")) / "histogram_kelas"
+    from pipeline.config import get_data_dir
+
+    dir_hist = get_data_dir() / "histogram_kelas"
     
     for r in runs:
         bundle_p = out_dir / r["bundle_file"]

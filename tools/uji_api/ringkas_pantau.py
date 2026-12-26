@@ -17,9 +17,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+from pipeline.config import get_data_dir
 from tools.uji_api.uji_api import DEFAULT_CONFIG_PATH, _parse_iso_utc, muat_konfigurasi_api
 
-DEFAULT_PANTAU_IN = Path(r"D:\upwind_data\pantau_api")
+DEFAULT_PANTAU_IN = get_data_dir() / "pantau_api"
 DEFAULT_LAPORAN_DIR = Path(__file__).resolve().parents[2] / "docs" / "laporan"
 
 
