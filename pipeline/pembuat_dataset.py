@@ -111,6 +111,65 @@ KANAL_DESKRIPSI = [
     "tm40_B13_TB_kelvin",
 ]
 
+# Skema perluasan offline S1 (28 kanal): menambah B05 (1,6 um), B06 (2,3 um),
+# B14 (11,2 um), B15 (12,4 um) pada t0 serta B05, B07, B15 pada beda-waktu
+# t-10, t-30, t-40 untuk split-window (B13-B15, B13-B14, B14-B15) dan fase awan.
+# Tidak mengubah default v1_15 maupun pipeline produksi / jalankan_terkini.py.
+KANAL_DESKRIPSI_V2 = [
+    "t0_B01_albedo",
+    "t0_B02_albedo",
+    "t0_B03_albedo",
+    "t0_B04_albedo",
+    "t0_B05_albedo",
+    "t0_B06_albedo",
+    "t0_B07_TB_kelvin",
+    "t0_B13_TB_kelvin",
+    "t0_B14_TB_kelvin",
+    "t0_B15_TB_kelvin",
+    "tm10_B03_albedo",
+    "tm10_B04_albedo",
+    "tm10_B05_albedo",
+    "tm10_B07_TB_kelvin",
+    "tm10_B13_TB_kelvin",
+    "tm10_B15_TB_kelvin",
+    "tm30_B03_albedo",
+    "tm30_B04_albedo",
+    "tm30_B05_albedo",
+    "tm30_B07_TB_kelvin",
+    "tm30_B13_TB_kelvin",
+    "tm30_B15_TB_kelvin",
+    "tm40_B03_albedo",
+    "tm40_B04_albedo",
+    "tm40_B05_albedo",
+    "tm40_B07_TB_kelvin",
+    "tm40_B13_TB_kelvin",
+    "tm40_B15_TB_kelvin",
+]
+
+BAND_REFLEKTAN = (1, 2, 3, 4, 5, 6)
+
+
+def bangun_urutan_kanal(t_0, t_m10, t_m30, t_m40, skema_kanal="v1_15"):
+    """Mengembalikan (urutan_kanal[(time_str, band)], nama_kanal_list) untuk skema terpilih."""
+    if skema_kanal == "v1_15":
+        urutan = [
+            (t_0, 1), (t_0, 2), (t_0, 3), (t_0, 4), (t_0, 7), (t_0, 13),
+            (t_m10, 3), (t_m10, 4), (t_m10, 13),
+            (t_m30, 3), (t_m30, 4), (t_m30, 13),
+            (t_m40, 3), (t_m40, 4), (t_m40, 13),
+        ]
+        return urutan, list(KANAL_DESKRIPSI)
+    if skema_kanal == "v2_28":
+        urutan = [
+            (t_0, 1), (t_0, 2), (t_0, 3), (t_0, 4), (t_0, 5), (t_0, 6),
+            (t_0, 7), (t_0, 13), (t_0, 14), (t_0, 15),
+            (t_m10, 3), (t_m10, 4), (t_m10, 5), (t_m10, 7), (t_m10, 13), (t_m10, 15),
+            (t_m30, 3), (t_m30, 4), (t_m30, 5), (t_m30, 7), (t_m30, 13), (t_m30, 15),
+            (t_m40, 3), (t_m40, 4), (t_m40, 5), (t_m40, 7), (t_m40, 13), (t_m40, 15),
+        ]
+        return urutan, list(KANAL_DESKRIPSI_V2)
+    raise ValueError(f"skema_kanal tidak dikenal: {skema_kanal!r}. Pilih 'v1_15' atau 'v2_28'.")
+
 def muat_satu_berkas_band(arg):
     folder, time_str, band = arg
     pola = rf"_B{band:02d}_FLDK_[RR]\d\d_S\d+\.DAT\.bz2$"
@@ -172,38 +231,27 @@ def saring_sentinel(info, counts):
     return c, int(mask.sum())
 
 
-def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
+def proses_satu_adegan(sc, out_dir, b03_efektif="native", skema_kanal="v1_15",
+                       region_filter=None, raw_dir=None):
     sid = sc["id"]
     sat = sc["sat"]
-    folder = os.path.join(DATA_ROOT, sat, sid)
+    base_raw = raw_dir if raw_dir is not None else DATA_ROOT
+    folder = os.path.join(base_raw, sat, sid)
     kt = sc["key_time"]
     ctx_times = sc["context_times"] # [t-40, t-30, t-10]
     date_str = sc["date"].replace("/", "-")
-    
+
     t_0 = kt
     t_m10, t_m30, t_m40 = ctx_times[2], ctx_times[1], ctx_times[0]
-    
-    print(f"\n[MEMPROSES ADEGAN] {sid} (Key: {kt} UTC, Konteks: {ctx_times}, Satelit: {sat}, Mode B03: {b03_efektif})", flush=True)
+
+    urutan_kanal, nama_kanal_list = bangun_urutan_kanal(t_0, t_m10, t_m30, t_m40, skema_kanal=skema_kanal)
+    n_kanal = len(urutan_kanal)
+
+    print(f"\n[MEMPROSES ADEGAN] {sid} (Key: {kt} UTC, Konteks: {ctx_times}, Satelit: {sat}, Mode B03: {b03_efektif}, Skema: {skema_kanal} [{n_kanal} ch])", flush=True)
     t0_benchmark = time.time()
-    
-    pekerjaan_muat = [
-        (folder, t_0, 1),
-        (folder, t_0, 2),
-        (folder, t_0, 3),
-        (folder, t_0, 4),
-        (folder, t_0, 7),
-        (folder, t_0, 13),
-        (folder, t_m10, 3),
-        (folder, t_m10, 4),
-        (folder, t_m10, 13),
-        (folder, t_m30, 3),
-        (folder, t_m30, 4),
-        (folder, t_m30, 13),
-        (folder, t_m40, 3),
-        (folder, t_m40, 4),
-        (folder, t_m40, 13),
-    ]
-    
+
+    pekerjaan_muat = [(folder, t_str, b) for (t_str, b) in urutan_kanal]
+
     loaded_bands = {}
     # max_workers 2: 6 thread bz2.decompress 11000x11000 float16 memicu
     # MemoryError di laptop-1 (MemoryError tercatat build v3, 31 Okt 2026).
@@ -211,37 +259,33 @@ def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
         for t_str, b, info, plane, res in ex.map(muat_satu_berkas_band, pekerjaan_muat):
             if info is not None:
                 loaded_bands[(t_str, b)] = (info, plane, res)
-                
-    print(f"  Pemuatan {len(loaded_bands)}/15 band selesai dalam {time.time() - t0_benchmark:.1f}s", flush=True)
-    if len(loaded_bands) < 15:
-        print(f"  ! PERINGATAN: Adegan {sid} kekurangan band! Hanya {len(loaded_bands)} band.", flush=True)
+
+    print(f"  Pemuatan {len(loaded_bands)}/{n_kanal} band selesai dalam {time.time() - t0_benchmark:.1f}s", flush=True)
+    if len(loaded_bands) < n_kanal:
+        print(f"  ! PERINGATAN: Adegan {sid} kekurangan band! Hanya {len(loaded_bands)}/{n_kanal} band.", flush=True)
         return []
-        
+
     hasil_patches = []
-    
-    urutan_kanal = [
-        (t_0, 1), (t_0, 2), (t_0, 3), (t_0, 4), (t_0, 7), (t_0, 13),
-        (t_m10, 3), (t_m10, 4), (t_m10, 13),
-        (t_m30, 3), (t_m30, 4), (t_m30, 13),
-        (t_m40, 3), (t_m40, 4), (t_m40, 13),
-    ]
-    
+
     # Simpan peta resolusi sumber per kanal
     source_res_map = {}
-    for (t_str, b), ch_name in zip(urutan_kanal, KANAL_DESKRIPSI):
+    for (t_str, b), ch_name in zip(urutan_kanal, nama_kanal_list):
         _, _, r_src = loaded_bands[(t_str, b)]
         source_res_map[ch_name] = r_src
-        
+
+    target_regions = set(region_filter) if region_filter is not None else set(KOTAK_GRID.keys())
     for reg_id, g_info in KOTAK_GRID.items():
+        if reg_id not in target_regions:
+            continue
         ltu, lsl, loB, loT = g_info["bbox"]
         H_target, W_target = g_info["grid_shape"]
-        
-        # Resampling 15 kanal ke grid bersama 1 km (H_target, W_target)
+
+        # Resampling seluruh kanal ke grid bersama 1 km (H_target, W_target)
         kanals_resampled = []
         crop_t0_b13 = None
         sentinel_crop = {}
 
-        for (t_str, b), nama_kanal in zip(urutan_kanal, KANAL_DESKRIPSI):
+        for (t_str, b), nama_kanal in zip(urutan_kanal, nama_kanal_list):
             info, plane, res = loaded_bands[(t_str, b)]
             # Potong dengan margin +-0.5 deg lalu rektifikasi per piksel via navigasi_ahi
             box, sub = potong_lalo(info, plane, ltu + 0.5, lsl - 0.5, loB - 0.5, loT + 0.5)
@@ -257,8 +301,8 @@ def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
             sub, n_sentinel = saring_sentinel(info_sub, sub)
             sentinel_crop[nama_kanal] = n_sentinel
 
-            # Konversi nilai fisik murni
-            if b in (1, 2, 3, 4):
+            # Konversi nilai fisik murni (B01-B06 reflektansi, B07/B13/B14/B15 suhu kecerahan K)
+            if b in BAND_REFLEKTAN:
                 rad = sub.astype(np.float32) * float(info_sub["gain"]) + float(info_sub["off"])
                 c_prime = float(info_sub.get("c_prime", 0.0) or 0.0)
                 val_arr = np.maximum(0.0, rad * c_prime).astype(np.float32)
@@ -329,8 +373,9 @@ def proses_satu_adegan(sc, out_dir, b03_efektif="native"):
                 "source_resolutions": source_res_map,
                 "sentinel_crop": sentinel_crop,
                 "b03_efektif": b03_efektif,
+                "skema_kanal": skema_kanal,
                 "shape": list(patch_feat.shape),
-                "channels": KANAL_DESKRIPSI
+                "channels": nama_kanal_list
             }
             
             np.savez_compressed(
