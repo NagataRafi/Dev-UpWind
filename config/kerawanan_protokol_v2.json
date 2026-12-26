@@ -1,0 +1,187 @@
+{
+  "schema_version": "kerawanan_protokol_v2_draf",
+  "config_version": "2.0.0-draft.1",
+  "status_protokol": "DRAF_BELUM_TERKUNCI",
+  "IZINKAN_EVAL_UJI_SATU_KALI": false,
+  "catatan_penguncian": "HANYA DRAF. Tidak boleh menjalankan evaluasi periode uji 2026 sebelum pengguna menyetujui resolusi, sumber cuaca, varian, dan mengubah status menjadi TERKUNCI pada commit terpisah.",
+  "grid": {
+    "resolusi_deg": 0.1,
+    "alternatif_bila_open_meteo_free_tier": 0.125,
+    "acuan_batas_darat": "Natural Earth 1:10m Admin 1 - States, Provinces v5.1.1 (Public Domain, iso_a2=ID)",
+    "filter_laut_tambahan_sm_min_m3m3": 0.005,
+    "wilayah": {
+      "sumatra": {
+        "label_tampilan": "Pulau Sumatra (10 provinsi Indonesia, batas darat nyata)",
+        "bbox_unduh": [95.0, -6.0, 109.2, 6.0],
+        "sel_darat_0_10_deg": 3842,
+        "sel_darat_0_125_deg": 2454
+      },
+      "kalimantan": {
+        "label_tampilan": "Kalimantan bagian Indonesia (seluruh provinsi Indonesia, batas darat nyata)",
+        "bbox_unduh": [108.6, -4.9, 119.1, 4.4],
+        "sel_darat_0_10_deg": 4333,
+        "sel_darat_0_125_deg": 2782
+      },
+      "papua": {
+        "label_tampilan": "Pulau Papua bagian Indonesia (seluruh provinsi Indonesia, batas darat nyata)",
+        "bbox_unduh": [129.7, -9.2, 141.0, 1.1],
+        "sel_darat_0_10_deg": 3309,
+        "sel_darat_0_125_deg": 2128
+      }
+    },
+    "total_sel_darat_0_10_deg": 11484,
+    "total_sel_darat_0_125_deg": 7364
+  },
+  "pembagian_periode": {
+    "warmup_mulai": "2018-12-01",
+    "warmup_akhir": "2018-12-31",
+    "pengembangan_mulai": "2019-01-01",
+    "pengembangan_akhir": "2025-12-31",
+    "catatan_awal_tahun": "2019-01-01 adalah tahun kalender penuh terawal untuk sensor tunggal VIIRS_NOAA20_SP (tersedia sejak 2018-04-01). 2023-2025 sudah dipakai pada evaluasi v1 sehingga masuk pengembangan/kalibrasi dan TIDAK diperlakukan sebagai uji.",
+    "opsi_alternatif_mulai_2015": "2015-01-01 (hanya bila pengguna menyetujui pencampuran VIIRS_SNPP_SP 2015-2018 dengan VIIRS_NOAA20_SP 2019-2026; risiko pergeseran sensor).",
+    "validasi_internal": {
+      "metode_utama": "rolling_origin_tahunan",
+      "lipatan_rolling_origin": [
+        {"latih": "2019..2021", "val": "2022"},
+        {"latih": "2019..2022", "val": "2023"},
+        {"latih": "2019..2023", "val": "2024"},
+        {"latih": "2019..2024", "val": "2025"}
+      ],
+      "metode_sekunder": "leave_one_year_out_7_lipatan (2019..2025)"
+    },
+    "uji_terkunci_mulai": "2026-01-01",
+    "uji_terkunci_akhir": "2026-11-30",
+    "aturan_uji": "SATU_KALI_SAJA",
+    "bulan_musim_kemarau": [6, 7, 8, 9, 10],
+    "bulan_musim_basah": [11, 12, 1, 2, 3, 4, 5]
+  },
+  "sumber_data": {
+    "cuaca_latih_dan_backtest": {
+      "kandidat_utama": "cds_reanalysis_era5_land",
+      "dataset_cds": "reanalysis-era5-land",
+      "resolusi_deg": 0.1,
+      "variabel": [
+        "total_precipitation",
+        "2m_temperature",
+        "volumetric_soil_water_layer_1"
+      ],
+      "lisensi": "CC-BY-4.0"
+    },
+    "cuaca_operasional_harian": {
+      "opsi_a_untuk_0_10_deg": "ECMWF Open Data IFS 0.1 deg -sfc GRIB (CC-BY-4.0, gratis tanpa batas 10k/hari; verifikasi swvl1 wajib di K2)",
+      "opsi_b_untuk_0_125_deg": "Open-Meteo Forecast API models=ecmwf_ifs (CC-BY-4.0 non-komersial) dengan cache past_days lokal (7.364 call/hari < 10.000)",
+      "kalibrasi_bias": "Pemetaan kuantil monoton per pulau (2022-2025, tanpa ekstrapolasi + penanda di_luar_rentang_kalibrasi)"
+    },
+    "hotspot": {
+      "sensor_arsip": "VIIRS_NOAA20_SP",
+      "sensor_operasional": "VIIRS_NOAA20_NRT",
+      "confidence_lolos": ["nominal", "high"],
+      "status_unduhan": "DITAHAN_MENUNGGU_KUNCI_BARU_TERPASANG"
+    }
+  },
+  "fitur_dan_jendela": {
+    "waktu": "UTC",
+    "horizon_hari": [0, 1, 2, 3],
+    "hujan_defisit_hari": 14,
+    "cdd_maks_hari": 14,
+    "ambang_hujan_berarti_mm": 1.0,
+    "hotspot_riwayat_hari": 30,
+    "hotspot_radius_spasial_deg": 0.25,
+    "catatan_radius": "Pada 0,10 deg, radius +/-0,25 deg setara lingkungan 5x5 sel (~55 km x 55 km), menjaga kompatibilitas fisik terhadap 3x3 sel pada 0,25 deg (~83 km x 83 km) agar tidak terlalu sempit.",
+    "min_jam_hujan_valid": 24,
+    "min_jam_suhu_valid": 18,
+    "min_jam_soil_moisture_valid": 18,
+    "aturan_anti_kebocoran": "Fitur riwayat hotspot ketat memakai tanggal UTC [t-30, t-1] (< t) untuk seluruh h=0..3; semua normalisasi/ambang/bobot/klimatologi menolak tanggal >= uji_terkunci_mulai dengan ValueError."
+  },
+  "varian_praregistrasi": [
+    {
+      "id": "V0",
+      "nama": "Indeks v1 diperluas apa adanya (bobot 0,20 sama rata, normalisasi & ambang kelas gabungan 3 pulau)",
+      "bobot": "sama_rata_0.20",
+      "cakupan_normalisasi_dan_kelas": "gabungan_3_pulau",
+      "spesifik_musim": false
+    },
+    {
+      "id": "V1",
+      "nama": "Bobot sama rata 0,20 dengan normalisasi p01-p99 dan ambang kelas p50/p80 per pulau",
+      "bobot": "sama_rata_0.20",
+      "cakupan_normalisasi_dan_kelas": "per_pulau",
+      "spesifik_musim": false
+    },
+    {
+      "id": "V2",
+      "nama": "V1 + bobot non-negatif terkalibrasi per pulau (regresi logistik L2 / simplex pada pengembangan <= 2025)",
+      "bobot": "kalibrasi_l2_nonnegatif_per_pulau",
+      "cakupan_normalisasi_dan_kelas": "per_pulau",
+      "spesifik_musim": false
+    },
+    {
+      "id": "V3",
+      "nama": "V2 + bobot terpisah musim kemarau (Jun-Okt) vs basah (Nov-Mei) per pulau",
+      "bobot": "kalibrasi_l2_nonnegatif_per_pulau_musim",
+      "cakupan_normalisasi_dan_kelas": "per_pulau",
+      "spesifik_musim": true
+    },
+    {
+      "id": "V4",
+      "nama": "V2 berbasis anomali cuaca relatif terhadap klimatologi bulanan sel/pulau (menguji sinyal di luar siklus musiman B2)",
+      "bobot": "kalibrasi_l2_nonnegatif_per_pulau_anomali",
+      "cakupan_normalisasi_dan_kelas": "per_pulau_bulan",
+      "spesifik_musim": false
+    }
+  ],
+  "baseline": {
+    "B1": "Riwayat titik api 30 hari (< t, radius +/-0,25 deg, log1p ternormalisasi)",
+    "B2": "Klimatologi sel-bulan P(y=1 | pulau, cell_id, bulan) dari 2019-2025 dengan penghalusan Laplace ringan (alpha=0,5) agar sel halus tidak seluruhnya bernol",
+    "B3_pers7": "Persistensi titik api jangka pendek 7 hari lokal (< t, sel + tetangga langsung 3x3, log1p) untuk menguji nilai tambah cuaca & jendela 30 hari di atas kebakaran aktif minggu berjalan"
+  },
+  "evaluasi": {
+    "metrik_utama": [
+      "roc_auc_agregat_wilayah_bulan",
+      "pr_auc_agregat_wilayah_bulan",
+      "delta_roc_vs_B1_B2_B3_pers7",
+      "delta_pr_vs_B1_B2_B3_pers7"
+    ],
+    "metrik_sekunder": [
+      "roc_auc_pooled_per_pulau",
+      "pr_auc_pooled_per_pulau",
+      "precision_recall_lift_kelas_tinggi_p80",
+      "rasio_frekuensi_tinggi_vs_rendah"
+    ],
+    "aturan_agregasi_wilayah_bulan": "ROC-AUC dan PR-AUC dihitung per (pulau, bulan kalender) yang memiliki minimal 10 sel-hari positif dan 10 sel-hari negatif, lalu dirata-ratakan (dilaporkan baik rata-rata berbobot-positif maupun tak-berbobot) untuk mencegah laju dasar rendah mendistorsi metrik.",
+    "bootstrap": {
+      "unit_blok": "blok_spasial_mingguan (seluruh sel dalam 1 pulau pada 1 minggu kalender 7 hari, menjaga korelasi spasial serentak dan autokorelasi temporal 7 hari; uji sensitivitas blok sel+minggu dilaporkan sekunder)",
+      "n_iter": 2000,
+      "seed": 42,
+      "tingkat_kepercayaan": 0.95
+    },
+    "strata": [
+      "pulau: sumatra, kalimantan, papua",
+      "musim: kemarau (Jun-Okt), basah (Nov-Mei)",
+      "horizon: h0, h1, h2, h3"
+    ]
+  },
+  "kriteria_keberhasilan_per_pulau": {
+    "aturan_seleksi_varian_pemenang": "Satu varian utama dari {V0..V4} dipilih HANYA berdasarkan kinerja validasi rolling-origin 2022-2025 sebelum kunci uji 2026 dibuka; seluruh 5 varian tetap dilaporkan transparan pada hasil uji tunggal 2026.",
+    "lolos_penuh_per_pulau": {
+      "delta_roc_vs_B1_ci95_bawah_lebih_dari": 0.0,
+      "delta_pr_vs_B1_titik_minimal": 0.0,
+      "delta_pr_vs_B1_ci95_bawah_minimal": -0.003,
+      "delta_roc_vs_B3_pers7_ci95_bawah_lebih_dari": 0.0,
+      "horizon_wajib": [0, 1, 2, 3],
+      "monotonisitas_kelas": "frekuensi_teramati(tinggi) > frekuensi_teramati(sedang) > frekuensi_teramati(rendah) dengan rasio tinggi/rendah >= 3.0"
+    },
+    "posisi_terhadap_B2": "B2 (klimatologi bulanan) dilaporkan eksplisit dengan CI 95%; tidak dijanjikan mengalahkan B2. Bila varian pemenang kalah signifikan dari B2 (batas atas CI 95% delta_PR < 0) pada suatu pulau atau musim, klaim wajib dibatasi.",
+    "kriteria_tidak_lolos_klaim_terbatas": [
+      "Jika suatu pulau gagal lolos kriteria vs B1 atau B3_pers7 pada salah satu horizon h0..h3, pulau tersebut ditandai 'belum memenuhi kriteria perluasan' dan TIDAK diaktifkan default di dasbor.",
+      "Jika kalah dari B2 pada musim basah (Nov-Mei) atau pulau tertentu (mis. Papua), lapisan dasbor wajib mempertahankan peringatan eksplisit bahwa sinyal hanya berlaku di musim kemarau / kalah dari pola musiman historis.",
+      "Jika tidak satu pun varian V1..V4 mengungguli V0 di validasi 2019-2025, tetap gunakan desain paling sederhana (V0/V1) sesuai prinsip parsimoni."
+    ]
+  },
+  "rencana_operasional_hanya_rencana": {
+    "unit_systemd_terpisah": "upwind-kerawanan.timer + upwind-kerawanan.service (harian 01:30 WIB / 18:30 UTC, Nice=10, IOSchedulingClass=idle; TIDAK memodifikasi upwind-terkini.timer)",
+    "format_keluaran_usulan": "kerawanan_v2 per pulau (3 berkas: sumatra, kalimantan, papua) memakai skema array padat (columnar) + kompresi gzip statis nginx agar payload jaringan tetap < 1 MB/pulau pada 0,10 deg",
+    "estimasi_beban_server": "CPU <= 4 core (upwind-heavy), puncak RAM < 1,5 GiB, durasi < 3 menit/hari",
+    "dampak_dasbor": "Ganti rendering ribuan kotak SVG Leaflet menjadi Canvas/GeoJSON ringan per pulau; tambah pemilih pulau (Sumatra/Kalimantan/Papua); pertahankan default mati dan peringatan eksperimental."
+  }
+}
