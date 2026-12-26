@@ -17,9 +17,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+from pipeline.config import get_data_dir
 from tools.uji_api.uji_api import DEFAULT_CONFIG_PATH, muat_konfigurasi_api, periksa_satu_api
 
-DEFAULT_PANTAU_OUT = Path(r"D:\upwind_data\pantau_api")
+DEFAULT_PANTAU_OUT = get_data_dir() / "pantau_api"
 
 
 def tulis_baris_jsonl(out_dir: Path, hasil: Dict[str, Any]) -> Path:

@@ -66,7 +66,9 @@ class TestAnalisisRasterisasi(unittest.TestCase):
         cls.hasil_lengkap = None
         cls.temuan_material = None
 
-        data_root = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data"))
+        from pipeline.config import get_data_dir
+
+        data_root = get_data_dir()
         label_manifest = data_root / "dataset_p3a_label_v1" / "manifest.json"
         fisik_dir = data_root / "dataset_p3a_fisik_v3"
         if label_manifest.exists() and fisik_dir.exists():

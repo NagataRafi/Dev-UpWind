@@ -45,7 +45,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-_UPWIND_DATA_ROOT = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data"))
+from pipeline.config import get_data_dir
+
+_UPWIND_DATA_ROOT = get_data_dir()
 DATASET_LABEL_DIR = _UPWIND_DATA_ROOT / "dataset_p3a_label_v1"
 DATASET_FISIK_DIR = _UPWIND_DATA_ROOT / "dataset_p3a_fisik_v3"
 HISTOGRAM_OUT_DIR = _UPWIND_DATA_ROOT / "histogram_kelas"

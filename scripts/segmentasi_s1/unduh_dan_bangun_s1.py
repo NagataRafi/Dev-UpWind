@@ -31,8 +31,11 @@ import numpy as np
 from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "pipeline"))
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "segmentasi_s1"))
+from pipeline.config import get_data_dir  # noqa: E402
 from pembuat_dataset import KANAL_DESKRIPSI_V2, KOTAK_GRID, muat_satu_berkas_band, proses_satu_adegan, saring_sentinel  # noqa: E402
 from olah_himawari_fm1 import potong_lalo, tb_ir  # noqa: E402
 from navigasi_ahi import penjaga_grid_rektifikasi, resampel_ke_grid  # noqa: E402
@@ -131,11 +134,25 @@ def hitung_estimasi_anotasi_minimal(
         "total_raw_unduhan_gb": round(total_raw_mb / 1000.0, 2),
         "estimasi_paket_anotasi_mb": round(paket_mb, 1),
         "puncak_disk_d_streaming_gb": round(peak_d_gb, 2),
-        "ruang_disk_d_kosong_gb": round(shutil.disk_usage("D:/").free / (1024**3), 2),
-        "ruang_disk_c_kosong_gb": round(shutil.disk_usage("C:/").free / (1024**3), 2),
+        "ruang_disk_d_kosong_gb": _ruang_disk_gb(get_data_dir()),
+        "ruang_disk_c_kosong_gb": _ruang_disk_gb(Path("C:/")) if sys.platform == "win32" else None,
         "throughput_terukur_mbs": throughput_mbs,
         "estimasi_waktu_menit": round(eta_menit, 1),
     }
+
+
+def _ruang_disk_gb(path: Path) -> Optional[float]:
+    """Mengembalikan ruang kosong (GiB) pada mount induk terdekat lintas OS."""
+    cur = path.resolve() if path.exists() else path
+    while not cur.exists():
+        parent = cur.parent
+        if parent == cur:
+            return None
+        cur = parent
+    try:
+        return round(shutil.disk_usage(cur).free / (1024**3), 2)
+    except OSError:
+        return None
 
 
 def _pilih_objek_band_seg(
@@ -461,9 +478,9 @@ def hitung_estimasi_unduhan(
     total_npz_target_gb = (total_patches_target_only * MEASURED_NPZ_MB_PER_PATCH_V2) / 1000.0
     total_npz_both_gb = (n_tot * 14 * MEASURED_NPZ_MB_PER_PATCH_V2) / 1000.0
 
-    # Kebutuhan disk: C: hanya untuk env/temp Python (<= 0.5 GB); D: untuk npz + 1 adegan raw buffer (~0.9 GB)
-    d_free_gb = round(shutil.disk_usage("D:/").free / (1024**3), 2)
-    c_free_gb = round(shutil.disk_usage("C:/").free / (1024**3), 2)
+    # Kebutuhan disk: C: hanya untuk env/temp Python (<= 0.5 GB); lokasi data untuk npz + 1 adegan raw buffer (~0.9 GB)
+    d_free_gb = _ruang_disk_gb(get_data_dir())
+    c_free_gb = _ruang_disk_gb(Path("C:/")) if sys.platform == "win32" else None
     eta_hours = (total_raw_gb * 1000.0) / max(throughput_mbs, 0.1) / 3600.0
 
     return {
@@ -583,10 +600,10 @@ def main() -> None:
     parser.add_argument("--split", choices=["uji", "latih_val"], default=None)
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--offset", type=int, default=0)
-    parser.add_argument("--out", default=r"D:\upwind_data\dataset_s1_v2_28")
+    parser.add_argument("--out", default=str(get_data_dir() / "dataset_s1_v2_28"))
     parser.add_argument("--out-anotator2", default=None)
     parser.add_argument("--log-json", default=None)
-    parser.add_argument("--raw-tmp", default=r"D:\upwind_data\tmp_raw_s1")
+    parser.add_argument("--raw-tmp", default=str(get_data_dir() / "tmp_raw_s1"))
     parser.add_argument("--hapus-mentah", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()

@@ -21,6 +21,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from eval.kesepakatan_anotasi import UKURAN_GRID_WILAYAH, validasi_berkas_geojson  # noqa: E402
 from eval.konsensus import muat_mask_pasti_dan_ragu  # noqa: E402
 from eval.validasi_anotasi import baca_pgw, raster_geometri  # noqa: E402
+from pipeline.config import get_data_dir  # noqa: E402
 
 
 def _muat_awan_dingin_dari_folder(folder_adegan: Path, tinggi: int, lebar: int) -> Optional[np.ndarray]:
@@ -185,7 +186,7 @@ def main() -> None:
     parser.add_argument("--paket", required=True, help="Akar paket anotasi (<paket>/<region>/<scene_id>/).")
     parser.add_argument("--max-cold-pct", type=float, default=1.0)
     parser.add_argument("--max-cold-px", type=int, default=20)
-    parser.add_argument("--out", default=r"D:\upwind_data\laporan_lokal\segmentasi_s1\qc_anotasi.json")
+    parser.add_argument("--out", default=str(get_data_dir() / "laporan_lokal" / "segmentasi_s1" / "qc_anotasi.json"))
     args = parser.parse_args()
     out_j = Path(args.out)
     out_c = out_j.with_suffix(".csv")

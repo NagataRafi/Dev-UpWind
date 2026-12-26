@@ -14,7 +14,9 @@ from pathlib import Path
 
 import pytest
 
-_UPWIND_DATA_ROOT = Path(os.environ.get("UPWIND_DATA_ROOT", "D:/upwind_data"))
+from pipeline.config import get_data_dir
+
+_UPWIND_DATA_ROOT = get_data_dir()
 DIR_OUTPUT_DEFAULT = _UPWIND_DATA_ROOT / "dasbor_hasil"
 DIR_GALERI = DIR_OUTPUT_DEFAULT / "galeri"
 

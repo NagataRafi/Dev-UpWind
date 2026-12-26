@@ -27,12 +27,15 @@ from scipy.ndimage import map_coordinates, binary_dilation, binary_erosion
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+from pipeline.config import get_data_dir
+
 ANOTASI_DIR = REPO_ROOT / "docs" / "anotasi" / "kalteng"
-RENDER_BARU_DIR = Path(r"D:\upwind_data\anotasi_pilot\render_baru_20261107")
-DATASET_V3_DIR = Path(r"D:\upwind_data\dataset_p3a_fisik_v3")
-KONSENSUS_TERREGISTRASI_DIR = Path(r"D:\upwind_data\anotasi_pilot\konsensus_terregistrasi")
-DATASET_LABEL_V1_DIR = Path(r"D:\upwind_data\dataset_p3a_label_v1")
-REGISTRASI_CEK_DIR = Path(r"D:\upwind_data\anotasi_pilot\registrasi_cek")
+_DATA_DIR = get_data_dir()
+RENDER_BARU_DIR = _DATA_DIR / "anotasi_pilot" / "render_baru_20261107"
+DATASET_V3_DIR = _DATA_DIR / "dataset_p3a_fisik_v3"
+KONSENSUS_TERREGISTRASI_DIR = _DATA_DIR / "anotasi_pilot" / "konsensus_terregistrasi"
+DATASET_LABEL_V1_DIR = _DATA_DIR / "dataset_p3a_label_v1"
+REGISTRASI_CEK_DIR = _DATA_DIR / "anotasi_pilot" / "registrasi_cek"
 
 TARGET_ADEGAN = [
     "asap_2019-09-05",

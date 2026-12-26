@@ -26,6 +26,7 @@ from eval.kesepakatan_anotasi import (  # noqa: E402
 )
 from eval.konsensus import bangun_label_konsensus, muat_mask_pasti_dan_ragu  # noqa: E402
 from eval.validasi_anotasi import baca_pgw  # noqa: E402
+from pipeline.config import get_data_dir  # noqa: E402
 
 
 def _cari_hasil(dir_adegan: Path) -> Optional[Path]:
@@ -131,7 +132,7 @@ def main() -> None:
     parser.add_argument("--dir-b", required=True, help="Folder penganotasi B (<dir_b>/<region>/<scene_id>/).")
     parser.add_argument("--split-json", default=str(REPO_ROOT / "config" / "split_s1" / "uji_v1.json"))
     parser.add_argument("--hanya-ganda", action="store_true", default=True)
-    parser.add_argument("--out", default=r"D:\upwind_data\laporan_lokal\segmentasi_s1\iaa")
+    parser.add_argument("--out", default=str(get_data_dir() / "laporan_lokal" / "segmentasi_s1" / "iaa"))
     args = parser.parse_args()
 
     split = json.loads(Path(args.split_json).read_text(encoding="utf-8"))

@@ -57,7 +57,7 @@ Seluruh pekerjaan resmi berada di repositori lokal `upwind_proj` (dan *worktree*
 
 | Jalur Berkas | Fungsi Teknis | Status |
 | :--- | :--- | :---: |
-| `pipeline/config.py` | Membaca konfigurasi `.env` dan menentukan `DATA_ROOT` secara terpusat tanpa membocorkan kunci rahasia. | **ADA** |
+| `pipeline/config.py` | Membaca konfigurasi `.env` dan menyediakan `get_data_dir()` (`UPWIND_DATA_DIR` > `UPWIND_DATA_ROOT` > `DATA_ROOT` > `D:\upwind_data`) serta `DATA_ROOT` secara terpusat tanpa membocorkan kunci rahasia. | **ADA** |
 | `pipeline/hsd_header.py` | Mengurai struktur biner blok header Himawari Standard Data (HSD) sesuai panduan teknis resmi JMA. **[Literatur]** | **ADA** |
 | `pipeline/olah_himawari_fm1.py` | Kalibrasi reflektansi optik, konversi suhu kecerahan (TB) radiasi termal Planck, dan transformasi koordinat piksel. | **ADA** |
 | `pipeline/kotak_fm1.py` | Memotong citra wilayah geografis Riau dan Kalimantan Tengah serta menambahkan kisi koordinat dan batas pantai 10 m. | **ADA** |
@@ -461,7 +461,7 @@ Seluruh fungsi/kelas publik non-tes di bawah ini telah diverifikasi langsung dar
 
 | Berkas | Fungsi / Kelas Publik & Parameter | Masukan | Keluaran | Efek Samping |
 | :--- | :--- | :--- | :--- | :--- |
-| `pipeline/config.py` | `get_firms_map_key()` | - | `str` (nilai `FIRMS_MAP_KEY`) | Membaca `.env` / env |
+| `pipeline/config.py` | `get_data_dir()`, `get_firms_map_key()` | - | `Path` (prioritas `UPWIND_DATA_DIR` > `UPWIND_DATA_ROOT` > `DATA_ROOT` > `D:\upwind_data`) / `str` (`FIRMS_MAP_KEY`) | Membaca env / `.env` |
 | `pipeline/hsd_header.py` | `parse_header_full(b, upto=7)` | `bytes`, `int` | `dict` (blok header 1–7 HSD) | Tidak ada |
 | `pipeline/hsd_header.py` | `fetch_head(url, nbytes=16384)` | `str`, `int` | `bytes` | Permintaan HTTP Range |
 | `pipeline/olah_himawari_fm1.py` | `baca_hsd(path)` | `str \| Path` | `(dict info, np.ndarray)` | Membaca `.DAT.bz2` |

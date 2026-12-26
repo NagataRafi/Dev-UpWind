@@ -125,8 +125,10 @@ def tulis_md(rows, path):
 
 
 def main():
+    from pipeline.config import get_data_dir
+
     dir_ds = sys.argv[1] if len(sys.argv) > 1 else \
-        r"D:\upwind_data\dataset_p3a_fisik_v2"
+        str(get_data_dir() / "dataset_p3a_fisik_v2")
     out = sys.argv[2] if len(sys.argv) > 2 else \
         "docs/laporan/2026-10-31_tabel-statistik-laut-p3a.md"
     pantai = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

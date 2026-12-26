@@ -27,8 +27,12 @@ import numpy as np
 from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+from pipeline.config import get_data_dir
+
 ANOTASI_DIR = REPO_ROOT / "docs" / "anotasi" / "kalteng"
-DATASET_DIR_DEFAULT = Path(r"D:\upwind_data\dataset_p3a_fisik_v3")
+DATASET_DIR_DEFAULT = get_data_dir() / "dataset_p3a_fisik_v3"
 
 TARGET_ADEGAN = [
     "asap_2019-09-05",

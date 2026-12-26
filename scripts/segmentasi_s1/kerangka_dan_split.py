@@ -43,13 +43,16 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "pipeline"))
+from pipeline.config import get_data_dir  # noqa: E402
 from hsd_header import parse_header_full  # noqa: E402
 from navigasi_ahi import latlon_ke_col_line  # noqa: E402
 from olah_himawari_fm1 import tb_ir  # noqa: E402
 from pembuat_dataset import KOTAK_GRID, hitung_sudut_zenit_surya  # noqa: E402
 
-DATA_ROOT = Path(r"D:\upwind_data")
+DATA_ROOT = get_data_dir()
 FIRMS_CACHE_ROOT = DATA_ROOT / "kerawanan_cache" / "firms"
 LOCAL_OUT = DATA_ROOT / "laporan_lokal" / "segmentasi_s1"
 SPLIT_DIR = REPO_ROOT / "config" / "split_s1"

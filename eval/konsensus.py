@@ -213,7 +213,9 @@ def main():
     parser.add_argument("--pgw", default=None, help="Jalur berkas .pgw")
     parser.add_argument("--out-png", default=None, help="Jalur simpan label PNG")
     parser.add_argument("--adegan-dir", default="docs/anotasi/kalteng", help="Direktori kumpulan adegan kanonik")
-    parser.add_argument("--out-dir", default=r"D:\upwind_data\anotasi_pilot\konsensus", help="Direktori keluaran konsensus")
+    from pipeline.config import get_data_dir
+
+    parser.add_argument("--out-dir", default=str(get_data_dir() / "anotasi_pilot" / "konsensus"), help="Direktori keluaran konsensus")
     args = parser.parse_args()
 
     if args.a and args.b and args.pgw:

@@ -459,9 +459,12 @@ def buat_tabel_e4_vs_e1_b_fold1(data_fase1b: Dict[str, Any], rows: List[Dict[str
 
 
 def main():
+    from pipeline.config import get_data_dir
+
     root = Path(__file__).resolve().parent.parent
-    folder_fase1b = Path(r"D:\upwind_data\fase1b_hasil")
-    folder_pilot = Path(r"D:\upwind_data\pilot_hasil")
+    data_dir = get_data_dir()
+    folder_fase1b = data_dir / "fase1b_hasil"
+    folder_pilot = data_dir / "pilot_hasil"
     path_laporan_pilot = root / "docs" / "laporan" / "2026-11-10_pilot-hasil.md"
 
     print("=" * 80)

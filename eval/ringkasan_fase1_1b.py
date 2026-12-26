@@ -19,8 +19,10 @@ from typing import Any, Dict, List, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
+from pipeline.config import get_data_dir
+
 # Jalur berkas data eksternal (read-only)
-_UPWIND_DATA_ROOT = Path(os.environ.get("UPWIND_DATA_ROOT", r"D:\upwind_data"))
+_UPWIND_DATA_ROOT = get_data_dir()
 DIR_PILOT = _UPWIND_DATA_ROOT / "pilot_hasil"
 DIR_FASE1B = _UPWIND_DATA_ROOT / "fase1b_hasil"
 

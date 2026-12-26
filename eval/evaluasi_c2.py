@@ -22,11 +22,13 @@ from pilot.metrik import (
     rakit_mosaik_label_460x640,
     rakit_mosaik_prediksi_460x640,
 )
+from pipeline.config import get_data_dir
 
 DEFAULT_CKPT_PATH = Path(r"D:\best_unet_smokeviz\best_unet_smokeviz")
-DEFAULT_LABEL_DIR = Path(r"D:\upwind_data\dataset_p3a_label_v1")
-DEFAULT_FISIK_DIR = Path(r"D:\upwind_data\dataset_p3a_fisik_v3")
-DEFAULT_RAW_OUT = Path(r"D:\upwind_data\laporan_lokal\c2\hasil_c2_model_rekan.json")
+_DATA_DIR = get_data_dir()
+DEFAULT_LABEL_DIR = _DATA_DIR / "dataset_p3a_label_v1"
+DEFAULT_FISIK_DIR = _DATA_DIR / "dataset_p3a_fisik_v3"
+DEFAULT_RAW_OUT = _DATA_DIR / "laporan_lokal" / "c2" / "hasil_c2_model_rekan.json"
 
 
 def muat_checkpoint_aman(checkpoint_path: Path = DEFAULT_CKPT_PATH) -> Dict[str, Any]:
