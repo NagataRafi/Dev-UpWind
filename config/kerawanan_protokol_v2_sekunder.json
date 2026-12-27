@@ -1,0 +1,157 @@
+{
+  "schema_version": "kerawanan_protokol_v2_sekunder",
+  "config_version": "2.0.0-draft.5",
+  "bagian": "SEKUNDER",
+  "status_protokol": "DRAF_BELUM_TERKUNCI",
+  "kebijakan_amendemen": {
+    "boleh_diamendemen_sampai": "2027-01-01",
+    "syarat_amendemen": "Setiap amendemen sebelum 2027-01-01 wajib mencatat alasan tertulis, nomor versi baru, dan hash SHA-256 baru di docs/protokol_kerawanan_v2_sekunder.md serta Changelog.md; mulai 2027-01-01 bagian sekunder dibekukan untuk periode uji prospektif 2027.",
+    "riwayat_amendemen": [
+      {
+        "id": "A-SEC-001",
+        "tanggal_utc": "2026-12-27",
+        "dari_versi": "2.0.0-draft.3",
+        "ke_versi": "2.0.0-draft.4",
+        "sha256_sebelumnya": "47ad513295db257ab646b665477fd9010ce067d18513431d36d1f2a7e8d42db2",
+        "alasan": "Menambahkan kebijakan retensi rolling ~12 run ECMWF Open Data: wajib unduh tiap hari, simpan hanya potongan 11.484 sel darat 3 pulau (bukan medan global GRIB2, dengan hitung ulang ukuran harian/tahunan), catat run terlewat sebagai celah tanpa isi ulang (no backfill), dan wajib verifikasi checksum SHA-256 arsip."
+      },
+      {
+        "id": "A-SEC-002",
+        "tanggal_utc": "2026-12-27",
+        "dari_versi": "2.0.0-draft.4",
+        "ke_versi": "2.0.0-draft.5",
+        "sha256_sebelumnya": "3fc167411d55f4fd7341fcad7b96d8aea47e44e652796f7742607d1bff819f2e",
+        "alasan": "Menyelaraskan kalibrasi kuantil IFS dengan Opsi Cadangan K1e pada draf PRIMER 2.0.0-draft.4: acuan latih curah hujan (precip_sum_mm, hujan_14h_mm, cdd_hari) dialihkan ke CDS reanalysis-era5-single-levels 0,25 deg (bukan ERA5-Land), sedangkan suhu maksimum (suhu_maks_c) dan kelembapan tanah lapisan 1 (soil_moisture_0_7cm_m3m3) tetap terhadap CDS reanalysis-era5-land 0,10 deg; sel sampel berstrata disyaratkan menempati 60 sel induk ERA5 0,25 deg unik per pulau agar sampel hujan tidak terduplikasi."
+      }
+    ]
+  },
+  "verifikasi_sumber_ifs_historis": {
+    "tanggal_verifikasi": "2026-12-27",
+    "ecmwf_open_data_0_1_deg": {
+      "url_resmi": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
+      "url_mirror_aws": "https://registry.opendata.aws/ecmwf-forecasts/",
+      "lisensi": "CC-BY-4.0 + ECMWF Terms of Use",
+      "tanggal_mulai_0p1_resmi": "2026-10-20 (terverifikasi langsung di s3://ecmwf-forecasts mulai 20261020/06z/ifs/0p1/)",
+      "tanggal_mulai_aws_0p25_0p4": "2023-01-18 (terverifikasi langsung di s3://ecmwf-forecasts)",
+      "retensi_portal_data_ecmwf_int": "Rolling archive 12 forecast runs (~2-3 hari)",
+      "mirror_azure_dan_gcp_0p1": "Tidak mungkin lebih awal dari tanggal peluncuran resmi ECMWF 2026-10-20; tanggal awal bucket historis 0p25/0p4 di Azure & GCP [Belum Diverifikasi] langsung karena kendala akses halaman JS.",
+      "mencakup_2022_2025": false,
+      "verifikasi_swvl1_di_stream_sfc": {
+        "tersedia": true,
+        "param_grib": "vsw",
+        "levtype": "sol",
+        "levelist_lapisan_1_0_7cm": "1",
+        "param_pendamping_terverifikasi": ["2t (sfc)", "mx2t3 (sfc)", "tp (sfc)", "vsw level 1..4 (sol)"],
+        "berkas_index_diuji": "https://data.ecmwf.int/forecasts/20261226/00z/ifs/0p1/oper/20261226000000-6h-oper-fc-sfc.index",
+        "ukuran_byte_range_per_langkah": "~5,5 MB untuk 4 pesan (vsw L1, 2t, mx2t3, tp) via HTTP Range tanpa batas kuota 10k/hari"
+      }
+    },
+    "alternatif_open_meteo_historical_forecast": {
+      "url_resmi": "https://open-meteo.com/en/docs/historical-forecast-api",
+      "model": "ecmwf_ifs (IFS HRES 9 km O1280 grid)",
+      "tersedia_sejak": "2017-01-01",
+      "mencakup_2022_2025": true,
+      "lisensi": "CC-BY-4.0 (Free API hanya non-komersial)",
+      "kuota_free_tier": "10.000 call berbobot/hari, 5.000/jam, 600/menit (1 lokasi x 14 hari x <=10 variabel = 1 call)",
+      "kelayakan_kalibrasi": "Tidak layak untuk seluruh 11.484 sel x 4 tahun (1.205.820 call = 121 hari), tetapi LAYAK untuk sampel berstrata 60 sel darat/pulau (180 sel total x 1.461 hari = 18.900 call berbobot = ~2 hari kuota gratis)."
+    }
+  },
+  "koreksi_kuantil_ifs_vs_acuan_cds": {
+    "acuan_latih_per_kelompok_variabel": {
+      "curah_hujan": {
+        "acuan_cds": "CDS reanalysis-era5-single-levels 0,25 deg (BUKAN ERA5-Land, selaras Opsi Cadangan K1e PRIMER 2.0.0-draft.4)",
+        "variabel_kandidat": ["hujan_14h_mm", "precip_sum_mm (diuji bias material)", "cdd_hari (diuji bias material)"],
+        "pemasangan_sel": "Setiap sel sampel 0,10 deg dipasangkan secara deterministik ke sel induk ERA5 0,25 deg pemuatnya tanpa interpolasi (scripts/kerawanan_k0/pemetaan_grid_era5.py::petakan_sel_010_ke_era5_025)."
+      },
+      "suhu_dan_kelembapan_tanah": {
+        "acuan_cds": "CDS reanalysis-era5-land 0,10 deg",
+        "variabel_kandidat": ["suhu_maks_c", "soil_moisture_0_7cm_m3m3"],
+        "pemasangan_sel": "Pemasangan langsung 1-ke-1 pada koordinat pusat sel 0,10 deg."
+      }
+    },
+    "strategi_kalibrasi_realistis": {
+      "alasan": "Karena ECMWF Open Data 0,1 deg (0p1) baru tersedia sejak 2026-10-20 (~2 bulan, hanya musim peralihan/basah), arsip 0p1 tidak mencakup 2022-2025.",
+      "tahap_1_kalibrasi_multi_tahun": {
+        "sumber_ifs_historis": "Open-Meteo Historical Forecast API (models=ecmwf_ifs, 9 km)",
+        "periode_kalibrasi": "2022-01-01..2025-12-31 (4 tahun penuh mencakup basah 2022 & El Nino 2023; dilarang menyentuh 2026)",
+        "sampel_berstrata": "60 sel darat 0,10 deg berstrata per pulau (180 sel total; ~18.900 call berbobot Open-Meteo = ~2 hari kuota gratis) dengan syarat <= 1 sel sampel per sel induk ERA5 0,25 deg (60 sel induk ERA5 0,25 deg unik per pulau = 180 sel induk unik) agar distribusi kalibrasi hujan tidak terduplikasi.",
+        "strata_pemetaan": "terpisah_per_pulau (sumatra, kalimantan, papua)"
+      },
+      "tahap_2_verifikasi_kesetaraan_grib_0p1": {
+        "tujuan": "Memverifikasi apakah distribusi ECMWF Open Data 0p1 GRIB (-sfc AWS S3) setara dengan Open-Meteo Historical Forecast ecmwf_ifs pada 180 sel sampel berstrata (baik untuk hujan terhadap ERA5 0,25 deg maupun suhu/kelembapan tanah terhadap ERA5-Land 0,10 deg).",
+        "periode_tumpang_tindih": "2026-10-21..2026-12-26 (~67 hari, pada 180 sel berstrata yang sama; murni diagnostik cuaca tanpa hotspot 2026)",
+        "dampak_bila_berbeda_material": "Jika ditemukan bias material antara GRIB 0p1 dan Open-Meteo ecmwf_ifs, dicatat sebagai amendemen sekunder berhash sebelum 2027-01-01 (termasuk opsi mengganti koreksi kuantil setelah akumulasi 1 tahun penuh GRIB 0p1 selesai)."
+      }
+    },
+    "kriteria_bias_material": {
+      "abs_bias_per_std_lebih_dari": 0.25,
+      "ks_stat_lebih_dari": 0.15,
+      "rasio_std_min": 0.8,
+      "rasio_std_maks": 1.25
+    },
+    "metode_pemetaan": "Pemetaan kuantil monoton 41 simpul (0,00; 0,025; ...; 1,00) tanpa ekstrapolasi (dijepit ke simpul ujung + penanda di_luar_rentang_kalibrasi).",
+    "validasi_pra_kunci_tanpa_2026": {
+      "metode": "Leave-One-Year-Out (LOYO) 4 lipatan pada 2022..2025 (latih 3 tahun -> uji distribusi OOS & dampak skor indeks pada tahun ke-4)",
+      "syarat_terima_per_pulau_variabel": "Menurunkan rata-rata KS dan |bias|/std OOS pada minimal 3 dari 4 tahun LOYO serta tidak menurunkan PR-AUC indeks > 0,005 pada tahun ditahan; variabel yang memburuk dibiarkan tanpa pemetaan untuk pulau tersebut."
+    }
+  },
+  "rantai_operasional_harian_rencana": {
+    "status": "HANYA_RENCANA_BELUM_DIBANGUN",
+    "unit_systemd_terpisah": "upwind-kerawanan-prospektif.timer + upwind-kerawanan-prospektif.service (harian 01:30 WIB / 18:30 UTC, Nice=10, IOSchedulingClass=idle; TIDAK memodifikasi upwind-terkini.timer maupun nginx)",
+    "kendala_retensi_ecmwf": "Portal ECMWF Open Data hanya menyimpan ~12 run terakhir (~2-3 hari rolling archive), sehingga timer prospektif WAJIB mengunduh tiap hari.",
+    "sumber_cuaca_harian": "ECMWF Open Data IFS 0,1 deg -sfc (unduh HTTP Range 4 pesan GRIB2: vsw level 1, 2t, mx2t3, tp; tanpa batas kuota 10.000 call/hari), segera diekstrak ke potongan 11.484 sel darat 3 pulau lalu berkas GRIB global sementara dihapus. Koreksi kuantil hujan memetakan ke acuan ERA5 0,25 deg, sedangkan suhu/kelembapan tanah ke acuan ERA5-Land 0,10 deg.",
+    "kebijakan_penyimpanan_potongan_3_pulau": {
+      "simpan_medan_global": false,
+      "jumlah_sel_disimpan": 11484,
+      "rincian_ukuran_hitung_ulang": {
+        "perbandingan_medan_global_tidak_disimpan": "GRIB2 global penuh ~65 MiB/langkah x 32 langkah (0..96h) = ~2,08 GiB/hari (~759 GiB/tahun); HTTP Range sementara ~5,5 MiB x 32 = ~176 MiB/hari dan langsung dihapus usai ekstraksi.",
+        "potongan_cuaca_harian_3_pulau_npz": {
+          "mentah_float32_byte_per_hari": 734976,
+          "mentah_kib_per_hari": 717.8,
+          "terkompresi_kib_per_hari_rentang": [250, 325],
+          "terkompresi_mib_per_tahun_365h_rentang": [89.1, 115.8],
+          "rumus": "11.484 sel darat x 4 horizon (h0..h3) x 4 variabel harian x 4 B float32 = 734.976 B (~717,8 KiB) mentah; kompresi zlib ~0,35-0,45."
+        },
+        "opsi_potongan_3_jaman_3_pulau_npz": {
+          "mentah_float32_byte_per_hari": 5879808,
+          "mentah_mib_per_hari": 5.61,
+          "terkompresi_mib_per_hari_rentang": [1.7, 2.2],
+          "terkompresi_mib_per_tahun_365h_rentang": [620.5, 803.0]
+        },
+        "keluaran_skor_prospektif_3_pulau_json_gz": {
+          "kib_per_pulau_per_hari_rentang": [250, 450],
+          "kib_3_pulau_per_hari_rentang": [750, 1350],
+          "mib_3_pulau_per_tahun_365h_rentang": [267.3, 481.2]
+        },
+        "total_arsip_harian_rekomendasi_harian_plus_skor": {
+          "mib_per_hari_rentang": [0.98, 1.64],
+          "mib_per_tahun_365h_rentang": [357.0, 598.0],
+          "gib_per_tahun_365h_rentang": [0.35, 0.58]
+        }
+      }
+    },
+    "kebijakan_run_terlewat_celah": {
+      "isi_ulang_backfill_diizinkan": false,
+      "aturan": "Jika suatu siklus harian gagal atau terlewat melampaui jendela rolling ~12 run ECMWF, tanggal tersebut WAJIB dicatat sebagai celah (gap) eksplisit pada berkas append-only celah_run.jsonl (tanggal_utc, waktu_coba_utc, alasan_gagal) dan TIDAK diisi ulang dari hari/sumber lain. Persentase hari lengkap vs celah dilaporkan jujur pada evaluasi prospektif."
+    },
+    "verifikasi_checksum_arsip": {
+      "algoritma": "SHA-256",
+      "berkas_manifes": "~/upwind_data/kerawanan/arsip_prospektif/manifest_sha256.jsonl (hanya-tambah)",
+      "aturan": "Setiap berkas potongan cuaca (.npz) dan keluaran skor (.json.gz) harian langsung dihitung SHA-256-nya saat ditulis; skrip verifikasi checksum dijalankan berkala (mingguan) dan WAJIB lulus 100% sebelum evaluasi prospektif 2027."
+    },
+    "sumber_hotspot_harian": "NASA FIRMS VIIRS_NOAA20_NRT (jendela ketat < t: [t-30, t-1] UTC)",
+    "estimasi_beban_server": "CPU <= 4 core (upwind-heavy), puncak RAM < 1,5 GiB, durasi < 3 menit/hari."
+  },
+  "uji_prospektif_2027_rencana": {
+    "status": "HANYA_RENCANA_BELUM_DIBANGUN",
+    "peran": "Uji sekunder terpisah untuk mengukur kinerja prakiraan operasional nyata (termasuk galat prakiraan cuaca h=1..3 dan koreksi kuantil IFS), terpisah dari uji retrospektif terkunci 2026.",
+    "periode": "2027-01-01..2027-12-31 (1 tahun kalender penuh)",
+    "arsip_hanya_tambah": "Simpan berkas harian tak-diubah (append-only) di ~/upwind_data/kerawanan/arsip_prospektif/YYYY/MM/kerawanan_<pulau>_<YYYY-MM-DD>.json.gz + potongan cuaca harian .npz + manifest_sha256.jsonl + celah_run.jsonl.",
+    "label_evaluasi": "VIIRS_NOAA20_SP (pasca-rilis 2-3 bulan), dengan pembanding awal VIIRS_NOAA20_NRT ditandai sementara.",
+    "metrik_evaluasi": [
+      "pr_auc_dan_roc_auc_agregat_wilayah_bulan per horizon h=0,1,2,3 (degradasi lead-time nyata)",
+      "delta_pr_dan_delta_roc vs B1, B2, B3_pers7 (bootstrap blok spasial-mingguan)",
+      "precision, recall, lift kelas tinggi, monotonisitas kelas, % sel-horizon di_luar_rentang_kalibrasi, dan rasio kelengkapan hari vs celah (gap)"
+    ]
+  }
+}

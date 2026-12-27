@@ -1,0 +1,403 @@
+{
+  "schema_version": "kerawanan_protokol_v2_primer",
+  "config_version": "2.0.0",
+  "bagian": "PRIMER",
+  "kebijakan_perubahan": "TIDAK BOLEH DIUBAH setelah status_protokol diubah menjadi TERKUNCI.",
+  "status_protokol": "TERKUNCI",
+  "tanggal_dikunci_utc": "2026-12-27",
+  "persetujuan_pengguna": "protokol disetujui, kunci",
+  "IZINKAN_EVAL_UJI_SATU_KALI": false,
+  "syarat_penguncian_terpenuhi": [
+    "Cek ketersediaan live VIIRS_NOAA20_SP lewat /api/data_availability selesai (2026-12-27T02:18:58Z: max_date=2026-09-30; menunggu hingga 2026-11-30 sebelum uji tunggal, batas waktu 2027-03-31).",
+    "Uji saniti hujan tiga arah K1e selesai: gerbang ERA5-Land vs ERA5 0,25 deg GAGAL (korelasi sel-hari 0,7265 < 0,80) dan tidak dilonggarkan; Opsi Cadangan K1e (hujan dari CDS reanalysis-era5-single-levels 0,25 deg, suhu/kelembapan tanah dari CDS reanalysis-era5-land 0,10 deg) diterapkan ke PRIMER sebelum ada metrik kerawanan atau 2026.",
+    "Pengguna menulis persetujuan eksplisit 'protokol disetujui, kunci' pada 2026-12-27 setelah meninjau ringkasan perubahan PRIMER K1f."
+  ],
+  "grid": {
+    "resolusi_deg": 0.1,
+    "resolusi_km_ekuador": 11.132,
+    "acuan_batas_darat": "Natural Earth 1:10m Admin 1 - States, Provinces v5.1.1 (Public Domain, iso_a2=ID)",
+    "filter_laut_tambahan_sm_min_m3m3": 0.005,
+    "wilayah": {
+      "sumatra": {
+        "label_tampilan": "Pulau Sumatra (10 provinsi Indonesia, batas darat nyata)",
+        "bbox_unduh": [95.0, -6.0, 109.2, 6.0],
+        "bbox_unduh_era5_025": [95.0, -6.0, 109.25, 6.0],
+        "sel_bbox_010": 17303,
+        "sel_bbox_025": 2842,
+        "sel_darat": 3842
+      },
+      "kalimantan": {
+        "label_tampilan": "Kalimantan bagian Indonesia (seluruh provinsi Indonesia, batas darat nyata)",
+        "bbox_unduh": [108.6, -4.9, 119.1, 4.4],
+        "bbox_unduh_era5_025": [108.5, -5.0, 119.25, 4.5],
+        "sel_bbox_010": 9964,
+        "sel_bbox_025": 1716,
+        "sel_darat": 4333
+      },
+      "papua": {
+        "label_tampilan": "Pulau Papua bagian Indonesia (seluruh provinsi Indonesia, batas darat nyata)",
+        "bbox_unduh": [129.7, -9.2, 141.0, 1.1],
+        "bbox_unduh_era5_025": [129.5, -9.25, 141.0, 1.25],
+        "sel_bbox_010": 11856,
+        "sel_bbox_025": 2021,
+        "sel_darat": 3309
+      }
+    },
+    "total_sel_darat": 11484,
+    "total_sel_bbox_010": 39123,
+    "total_sel_bbox_025": 6579
+  },
+  "pembagian_periode": {
+    "zona_waktu": "UTC",
+    "catatan_zona_waktu": "Agregasi harian UTC (00:00-24:00 UTC = 07:00-07:00 WIB / 08:00-08:00 WITA / 09:00-09:00 WIT), konsisten dengan kerawanan v1 serta konvensi akumulasi 1-jam ERA5 single-levels dan siklus 00:00 UTC ERA5-Land.",
+    "warmup_mulai": "2018-12-01",
+    "warmup_akhir": "2018-12-31",
+    "pengembangan_mulai": "2019-01-01",
+    "pengembangan_akhir": "2025-12-31",
+    "catatan_pengembangan": "2019 adalah tahun kalender penuh terawal untuk sensor tunggal VIIRS NOAA-20 (tersedia sejak 2018-04-01; VIIRS S-NPP berhenti permanen 2026-11-02 15:40 UTC). Tahun 2023-2025 sudah dipakai pada evaluasi v1 sehingga masuk pengembangan/kalibrasi dan TIDAK diperlakukan sebagai uji.",
+    "validasi_internal": {
+      "metode_utama": "rolling_origin_2023_2025",
+      "lipatan_rolling_origin_utama": [
+        {"latih": "2019-01-01..2022-12-31", "val": "2023-01-01..2023-12-31"},
+        {"latih": "2019-01-01..2023-12-31", "val": "2024-01-01..2024-12-31"},
+        {"latih": "2019-01-01..2024-12-31", "val": "2025-01-01..2025-12-31"}
+      ],
+      "diagnostik_sekunder": [
+        "rolling_origin_awal: 2019-2021 -> 2022",
+        "leave_one_year_out_7_lipatan (2019..2025)"
+      ]
+    },
+    "uji_terkunci_mulai": "2026-01-01",
+    "uji_terkunci_akhir": "2026-11-30",
+    "aturan_uji": "SATU_KALI_SAJA",
+    "bulan_musim_kemarau": [6, 7, 8, 9, 10],
+    "bulan_musim_basah": [11, 12, 1, 2, 3, 4, 5]
+  },
+  "aturan_waktu_uji_firms": {
+    "sensor_tunggal": "VIIRS NOAA-20 (375 m)",
+    "confidence_lolos": ["nominal", "high"],
+    "produk_wajib_sebelum_batas_waktu": "VIIRS_NOAA20_SP",
+    "cakupan_sp_wajib": "2026-01-01..2026-11-30",
+    "cara_verifikasi": "Periksa max_date VIIRS_NOAA20_SP via endpoint /api/data_availability tanpa mencetak kunci.",
+    "status_verifikasi_live_terakhir": {
+      "tanggal_utc": "2026-12-27T02:18:58Z",
+      "viirs_noaa20_sp_max_date": "2026-09-30",
+      "viirs_noaa20_nrt_range": "2026-10-01..2026-12-26",
+      "viirs_snpp_nrt_max_date": "2026-11-02"
+    },
+    "batas_waktu_tunggu_sp": "2027-03-31",
+    "larangan_nrt_dini": "DILARANG memulai evaluasi uji tunggal 2026 dengan VIIRS_NOAA20_NRT sebelum tanggal 2027-03-31.",
+    "aturan_pasca_batas_waktu": "Jika pada 2027-03-31 VIIRS_NOAA20_SP belum mencakup hingga 2026-11-30, uji tunggal dijalankan memakai VIIRS_NOAA20_SP sampai tanggal akhir SP terbaru ditambah ekor VIIRS_NOAA20_NRT untuk tanggal yang belum tersedia di SP, dengan diagnostik wajib terpisah antara sub-periode SP dan NRT.",
+    "konfirmasi_snpp_berhenti": "2026-11-02T15:40:00Z (resmi NASA LANCE FIRMS FAQ & live /api/data_availability, diakses 2026-12-27)"
+  },
+  "sumber_cuaca_primer": {
+    "sumber": "Copernicus CDS (kombinasi dua koleksi resmi: ERA5 single-levels untuk hujan, ERA5-Land untuk suhu 2 m & kelembapan tanah)",
+    "lisensi": "CC-BY-4.0",
+    "koleksi_curah_hujan": {
+      "dataset_cds": "reanalysis-era5-single-levels",
+      "product_type": "reanalysis",
+      "doi": "10.24381/cds.adbb2d47",
+      "resolusi_grid_deg": 0.25,
+      "resolusi_native_km": 31.0,
+      "resolusi_efektif_komponen_hujan_deg": 0.25,
+      "resolusi_efektif_komponen_hujan_km": 27.83,
+      "variabel": {
+        "nama_api": "total_precipitation",
+        "satuan_asli": "m",
+        "satuan_turunan": "mm",
+        "konvensi_katalog_resmi": "Akumulasi 1 jam yang berakhir pada waktu validitas (katalog resmi CDS diakses 2026-12-27).",
+        "penurunan_harian_utc": "Jumlah 24 nilai per jam (d)T01:00Z..(d)T23:00Z dan (d+1)T00:00Z dikali 1000,0 dengan jepit max(0,0, val) per langkah; wajib 24/24 jam valid (kurang -> null). Membutuhkan 1 langkah tambahan (d_akhir+1)T00:00Z."
+      }
+    },
+    "koleksi_suhu_dan_kelembapan_tanah": {
+      "dataset_cds": "reanalysis-era5-land",
+      "doi": "10.24381/cds.e2161bac",
+      "resolusi_grid_deg": 0.1,
+      "resolusi_native_km": 9.0,
+      "variabel": {
+        "suhu_2m": {
+          "nama_api": "2m_temperature",
+          "satuan_asli": "K",
+          "satuan_turunan": "degC",
+          "penurunan_harian_utc": "Maksimum 24 nilai sesaat dT00..dT23 (>= 18/24 jam valid) dikurangi 273,15."
+        },
+        "kelembapan_tanah_lapisan_1": {
+          "nama_api": "volumetric_soil_water_layer_1",
+          "lapisan_kedalaman_cm": "0-7",
+          "satuan_asli": "m3 m-3",
+          "satuan_turunan": "m3/m3",
+          "penurunan_harian_utc": "Rata-rata 24 nilai sesaat dT00..dT23 (>= 18/24 jam valid); nilai < 0,005 -> null (sel air)."
+        }
+      },
+      "catatan_variabel_tidak_dipakai": {
+        "nama_api": "total_precipitation (ERA5-Land)",
+        "dipakai_di_indeks_v2": false,
+        "aturan_dokumentasi_saja": "Stempel (d+1)T00:00:00Z (step 24 siklus 00:00 UTC) dikali 1000,0 dengan jepit max(0,0, val); didokumentasikan hanya sebagai catatan teknis dan TIDAK dipakai dalam indeks kerawanan v2 karena gagal gerbang saniti K1e."
+      }
+    },
+    "pemetaan_hujan_025_ke_sel_010": {
+      "metode": "nilai_sel_pemuat_tanpa_interpolasi",
+      "interpolasi_spasial": false,
+      "definisi_batas_sel_era5_025": "Setiap sel ERA5 0,25 deg berpusat di (lat_e5, lon_e5) = (0,25*i, 0,25*j) dengan i,j bilangan bulat mencakup interval setengah terbuka [lat_e5 - 0,125; lat_e5 + 0,125) x [lon_e5 - 0,125; lon_e5 + 0,125).",
+      "aturan_titik_tepat_di_perbatasan": "Deterministik membulat ke arah utara/timur (+inf): idx = floor((x + 0,125) / 0,25), c = idx * 0,25 dievaluasi dengan aritmetika desimal eksak (mis. 0,125 -> 0,25; -0,125 -> 0,00). Untuk pusat sel 0,10 deg pada kelipatan 0,10 deg, secara matematis tidak ada titik tengah yang jatuh di perbatasan 0,25 deg (4k != 5(2m+1)), namun aturan batas tetap dikunci untuk determinisme penuh.",
+      "implementasi_rujukan": "scripts/kerawanan_k0/pemetaan_grid_era5.py::petakan_sel_010_ke_era5_025",
+      "pernyataan_resolusi_efektif": "Resolusi efektif komponen curah hujan (hujan_14h_mm / defisit_hujan dan cdd_hari / cdd) adalah 0,25 deg (~27,83 km di ekuator), meskipun dievaluasi pada kisi analisis 0,10 deg."
+    },
+    "catatan_uji_saniti_k1e": {
+      "status_gerbang_era5_land_vs_era5": "GAGAL_TIDAK_DILONGGARKAN",
+      "ambang_gerbang": {"rasio_min": 0.7, "rasio_maks": 1.4, "korelasi_sel_hari_min": 0.8},
+      "periode_dan_sampel": "2024-08-01..2024-08-31, bbox Kalteng [-2,0; 113,5; -3,0; 114,5], 9 titik koinsiden (jarak grid 0,0 deg), n=279 sel-hari (lag +-1: n=270), konvensi resmi 01..00 UTC.",
+      "pernyataan_ilmiah": "Curah hujan CDS ERA5-Land gagal mencapai korelasi sel-hari >= 0,80 terhadap CDS ERA5 single-levels (r=0,7265 < 0,80) dan TIDAK dinyatakan tervalidasi. Keputusan beralih ke CDS reanalysis-era5-single-levels untuk curah hujan (Opsi Cadangan K1e) adalah konsekuensi langsung kegagalan gerbang tersebut dan ditetapkan sebelum ada metrik kerawanan maupun evaluasi 2026.",
+      "ringkasan_tiga_arah_01_00_utc": {
+        "era5_land_cds_vs_era5_cds": {
+          "rasio_total_bulanan": 1.0554,
+          "korelasi_sel_hari_lag_0": 0.7265,
+          "korelasi_spasial_harian_lag_0": 0.9597,
+          "bias_mm_hari": 0.1921,
+          "mae_mm_hari": 1.8241,
+          "korelasi_sel_hari_lag_minus1": 0.3704,
+          "korelasi_sel_hari_lag_plus1": 0.4928
+        },
+        "open_meteo_era5_vs_era5_cds": {
+          "rasio_total_bulanan": 0.9793,
+          "korelasi_sel_hari_lag_0": 0.9998,
+          "korelasi_spasial_harian_lag_0": 1.0,
+          "bias_mm_hari": -0.0719,
+          "mae_mm_hari": 0.1011,
+          "korelasi_sel_hari_lag_minus1": 0.5151,
+          "korelasi_sel_hari_lag_plus1": 0.5173
+        },
+        "era5_land_cds_vs_open_meteo_era5": {
+          "rasio_total_bulanan": 1.0777,
+          "korelasi_sel_hari_lag_0": 0.7274,
+          "korelasi_spasial_harian_lag_0": 0.9598,
+          "bias_mm_hari": 0.264,
+          "mae_mm_hari": 1.8558,
+          "korelasi_sel_hari_lag_minus1": 0.3705,
+          "korelasi_sel_hari_lag_plus1": 0.4935
+        }
+      }
+    }
+  },
+  "rencana_unduhan_dan_kapasitas": {
+    "batas_anggaran_disk_gib": 40.0,
+    "kebijakan_penahapan_k2_vs_uji_2026": {
+      "unduhan_k2_pengembangan": "2018-12-01..2025-12-31 (+ langkah 2026-01-01T00:00Z khusus untuk menutup jam 23:00-24:00 UTC hari 2025-12-31 pada CDS ERA5 single-levels; 85 bulan = 2.588 hari).",
+      "unduhan_uji_2026": "Seluruh data uji 2026-01-01..2026-11-30 (BAIK FIRMS maupun cuaca CDS 2026-01..2026-11 + langkah 2026-12-01T00:00Z) HANYA diunduh saat VIIRS_NOAA20_SP sudah mencakup 2026-11-30 (atau mengikuti aturan tenggat 2027-03-31).",
+      "larangan_folder_uji_2026_tersegel": true
+    },
+    "periode_cds_penuh": "2018-12-01..2026-11-30 (+ langkah 2026-12-01T00:00Z; 96 bulan = 2.922 hari = 70.129 jam)",
+    "cds_era5_single_levels_tp": {
+      "variabel": ["total_precipitation"],
+      "resolusi_deg": 0.25,
+      "total_sel_bbox_3_pulau": 6579,
+      "ukuran_mentah_float32_gib": 1.719,
+      "estimasi_nc_terkompresi_gib_rentang": [0.69, 1.29],
+      "puncak_1_bulan_1_pulau_terbesar_mib_mentah": 8.07,
+      "jumlah_permintaan": "24 req pengembangan (2018-12..2025-12 tahunan + 2026-01-01T00Z) + 3 req uji 2026 (27 req total), atau 255+33=288 req bulanan",
+      "estimasi_waktu_antrean_cds_jam": [0.7, 1.8]
+    },
+    "cds_era5_land_t2m_swvl1": {
+      "variabel": ["2m_temperature", "volumetric_soil_water_layer_1"],
+      "resolusi_deg": 0.1,
+      "total_sel_bbox_3_pulau": 39123,
+      "fraksi_darat_bbox": 0.2935,
+      "ukuran_mentah_bbox_float32_gib": 20.442,
+      "ukuran_mentah_darat_float32_gib": 6.0,
+      "estimasi_nc_terkompresi_gib_rentang": [3.13, 4.76],
+      "batas_atas_konservatif_nc_gib": 10.22,
+      "puncak_1_bulan_1_pulau_terbesar_mib_mentah": 98.22,
+      "jumlah_permintaan_per_pulau_per_bulan": 288,
+      "rincian_permintaan": {"pengembangan_k2_2018_12_sd_2025_12": 255, "uji_2026_01_sd_2026_11_ditunda": 33},
+      "estimasi_waktu_antrean_cds_jam_paralel_2": [5.0, 12.0]
+    },
+    "produk_harian_terolah_permanen": {
+      "dimensi": "11.484 sel darat x 2.922 hari x 3 variabel harian (precip_sum_mm, tmax_c, sm_mean_m3m3) float32",
+      "ukuran_mentah_mib": 384.02,
+      "estimasi_terkompresi_mib": 172.81
+    },
+    "puncak_disk_gib": {
+      "mode_streaming_hapus_nc_usai_ekstrak": [0.4, 0.6],
+      "mode_simpan_penuh_nc_terkompresi_plus_harian_plus_firms": [4.1, 6.5],
+      "batas_atas_pesimis_simpan_penuh_gib": 12.0,
+      "memenuhi_batas_40_gib": true
+    },
+    "rencana_firms_viirs_noaa20": {
+      "batas_resmi_transaksi_per_10_menit": 5000,
+      "throttle_maks_transaksi_per_10_menit": 1000,
+      "jeda_minimal_antar_permintaan_detik": 0.6,
+      "aturan_kuota": "Jauh di bawah batas 5.000/10 mnt (<= 20% kuota, maks ~1.000/10 mnt), tidak memakai seluruh kuota sekaligus, dapat dilanjutkan (resumable per pulau dan jendela 10 hari dengan checkpoint).",
+      "pembagian_tahap": {
+        "tahap_k2_pengembangan_saja": {
+          "produk": "VIIRS_NOAA20_SP",
+          "rentang": "2018-12-01..2025-12-31 (2.588 hari = 777 req @ 10-hari untuk 3 pulau)",
+          "catatan": "Satu-satunya rentang FIRMS yang diunduh pada tahap K2 pengembangan."
+        },
+        "tahap_uji_2026_ditunda": {
+          "produk": "VIIRS_NOAA20_SP (atau SP + ekor NRT pasca-tenggat 2027-03-31)",
+          "rentang": "2026-01-01..2026-11-30 (334 hari = 105 req @ 10-hari untuk 3 pulau)",
+          "aturan_tunda": "Hanya diunduh saat VIIRS_NOAA20_SP sudah mencakup 2026-11-30 (atau mengikuti aturan tenggat 2027-03-31). Tidak membuat folder uji_2026_tersegel."
+        }
+      },
+      "estimasi_ukuran_csv_3_pulau_mb_rentang": [114.4, 305.2]
+    }
+  },
+  "skala_komponen_fisik": {
+    "prinsip": "Semua komponen dinyatakan dalam satuan derajat dan kilometer (1 deg = 111,32 km di ekuator), bukan sekadar jumlah sel.",
+    "horizon_hari": [0, 1, 2, 3],
+    "komponen": {
+      "defisit_hujan": {
+        "kunci_mentah": "hujan_14h_mm",
+        "sumber_cds": "reanalysis-era5-single-levels (0,25 deg, tanpa interpolasi ke 0,10 deg)",
+        "jendela_hari": 14,
+        "skala_grid_analisis_deg": 0.1,
+        "skala_grid_analisis_km": 11.13,
+        "skala_fisik_efektif_deg": 0.25,
+        "skala_fisik_efektif_km": 27.83
+      },
+      "cdd": {
+        "kunci_mentah": "cdd_hari",
+        "sumber_cds": "reanalysis-era5-single-levels (0,25 deg, tanpa interpolasi ke 0,10 deg)",
+        "jendela_hari_maks": 14,
+        "ambang_hujan_berarti_mm": 1.0,
+        "skala_grid_analisis_deg": 0.1,
+        "skala_grid_analisis_km": 11.13,
+        "skala_fisik_efektif_deg": 0.25,
+        "skala_fisik_efektif_km": 27.83
+      },
+      "kekeringan_tanah": {
+        "kunci_mentah": "soil_moisture_0_7cm_m3m3",
+        "sumber_cds": "reanalysis-era5-land (0,10 deg)",
+        "kedalaman_cm": [0, 7],
+        "skala_grid_analisis_deg": 0.1,
+        "skala_grid_analisis_km": 11.13,
+        "skala_fisik_efektif_km": 9.0
+      },
+      "suhu_maks": {
+        "kunci_mentah": "suhu_maks_c",
+        "sumber_cds": "reanalysis-era5-land (0,10 deg)",
+        "ketinggian_m": 2,
+        "skala_grid_analisis_deg": 0.1,
+        "skala_grid_analisis_km": 11.13,
+        "skala_fisik_efektif_km": 9.0
+      },
+      "riwayat_hotspot": {
+        "kunci_mentah": "hotspot_30h_log1p",
+        "jendela_hari": 30,
+        "aturan_waktu": "STRICT < t ([t-30, t-1] UTC)",
+        "skala_v1_deg": 0.75,
+        "skala_v1_km": 83.49,
+        "skala_v2_deg": 0.7,
+        "skala_v2_km": 77.92,
+        "skala_v2_setengah_lebar_deg": 0.35,
+        "skala_v2_setengah_lebar_km": 38.96,
+        "skala_v2_kernel_0_10_deg": "7x7 sel (-6,7% linear, 87,1% luas dari 0,75 deg v1)"
+      }
+    },
+    "aturan_anti_kebocoran": "Semua fitur hotspot ketat < t; fungsi fitting menolak tanggal >= 2026-01-01 dengan ValueError; data hilang = null bukan 0."
+  },
+  "varian_praregistrasi": [
+    {
+      "id": "V0",
+      "urutan_kesederhanaan": 0,
+      "nama": "v1 diperluas, skala disamakan",
+      "bobot": "sama_rata_0.20",
+      "cakupan_normalisasi_dan_kelas": "gabungan_3_pulau",
+      "spesifik_musim": false
+    },
+    {
+      "id": "V1",
+      "urutan_kesederhanaan": 1,
+      "nama": "Skala disamakan + normalisasi & ambang kelas per pulau",
+      "bobot": "sama_rata_0.20",
+      "cakupan_normalisasi_dan_kelas": "per_pulau",
+      "spesifik_musim": false
+    },
+    {
+      "id": "V2",
+      "urutan_kesederhanaan": 2,
+      "nama": "V1 + bobot non-negatif terkalibrasi per pulau (regresi logistik L2 / simplex <= 2025)",
+      "bobot": "kalibrasi_l2_nonnegatif_per_pulau",
+      "cakupan_normalisasi_dan_kelas": "per_pulau",
+      "spesifik_musim": false
+    },
+    {
+      "id": "V3",
+      "urutan_kesederhanaan": 3,
+      "nama": "V2 + bobot terpisah musim kemarau (Jun-Okt) vs basah (Nov-Mei) per pulau",
+      "bobot": "kalibrasi_l2_nonnegatif_per_pulau_musim",
+      "cakupan_normalisasi_dan_kelas": "per_pulau",
+      "spesifik_musim": true
+    },
+    {
+      "id": "V4",
+      "urutan_kesederhanaan": 4,
+      "nama": "V2 berbasis anomali cuaca terhadap distribusi bulan kalender per pulau",
+      "bobot": "kalibrasi_l2_nonnegatif_per_pulau_anomali",
+      "cakupan_normalisasi_dan_kelas": "per_pulau_bulan",
+      "spesifik_musim": false
+    }
+  ],
+  "aturan_pemilihan_varian": {
+    "lingkup_pemilihan": "Satu varian terpilih PER PULAU dari {V0..V4} hanya menggunakan periode pengembangan 2019-2025.",
+    "validasi_pemilihan": "Rolling-origin tahunan 2023-2025 (2019-2022->2023, 2019-2023->2024, 2019-2024->2025).",
+    "metrik_seleksi_tunggal": "mean_h0_h3_pr_auc_agregat_wilayah_bulan_berbobot_positif",
+    "syarat_kelayakan_awal": "Monotonisitas frekuensi teramati (tinggi > sedang > rendah) pada validasi rolling-origin.",
+    "aturan_seri": {
+      "margin_seri_pr_auc": 0.002,
+      "syarat_signifikansi_ci95": "Batas bawah CI 95% bootstrap blok selisih (V_lebih_kompleks - V_lebih_sederhana) > 0,0.",
+      "keputusan_seri": "Bila selisih <= 0,002 ATAU batas bawah CI 95% <= 0,0, dianggap SERI dan varian lebih sederhana dipilih (V0 < V1 < V2 < V3 < V4)."
+    },
+    "cakupan_uji_terkunci_2026": "Evaluasi uji terkunci 2026 dijalankan HANYA untuk V0 dan 1 varian terpilih per pulau. Tidak boleh ada varian baru setelah itu."
+  },
+  "baseline": {
+    "B1": "Riwayat titik api 30 hari (< t, kotak 0,70 deg x 0,70 deg / 7x7 sel pada 0,10 deg, log1p ternormalisasi)",
+    "B2": "Klimatologi sel-bulan P(y=1 | pulau, cell_id, bulan) dari 2019-2025 dengan penghalusan Laplace ringan (alpha=0,5)",
+    "B3_pers7": "Persistensi titik api lokal 7 hari (< t, kotak 0,30 deg x 0,30 deg / 3x3 sel pada 0,10 deg, log1p)"
+  },
+  "evaluasi": {
+    "metrik_utama": [
+      "pr_auc_agregat_wilayah_bulan_berbobot_positif",
+      "roc_auc_agregat_wilayah_bulan_berbobot_positif",
+      "delta_pr_vs_B1_B2_B3_pers7",
+      "delta_roc_vs_B1_B2_B3_pers7"
+    ],
+    "metrik_sekunder": [
+      "pr_auc_dan_roc_auc_agregat_tak_berbobot",
+      "pr_auc_dan_roc_auc_pooled_per_pulau",
+      "precision_recall_lift_kelas_tinggi_p80",
+      "rasio_frekuensi_tinggi_vs_rendah",
+      "diagnostik_terpisah_sp_vs_nrt_bila_fallback_2027_03_31"
+    ],
+    "aturan_agregasi_wilayah_bulan": "ROC-AUC dan PR-AUC dihitung per (pulau, bulan kalender) dengan >= 10 sel-hari positif dan >= 10 sel-hari negatif, lalu dirata-ratakan berbobot-positif (utama) dan tak-berbobot (sekunder).",
+    "bootstrap": {
+      "unit_blok_utama": "blok_spasial_mingguan (seluruh sel dalam 1 pulau x 1 minggu kalender 7 hari)",
+      "unit_blok_sensitivitas": "blok_sel_minggu (sel x minggu kalender 7 hari)",
+      "n_iter": 2000,
+      "seed": 42,
+      "tingkat_kepercayaan": 0.95
+    },
+    "strata": [
+      "pulau: sumatra, kalimantan, papua",
+      "musim: kemarau (Jun-Okt), basah (Nov-Mei)",
+      "horizon: h0, h1, h2, h3"
+    ]
+  },
+  "kriteria_keberhasilan_per_pulau": {
+    "lolos_penuh_per_pulau": {
+      "delta_roc_vs_B1_ci95_bawah_lebih_dari": 0.0,
+      "delta_pr_vs_B1_titik_minimal": 0.0,
+      "delta_pr_vs_B1_ci95_bawah_minimal": -0.003,
+      "delta_roc_vs_B3_pers7_ci95_bawah_lebih_dari": 0.0,
+      "horizon_wajib": [0, 1, 2, 3],
+      "monotonisitas_kelas": "tinggi > sedang > rendah",
+      "rasio_frekuensi_tinggi_per_rendah_minimal": 3.0
+    },
+    "posisi_terhadap_B2": "B2 dilaporkan eksplisit beserta CI 95% tanpa janji mengalahkan B2; keunggulan hanya diklaim jika batas bawah CI 95% delta_PR (Varian - B2) > 0,0.",
+    "kriteria_tidak_lolos_klaim_terbatas": [
+      "Gagal salah satu syarat lolos penuh pada salah satu horizon h=0..3 -> pulau berstatus TIDAK LOLOS (tidak diaktifkan di dasbor operasional, dilaporkan sebagai hasil negatif).",
+      "Lolos syarat B1 & B3_pers7 tetapi kalah signifikan dari B2 (batas atas CI 95% delta_PR < 0) pada musim basah atau suatu pulau -> klaim dibatasi eksplisit dengan peringatan wajib di dasbor.",
+      "Bila varian terpilih gagal melampaui V0 pada uji 2026 -> gunakan V0 sesuai prinsip parsimoni."
+    ]
+  }
+}
