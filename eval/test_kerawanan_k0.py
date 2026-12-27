@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Uji offline untuk skrip audit K0 dan validitas draf protokol K1/K1b kerawanan v2."""
+"""Uji offline untuk skrip audit K0, uji saniti ERA5-Land, dan draf protokol v2 (PRIMER & SEKUNDER)."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +15,7 @@ from scripts.kerawanan_k0.analisis_firms_k0 import (
     hitung_batas_analitik_resolusi,
 )
 from scripts.kerawanan_k0.hitung_grid_3_pulau import hitung_sel_darat_untuk_rings
+from scripts.kerawanan_k0.saniti_era5_land import turunkan_harian_era5_land_utc
 from scripts.kerawanan_k0.uji_sampel_cuaca import estimasi_skala_penuh, hitung_bias_pasangan
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -77,36 +79,102 @@ def test_analisis_firms_batas_analitik_dan_estimasi():
         assert v["total_request_api_3_pulau"] > 1000
 
 
-def test_draf_protokol_v2_terkunci_aman_dan_hash_cocok():
-    cfg_path = REPO_ROOT / "config" / "kerawanan_protokol_v2.json"
-    doc_path = REPO_ROOT / "docs" / "protokol_kerawanan_v2.md"
-    assert cfg_path.exists()
-    assert doc_path.exists()
+def test_turunkan_harian_era5_land_utc_akumulasi_batas_hari_dan_jepit_negatif():
+    """
+    Uji sintetis penurunan harian UTC ERA5-Land:
+    - Hari 1 (2024-08-01): akumulasi meningkat 0,0005 m/jam -> total 24 jam di 2024-08-02T00:00Z = 0,012 m = 12,0 mm
+      (memastikan BUKAN penjumlahan 24 langkah yang akan menghasilkan 150 mm).
+    - Hari 2 (2024-08-02): derau negatif kecil -1e-6 m pada 2024-08-03T00:00Z dijepit ke 0,0 mm.
+    - Hari 3 (2024-08-03): tidak ada 2024-08-04T00:00Z -> precip_sum_mm = None, dan suhu hanya 10 jam -> None.
+    - Sel air: swvl1 = 0,001 (< 0,005) pada hari 2 -> sm_mean_m3m3 = None.
+    """
+    t0 = datetime(2024, 8, 1, 0, 0, tzinfo=timezone.utc)
+    times = []
+    tp = []
+    t2m = []
+    sw = []
 
-    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-    assert cfg["status_protokol"] == "DRAF_BELUM_TERKUNCI"
-    assert cfg["IZINKAN_EVAL_UJI_SATU_KALI"] is False
-    assert len(cfg["varian_praregistrasi"]) <= 5
-    assert cfg["varian_praregistrasi"][0]["id"] == "V0"
-    assert cfg["varian_praregistrasi"][0]["nama"] == "v1 diperluas, skala disamakan"
-    assert cfg["pembagian_periode"]["zona_waktu"] == "UTC"
-    assert cfg["pembagian_periode"]["pengembangan_akhir"] == "2025-12-31"
-    assert cfg["pembagian_periode"]["uji_terkunci_mulai"] == "2026-01-01"
-    assert cfg["pembagian_periode"]["uji_terkunci_akhir"] == "2026-11-30"
+    # 2024-08-01 00:00..23:00 (24 jam)
+    for h in range(24):
+        times.append(t0 + timedelta(hours=h))
+        # Stempel 00:00Z hari 1 adalah total hari 2024-07-31 (mis. 0,005 m); jam 01..23 akumulasi berjalan hari 1
+        tp.append(0.005 if h == 0 else h * 0.0005)
+        t2m.append(298.15 + h * 0.25)  # maks pada h=23 -> 25 + 5,75 = 30,75 C
+        sw.append(0.30)
 
-    # Pastikan aturan pemilihan varian, skala fisik, variabel CDS, koreksi kuantil & rencana uji prospektif ada
-    assert cfg["aturan_pemilihan_varian"]["aturan_seri"]["margin_seri_pr_auc"] == 0.002
-    assert cfg["skala_komponen_fisik"]["komponen"]["riwayat_hotspot"]["skala_v2_deg"] == 0.7
-    vars_cds = cfg["sumber_data"]["cuaca_latih_dan_backtest"]["variabel_resmi_cds"]
-    assert vars_cds["curah_hujan"]["nama_api"] == "total_precipitation"
-    assert vars_cds["suhu_2m"]["nama_api"] == "2m_temperature"
-    assert vars_cds["kelembapan_tanah_lapisan_1"]["nama_api"] == "volumetric_soil_water_layer_1"
-    assert cfg["koreksi_kuantil_ifs_vs_era5_land"]["status"] == "BAGIAN_TERINTEGRASI_PROTOKOL_PRAREGISTRASI"
-    assert cfg["rencana_uji_prospektif_sekunder"]["status"] == "HANYA_RENCANA_BELUM_DIBANGUN"
+    # 2024-08-02 00:00..23:00 (24 jam); 00:00Z = total 24 jam hari 1 = 0,012 m (12,0 mm)
+    for h in range(24):
+        times.append(t0 + timedelta(days=1, hours=h))
+        tp.append(0.012 if h == 0 else 0.0)
+        t2m.append(303.15)  # 30,0 C
+        sw.append(0.001)  # < 0,005 -> sel air -> None
 
-    wil = cfg["grid"]["wilayah"]
-    tot_010 = sum(w["sel_darat_0_10_deg"] for w in wil.values())
-    assert tot_010 == cfg["grid"]["total_sel_darat_0_10_deg"] == 11484
+    # 2024-08-03 00:00..09:00 (10 jam saja; 00:00Z = -1e-6 m untuk hari 2 -> dijepit 0,0 mm)
+    for h in range(10):
+        times.append(t0 + timedelta(days=2, hours=h))
+        tp.append(-1e-6 if h == 0 else 0.001)
+        t2m.append(305.15)
+        sw.append(0.25)
 
-    sha = hashlib.sha256(cfg_path.read_bytes()).hexdigest()
-    assert sha in doc_path.read_text(encoding="utf-8")
+    hasil = turunkan_harian_era5_land_utc(times, tp, t2m, sw)
+    assert abs(hasil["2024-08-01"]["precip_sum_mm"] - 12.0) < 1e-6
+    assert abs(hasil["2024-08-01"]["tmax_c"] - 30.75) < 1e-6
+    assert abs(hasil["2024-08-01"]["sm_mean_m3m3"] - 0.30) < 1e-6
+
+    assert hasil["2024-08-02"]["precip_sum_mm"] == 0.0
+    assert abs(hasil["2024-08-02"]["tmax_c"] - 30.0) < 1e-6
+    assert hasil["2024-08-02"]["sm_mean_m3m3"] is None
+
+    assert hasil["2024-08-03"]["precip_sum_mm"] is None
+    assert hasil["2024-08-03"]["tmax_c"] is None
+    assert hasil["2024-08-03"]["sm_mean_m3m3"] is None
+
+
+def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
+    idx_path = REPO_ROOT / "config" / "kerawanan_protokol_v2.json"
+    p_cfg_path = REPO_ROOT / "config" / "kerawanan_protokol_v2_primer.json"
+    s_cfg_path = REPO_ROOT / "config" / "kerawanan_protokol_v2_sekunder.json"
+    p_doc_path = REPO_ROOT / "docs" / "protokol_kerawanan_v2_primer.md"
+    s_doc_path = REPO_ROOT / "docs" / "protokol_kerawanan_v2_sekunder.md"
+    idx_doc_path = REPO_ROOT / "docs" / "protokol_kerawanan_v2.md"
+
+    for p in (idx_path, p_cfg_path, s_cfg_path, p_doc_path, s_doc_path, idx_doc_path):
+        assert p.exists(), f"Berkas hilang: {p}"
+
+    p_cfg = json.loads(p_cfg_path.read_text(encoding="utf-8"))
+    s_cfg = json.loads(s_cfg_path.read_text(encoding="utf-8"))
+    idx = json.loads(idx_path.read_text(encoding="utf-8"))
+
+    # Status tetap DRAF dan gerbang uji tetap terkunci false
+    assert p_cfg["status_protokol"] == "DRAF_BELUM_TERKUNCI"
+    assert p_cfg["IZINKAN_EVAL_UJI_SATU_KALI"] is False
+    assert s_cfg["status_protokol"] == "DRAF_BELUM_TERKUNCI"
+    assert s_cfg["kebijakan_amendemen"]["boleh_diamendemen_sampai"] == "2027-01-01"
+
+    # Aturan primer inti (periode, batas waktu SP 2027-03-31, skala fisik, 5 varian, 11.484 sel)
+    assert p_cfg["pembagian_periode"]["pengembangan_akhir"] == "2025-12-31"
+    assert p_cfg["pembagian_periode"]["uji_terkunci_mulai"] == "2026-01-01"
+    assert p_cfg["pembagian_periode"]["uji_terkunci_akhir"] == "2026-11-30"
+    assert p_cfg["aturan_waktu_uji_firms"]["batas_waktu_tunggu_sp"] == "2027-03-31"
+    assert len(p_cfg["varian_praregistrasi"]) == 5
+    assert p_cfg["varian_praregistrasi"][0]["nama"] == "v1 diperluas, skala disamakan"
+    assert p_cfg["aturan_pemilihan_varian"]["aturan_seri"]["margin_seri_pr_auc"] == 0.002
+    assert p_cfg["skala_komponen_fisik"]["komponen"]["riwayat_hotspot"]["skala_v2_deg"] == 0.7
+    assert sum(w["sel_darat"] for w in p_cfg["grid"]["wilayah"].values()) == p_cfg["grid"]["total_sel_darat"] == 11484
+
+    # Verifikasi temuan IFS historis di sekunder
+    ecmwf = s_cfg["verifikasi_sumber_ifs_historis"]["ecmwf_open_data_0_1_deg"]
+    assert ecmwf["mencakup_2022_2025"] is False
+    assert ecmwf["verifikasi_swvl1_di_stream_sfc"]["tersedia"] is True
+    assert ecmwf["verifikasi_swvl1_di_stream_sfc"]["param_grib"] == "vsw"
+
+    # Hash SHA-256 PRIMER dan SEKUNDER berbeda dan cocok di semua dokumen & indeks
+    p_sha = hashlib.sha256(p_cfg_path.read_bytes()).hexdigest()
+    s_sha = hashlib.sha256(s_cfg_path.read_bytes()).hexdigest()
+    assert p_sha != s_sha
+    assert p_sha in p_doc_path.read_text(encoding="utf-8")
+    assert s_sha in s_doc_path.read_text(encoding="utf-8")
+    assert idx["primer"]["sha256_config_draf"] == p_sha
+    assert idx["sekunder"]["sha256_config_draf"] == s_sha
+    assert p_sha in idx_doc_path.read_text(encoding="utf-8")
+    assert s_sha in idx_doc_path.read_text(encoding="utf-8")
