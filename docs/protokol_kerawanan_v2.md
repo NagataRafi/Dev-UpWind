@@ -1,6 +1,6 @@
 # Indeks Protokol Kerawanan Api v2 (Dipisah: PRIMER & SEKUNDER)
 
-> **STATUS: HANYA DRAF (`DRAF_BELUM_TERKUNCI`, `2.0.0-draft.3`) — BELUM TERKUNCI.**
+> **STATUS: HANYA DRAF (`DRAF_BELUM_TERKUNCI`, `2.0.0-draft.4`) — BELUM TERKUNCI.**
 
 Mulai tahap **K1c**, protokol Kerawanan Api v2 (Sumatra, Kalimantan, Papua; grid `0,10°`) dipisah menjadi **dua berkas independen dengan hash SHA-256 masing-masing** agar bagian ilmiah inti (PRIMER) dapat dibekukan ketat sementara rincian operasional/kalibrasi prospektif (SEKUNDER) tetap boleh diamendemen berhash sampai `2027-01-01`:
 
@@ -12,7 +12,7 @@ Mulai tahap **K1c**, protokol Kerawanan Api v2 (Sumatra, Kalimantan, Papua; grid
 2. **Bagian SEKUNDER (boleh diamendemen berhash sampai `2027-01-01`):**
    - Dokumen: `docs/protokol_kerawanan_v2_sekunder.md`
    - Konfigurasi: `config/kerawanan_protokol_v2_sekunder.json`
-   - SHA-256 draf konfigurasi (belum final): `47ad513295db257ab646b665477fd9010ce067d18513431d36d1f2a7e8d42db2`
+   - SHA-256 draf konfigurasi (belum final): `3fc167411d55f4fd7341fcad7b96d8aea47e44e652796f7742607d1bff819f2e` (Amendemen `A-SEC-001`)
    - Cakupan: verifikasi sumber IFS historis (`ECMWF Open Data 0,1°` sejak `2026-10-20` + `vsw L1` di `-sfc`, `Open-Meteo Historical Forecast` sejak `2017-01-01`), rancangan koreksi kuantil IFS vs ERA5-Land realistis, rencana rantai operasional harian, dan rencana uji prospektif `2027`.
 
 Manifes indeks JSON: `config/kerawanan_protokol_v2.json`.

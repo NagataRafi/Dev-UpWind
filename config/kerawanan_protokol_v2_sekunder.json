@@ -1,12 +1,21 @@
 {
   "schema_version": "kerawanan_protokol_v2_sekunder",
-  "config_version": "2.0.0-draft.3",
+  "config_version": "2.0.0-draft.4",
   "bagian": "SEKUNDER",
   "status_protokol": "DRAF_BELUM_TERKUNCI",
   "kebijakan_amendemen": {
     "boleh_diamendemen_sampai": "2027-01-01",
     "syarat_amendemen": "Setiap amendemen sebelum 2027-01-01 wajib mencatat alasan tertulis, nomor versi baru, dan hash SHA-256 baru di docs/protokol_kerawanan_v2_sekunder.md serta Changelog.md; mulai 2027-01-01 bagian sekunder dibekukan untuk periode uji prospektif 2027.",
-    "riwayat_amendemen": []
+    "riwayat_amendemen": [
+      {
+        "id": "A-SEC-001",
+        "tanggal_utc": "2026-12-27",
+        "dari_versi": "2.0.0-draft.3",
+        "ke_versi": "2.0.0-draft.4",
+        "sha256_sebelumnya": "47ad513295db257ab646b665477fd9010ce067d18513431d36d1f2a7e8d42db2",
+        "alasan": "Menambahkan kebijakan retensi rolling ~12 run ECMWF Open Data: wajib unduh tiap hari, simpan hanya potongan 11.484 sel darat 3 pulau (bukan medan global GRIB2, dengan hitung ulang ukuran harian/tahunan), catat run terlewat sebagai celah tanpa isi ulang (no backfill), dan wajib verifikasi checksum SHA-256 arsip."
+      }
+    ]
   },
   "verifikasi_sumber_ifs_historis": {
     "tanggal_verifikasi": "2026-12-27",
@@ -77,21 +86,60 @@
   "rantai_operasional_harian_rencana": {
     "status": "HANYA_RENCANA_BELUM_DIBANGUN",
     "unit_systemd_terpisah": "upwind-kerawanan-prospektif.timer + upwind-kerawanan-prospektif.service (harian 01:30 WIB / 18:30 UTC, Nice=10, IOSchedulingClass=idle; TIDAK memodifikasi upwind-terkini.timer maupun nginx)",
-    "sumber_cuaca_harian": "ECMWF Open Data IFS 0,1 deg -sfc (unduh HTTP Range 4 pesan GRIB2: vsw level 1, 2t, mx2t3, tp; tanpa batas kuota 10.000 call/hari) + cache harian lokal untuk jendela 14 hari lampau.",
+    "kendala_retensi_ecmwf": "Portal ECMWF Open Data hanya menyimpan ~12 run terakhir (~2-3 hari rolling archive), sehingga timer prospektif WAJIB mengunduh tiap hari.",
+    "sumber_cuaca_harian": "ECMWF Open Data IFS 0,1 deg -sfc (unduh HTTP Range 4 pesan GRIB2: vsw level 1, 2t, mx2t3, tp; tanpa batas kuota 10.000 call/hari), segera diekstrak ke potongan 11.484 sel darat 3 pulau lalu berkas GRIB global sementara dihapus.",
+    "kebijakan_penyimpanan_potongan_3_pulau": {
+      "simpan_medan_global": false,
+      "jumlah_sel_disimpan": 11484,
+      "rincian_ukuran_hitung_ulang": {
+        "perbandingan_medan_global_tidak_disimpan": "GRIB2 global penuh ~65 MiB/langkah x 32 langkah (0..96h) = ~2,08 GiB/hari (~759 GiB/tahun); HTTP Range sementara ~5,5 MiB x 32 = ~176 MiB/hari dan langsung dihapus usai ekstraksi.",
+        "potongan_cuaca_harian_3_pulau_npz": {
+          "mentah_float32_byte_per_hari": 734976,
+          "mentah_kib_per_hari": 717.8,
+          "terkompresi_kib_per_hari_rentang": [250, 325],
+          "terkompresi_mib_per_tahun_365h_rentang": [89.1, 115.8],
+          "rumus": "11.484 sel darat x 4 horizon (h0..h3) x 4 variabel harian x 4 B float32 = 734.976 B (~717,8 KiB) mentah; kompresi zlib ~0,35-0,45."
+        },
+        "opsi_potongan_3_jaman_3_pulau_npz": {
+          "mentah_float32_byte_per_hari": 5879808,
+          "mentah_mib_per_hari": 5.61,
+          "terkompresi_mib_per_hari_rentang": [1.7, 2.2],
+          "terkompresi_mib_per_tahun_365h_rentang": [620.5, 803.0]
+        },
+        "keluaran_skor_prospektif_3_pulau_json_gz": {
+          "kib_per_pulau_per_hari_rentang": [250, 450],
+          "kib_3_pulau_per_hari_rentang": [750, 1350],
+          "mib_3_pulau_per_tahun_365h_rentang": [267.3, 481.2]
+        },
+        "total_arsip_harian_rekomendasi_harian_plus_skor": {
+          "mib_per_hari_rentang": [0.98, 1.64],
+          "mib_per_tahun_365h_rentang": [357.0, 598.0],
+          "gib_per_tahun_365h_rentang": [0.35, 0.58]
+        }
+      }
+    },
+    "kebijakan_run_terlewat_celah": {
+      "isi_ulang_backfill_diizinkan": false,
+      "aturan": "Jika suatu siklus harian gagal atau terlewat melampaui jendela rolling ~12 run ECMWF, tanggal tersebut WAJIB dicatat sebagai celah (gap) eksplisit pada berkas append-only celah_run.jsonl (tanggal_utc, waktu_coba_utc, alasan_gagal) dan TIDAK diisi ulang dari hari/sumber lain. Persentase hari lengkap vs celah dilaporkan jujur pada evaluasi prospektif."
+    },
+    "verifikasi_checksum_arsip": {
+      "algoritma": "SHA-256",
+      "berkas_manifes": "~/upwind_data/kerawanan/arsip_prospektif/manifest_sha256.jsonl (hanya-tambah)",
+      "aturan": "Setiap berkas potongan cuaca (.npz) dan keluaran skor (.json.gz) harian langsung dihitung SHA-256-nya saat ditulis; skrip verifikasi checksum dijalankan berkala (mingguan) dan WAJIB lulus 100% sebelum evaluasi prospektif 2027."
+    },
     "sumber_hotspot_harian": "NASA FIRMS VIIRS_NOAA20_NRT (jendela ketat < t: [t-30, t-1] UTC)",
-    "format_keluaran_usulan": "kerawanan_v2 columnar/array per pulau (sumatra, kalimantan, papua): ~1,2-2,0 MiB mentah / ~250-450 KiB gzip per pulau.",
-    "estimasi_beban_server": "CPU <= 4 core (upwind-heavy), puncak RAM < 1,5 GiB, durasi < 3 menit/hari; arsip gzip ~0,9-1,4 MiB/hari (~330-500 MiB/tahun)."
+    "estimasi_beban_server": "CPU <= 4 core (upwind-heavy), puncak RAM < 1,5 GiB, durasi < 3 menit/hari."
   },
   "uji_prospektif_2027_rencana": {
     "status": "HANYA_RENCANA_BELUM_DIBANGUN",
     "peran": "Uji sekunder terpisah untuk mengukur kinerja prakiraan operasional nyata (termasuk galat prakiraan cuaca h=1..3 dan koreksi kuantil IFS), terpisah dari uji retrospektif terkunci 2026.",
     "periode": "2027-01-01..2027-12-31 (1 tahun kalender penuh)",
-    "arsip_hanya_tambah": "Simpan berkas harian tak-diubah (append-only) di ~/upwind_data/kerawanan/arsip_prospektif/YYYY/MM/kerawanan_<pulau>_<YYYY-MM-DD>.json.gz beserta manifest_sha256.jsonl harian sehingga waktu penerbitan terverifikasi mendahului tanggal target.",
+    "arsip_hanya_tambah": "Simpan berkas harian tak-diubah (append-only) di ~/upwind_data/kerawanan/arsip_prospektif/YYYY/MM/kerawanan_<pulau>_<YYYY-MM-DD>.json.gz + potongan cuaca harian .npz + manifest_sha256.jsonl + celah_run.jsonl.",
     "label_evaluasi": "VIIRS_NOAA20_SP (pasca-rilis 2-3 bulan), dengan pembanding awal VIIRS_NOAA20_NRT ditandai sementara.",
     "metrik_evaluasi": [
       "pr_auc_dan_roc_auc_agregat_wilayah_bulan per horizon h=0,1,2,3 (degradasi lead-time nyata)",
       "delta_pr_dan_delta_roc vs B1, B2, B3_pers7 (bootstrap blok spasial-mingguan)",
-      "precision, recall, lift kelas tinggi, monotonisitas kelas, dan % sel-horizon di_luar_rentang_kalibrasi"
+      "precision, recall, lift kelas tinggi, monotonisitas kelas, % sel-horizon di_luar_rentang_kalibrasi, dan rasio kelengkapan hari vs celah (gap)"
     ]
   }
 }

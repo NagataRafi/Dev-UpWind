@@ -162,11 +162,17 @@ def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     assert p_cfg["skala_komponen_fisik"]["komponen"]["riwayat_hotspot"]["skala_v2_deg"] == 0.7
     assert sum(w["sel_darat"] for w in p_cfg["grid"]["wilayah"].values()) == p_cfg["grid"]["total_sel_darat"] == 11484
 
-    # Verifikasi temuan IFS historis di sekunder
+    # Verifikasi temuan IFS historis dan kebijakan A-SEC-001 di sekunder
     ecmwf = s_cfg["verifikasi_sumber_ifs_historis"]["ecmwf_open_data_0_1_deg"]
     assert ecmwf["mencakup_2022_2025"] is False
     assert ecmwf["verifikasi_swvl1_di_stream_sfc"]["tersedia"] is True
     assert ecmwf["verifikasi_swvl1_di_stream_sfc"]["param_grib"] == "vsw"
+    oper = s_cfg["rantai_operasional_harian_rencana"]
+    assert oper["kebijakan_penyimpanan_potongan_3_pulau"]["simpan_medan_global"] is False
+    assert oper["kebijakan_penyimpanan_potongan_3_pulau"]["jumlah_sel_disimpan"] == 11484
+    assert oper["kebijakan_run_terlewat_celah"]["isi_ulang_backfill_diizinkan"] is False
+    assert oper["verifikasi_checksum_arsip"]["algoritma"] == "SHA-256"
+    assert len(s_cfg["kebijakan_amendemen"]["riwayat_amendemen"]) >= 1
 
     # Hash SHA-256 PRIMER dan SEKUNDER berbeda dan cocok di semua dokumen & indeks
     p_sha = hashlib.sha256(p_cfg_path.read_bytes()).hexdigest()
