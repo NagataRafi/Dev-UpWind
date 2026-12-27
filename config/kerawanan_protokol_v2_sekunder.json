@@ -1,6 +1,6 @@
 {
   "schema_version": "kerawanan_protokol_v2_sekunder",
-  "config_version": "2.0.0-draft.5",
+  "config_version": "2.0.0-draft.6",
   "bagian": "SEKUNDER",
   "status_protokol": "DRAF_BELUM_TERKUNCI",
   "kebijakan_amendemen": {
@@ -22,6 +22,14 @@
         "ke_versi": "2.0.0-draft.5",
         "sha256_sebelumnya": "3fc167411d55f4fd7341fcad7b96d8aea47e44e652796f7742607d1bff819f2e",
         "alasan": "Menyelaraskan kalibrasi kuantil IFS dengan Opsi Cadangan K1e pada draf PRIMER 2.0.0-draft.4: acuan latih curah hujan (precip_sum_mm, hujan_14h_mm, cdd_hari) dialihkan ke CDS reanalysis-era5-single-levels 0,25 deg (bukan ERA5-Land), sedangkan suhu maksimum (suhu_maks_c) dan kelembapan tanah lapisan 1 (soil_moisture_0_7cm_m3m3) tetap terhadap CDS reanalysis-era5-land 0,10 deg; sel sampel berstrata disyaratkan menempati 60 sel induk ERA5 0,25 deg unik per pulau agar sampel hujan tidak terduplikasi."
+      },
+      {
+        "id": "A-SEC-003",
+        "tanggal_utc": "2026-12-28",
+        "dari_versi": "2.0.0-draft.5",
+        "ke_versi": "2.0.0-draft.6",
+        "sha256_sebelumnya": "1f5653f82ed1846aacaae6b3f568ae786d17d5c1cdb9ae3c6c5bdbe7c70ebeec",
+        "alasan": "Menambah dan menjadikan ARSIP POTONGAN MENTAH per-step & per-parameter (3 kotak pulau = 38.596 titik x 33 step 3-jaman 0..96h x 4 parameter vsw L1/2t/mx2t3/tp dalam .npz terkompresi + .meta.json) sebagai sumber utama arsip prospektif (menggantikan penyimpanan turunan harian semata), karena ECMWF Open Data 0,1 deg bersifat rolling ~12 run (~2-3 hari) sehingga arsip mentah memungkinkan audit ulang penurunan harian (tp kumulatif, mx2t3 24/24 jam vs 2t sesaat) dan kalibrasi kuantil ulang tanpa kehilangan data; terukur nyata pada run 2026-12-27 00z sebesar 4,017 MiB/hari .npz (~4,05 MiB/hari termasuk .meta.json = ~1,44 GiB/tahun << target 3 GiB/tahun), rilis 00z terverifikasi 09:34 UTC (16:34 WIB), dengan templat unit systemd terpisah upwind-kerawanan-arsip.service/.timer (17:20 & 21:20 WIB, Persistent=true, Nice=10, IOSchedulingClass=idle; belum diaktifkan menunggu persetujuan pengguna)."
       }
     ]
   },
@@ -41,7 +49,12 @@
         "param_grib": "vsw",
         "levtype": "sol",
         "levelist_lapisan_1_0_7cm": "1",
-        "param_pendamping_terverifikasi": ["2t (sfc)", "mx2t3 (sfc)", "tp (sfc)", "vsw level 1..4 (sol)"],
+        "param_pendamping_terverifikasi": [
+          "2t (sfc)",
+          "mx2t3 (sfc)",
+          "tp (sfc)",
+          "vsw level 1..4 (sol)"
+        ],
         "berkas_index_diuji": "https://data.ecmwf.int/forecasts/20261226/00z/ifs/0p1/oper/20261226000000-6h-oper-fc-sfc.index",
         "ukuran_byte_range_per_langkah": "~5,5 MB untuk 4 pesan (vsw L1, 2t, mx2t3, tp) via HTTP Range tanpa batas kuota 10k/hari"
       }
@@ -60,12 +73,19 @@
     "acuan_latih_per_kelompok_variabel": {
       "curah_hujan": {
         "acuan_cds": "CDS reanalysis-era5-single-levels 0,25 deg (BUKAN ERA5-Land, selaras Opsi Cadangan K1e PRIMER 2.0.0-draft.4)",
-        "variabel_kandidat": ["hujan_14h_mm", "precip_sum_mm (diuji bias material)", "cdd_hari (diuji bias material)"],
+        "variabel_kandidat": [
+          "hujan_14h_mm",
+          "precip_sum_mm (diuji bias material)",
+          "cdd_hari (diuji bias material)"
+        ],
         "pemasangan_sel": "Setiap sel sampel 0,10 deg dipasangkan secara deterministik ke sel induk ERA5 0,25 deg pemuatnya tanpa interpolasi (scripts/kerawanan_k0/pemetaan_grid_era5.py::petakan_sel_010_ke_era5_025)."
       },
       "suhu_dan_kelembapan_tanah": {
         "acuan_cds": "CDS reanalysis-era5-land 0,10 deg",
-        "variabel_kandidat": ["suhu_maks_c", "soil_moisture_0_7cm_m3m3"],
+        "variabel_kandidat": [
+          "suhu_maks_c",
+          "soil_moisture_0_7cm_m3m3"
+        ],
         "pemasangan_sel": "Pemasangan langsung 1-ke-1 pada koordinat pusat sel 0,10 deg."
       }
     },
@@ -96,10 +116,10 @@
     }
   },
   "rantai_operasional_harian_rencana": {
-    "status": "HANYA_RENCANA_BELUM_DIBANGUN",
-    "unit_systemd_terpisah": "upwind-kerawanan-prospektif.timer + upwind-kerawanan-prospektif.service (harian 01:30 WIB / 18:30 UTC, Nice=10, IOSchedulingClass=idle; TIDAK memodifikasi upwind-terkini.timer maupun nginx)",
+    "status": "ARSIP_MENTAH_K3A_SIAP_TIMER_BELUM_DIAKTIFKAN",
+    "unit_systemd_terpisah": "upwind-kerawanan-arsip.timer + upwind-kerawanan-arsip.service (templat di scripts/kerawanan_k3/systemd/; harian 17:20 WIB & cadangan idempoten 21:20 WIB, Persistent=true, Nice=10, IOSchedulingClass=idle; TIDAK memodifikasi upwind-terkini.timer maupun nginx; BELUM diaktifkan menunggu persetujuan pengguna)",
     "kendala_retensi_ecmwf": "Portal ECMWF Open Data hanya menyimpan ~12 run terakhir (~2-3 hari rolling archive), sehingga timer prospektif WAJIB mengunduh tiap hari.",
-    "sumber_cuaca_harian": "ECMWF Open Data IFS 0,1 deg -sfc (unduh HTTP Range 4 pesan GRIB2: vsw level 1, 2t, mx2t3, tp; tanpa batas kuota 10.000 call/hari), segera diekstrak ke potongan 11.484 sel darat 3 pulau lalu berkas GRIB global sementara dihapus. Koreksi kuantil hujan memetakan ke acuan ERA5 0,25 deg, sedangkan suhu/kelembapan tanah ke acuan ERA5-Land 0,10 deg.",
+    "sumber_cuaca_harian": "ECMWF Open Data IFS 0,1 deg -sfc run 00z (primer AWS s3://ecmwf-forecasts + fallback mirror resmi identik data.ecmwf.int/forecasts bila S3 503 SlowDown; unduh HTTP Range 130 pesan = 196,73 MiB untuk 33 step 0..96h per 3 jam x 4 parameter vsw L1/2t/mx2t3/tp; didekode langsung di memori via eccodes tanpa menulis GRIB global ke disk).",
     "kebijakan_penyimpanan_potongan_3_pulau": {
       "simpan_medan_global": false,
       "jumlah_sel_disimpan": 11484,
@@ -108,25 +128,55 @@
         "potongan_cuaca_harian_3_pulau_npz": {
           "mentah_float32_byte_per_hari": 734976,
           "mentah_kib_per_hari": 717.8,
-          "terkompresi_kib_per_hari_rentang": [250, 325],
-          "terkompresi_mib_per_tahun_365h_rentang": [89.1, 115.8],
+          "terkompresi_kib_per_hari_rentang": [
+            250,
+            325
+          ],
+          "terkompresi_mib_per_tahun_365h_rentang": [
+            89.1,
+            115.8
+          ],
           "rumus": "11.484 sel darat x 4 horizon (h0..h3) x 4 variabel harian x 4 B float32 = 734.976 B (~717,8 KiB) mentah; kompresi zlib ~0,35-0,45."
         },
         "opsi_potongan_3_jaman_3_pulau_npz": {
           "mentah_float32_byte_per_hari": 5879808,
           "mentah_mib_per_hari": 5.61,
-          "terkompresi_mib_per_hari_rentang": [1.7, 2.2],
-          "terkompresi_mib_per_tahun_365h_rentang": [620.5, 803.0]
+          "terkompresi_mib_per_hari_rentang": [
+            1.7,
+            2.2
+          ],
+          "terkompresi_mib_per_tahun_365h_rentang": [
+            620.5,
+            803.0
+          ]
         },
         "keluaran_skor_prospektif_3_pulau_json_gz": {
-          "kib_per_pulau_per_hari_rentang": [250, 450],
-          "kib_3_pulau_per_hari_rentang": [750, 1350],
-          "mib_3_pulau_per_tahun_365h_rentang": [267.3, 481.2]
+          "kib_per_pulau_per_hari_rentang": [
+            250,
+            450
+          ],
+          "kib_3_pulau_per_hari_rentang": [
+            750,
+            1350
+          ],
+          "mib_3_pulau_per_tahun_365h_rentang": [
+            267.3,
+            481.2
+          ]
         },
         "total_arsip_harian_rekomendasi_harian_plus_skor": {
-          "mib_per_hari_rentang": [0.98, 1.64],
-          "mib_per_tahun_365h_rentang": [357.0, 598.0],
-          "gib_per_tahun_365h_rentang": [0.35, 0.58]
+          "mib_per_hari_rentang": [
+            0.98,
+            1.64
+          ],
+          "mib_per_tahun_365h_rentang": [
+            357.0,
+            598.0
+          ],
+          "gib_per_tahun_365h_rentang": [
+            0.35,
+            0.58
+          ]
         }
       }
     },
@@ -140,7 +190,58 @@
       "aturan": "Setiap berkas potongan cuaca (.npz) dan keluaran skor (.json.gz) harian langsung dihitung SHA-256-nya saat ditulis; skrip verifikasi checksum dijalankan berkala (mingguan) dan WAJIB lulus 100% sebelum evaluasi prospektif 2027."
     },
     "sumber_hotspot_harian": "NASA FIRMS VIIRS_NOAA20_NRT (jendela ketat < t: [t-30, t-1] UTC)",
-    "estimasi_beban_server": "CPU <= 4 core (upwind-heavy), puncak RAM < 1,5 GiB, durasi < 3 menit/hari."
+    "estimasi_beban_server": "CPU <= 4 core (upwind-heavy), puncak RAM < 1,5 GiB, durasi < 3 menit/hari.",
+    "jam_rilis_00z_terverifikasi": "ECMWF Open Data 0,1 deg dirilis 2 jam setelah jadwal diseminasi resolusi rendah (terverifikasi Last-Modified aktual pada run 2026-12-26 & 2026-12-27 00z tepat pukul 09:34:00..09:34:32 UTC = 16:34 WIB).",
+    "arsip_potongan_mentah_3_kotak_pulau_a_sec_003": {
+      "menggantikan_atau_menambah_arsip_turunan": "MENAMBAH_DAN_MENJADI_SUMBER_UTAMA (arsip turunan harian diturunkan deterministik dari potongan mentah; potongan mentah disimpan permanen untuk audit & kalibrasi ulang)",
+      "skrip_pengunduh": "scripts/kerawanan_k3/arsip_ifs_prospektif.py",
+      "direktori_arsip": "~/upwind_data/kerawanan/arsip_ifs_prospektif/YYYY/MM/",
+      "format_simpan": "ifs_0p1_mentah_YYYYMMDD_00z.npz (float32 terkompresi zlib, satuan asli GRIB2: K, m, m3 m-3) + .meta.json",
+      "jumlah_titik_3_kotak_pulau": 38596,
+      "rincian_kotak_pulau": {
+        "sumatra": {
+          "shape_lat_lon": [
+            122,
+            142
+          ],
+          "titik": 17324
+        },
+        "kalimantan": {
+          "shape_lat_lon": [
+            96,
+            108
+          ],
+          "titik": 10368
+        },
+        "papua": {
+          "shape_lat_lon": [
+            94,
+            116
+          ],
+          "titik": 10904
+        }
+      },
+      "verifikasi_cakupan_harian_run_00z": {
+        "tp_harian": "tp bersifat kumulatif dari step=0 (terverifikasi stepRange 0-3, 0-6, 0-24, stepType=accum, satuan m); hujan harian h=0..3 adalah (tp[24*(h+1)] - tp[24*h]) * 1000 dijepit >= 0.",
+        "tmax_harian": "Karena run 00z 0..144h memiliki step per 3 jam penuh, mx2t3 (stepRange (s-3)-s, stepType=max) mencakup 8 x 3 jam = 24/24 jam penuh tanpa celah parsial di semua horizon h=0..3; 2t (sesaat 3-jaman) turut disimpan mentah untuk audit & kalibrasi kuantil terhadap ERA5-Land 1-jaman."
+      },
+      "pengukuran_nyata_run_2026_12_27_00z": {
+        "unduh_http_range_mib": 196.73,
+        "ukuran_npz_byte": 4212241,
+        "ukuran_npz_mib": 4.017,
+        "ukuran_meta_json_kib": 34.0,
+        "estimasi_tahunan_365h_npz_gib": 1.432,
+        "estimasi_tahunan_365h_total_mentah_gib": 1.444,
+        "estimasi_tahunan_gabungan_mentah_plus_skor_gib": [
+          1.71,
+          1.92
+        ],
+        "memenuhi_target_3_gib_per_tahun": true,
+        "durasi_detik": 646.47,
+        "cpu_persen": 3,
+        "puncak_ram_mib": 243.7
+      }
+    }
   },
   "uji_prospektif_2027_rencana": {
     "status": "HANYA_RENCANA_BELUM_DIBANGUN",

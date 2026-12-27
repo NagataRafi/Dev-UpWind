@@ -1,15 +1,15 @@
 # Protokol Kerawanan Api v2 — Bagian SEKUNDER (Koreksi Kuantil IFS, Operasional, & Uji Prospektif 2027)
 
-> **STATUS: HANYA DRAF (`DRAF_BELUM_TERKUNCI`, `2.0.0-draft.5`, Amendemen `A-SEC-002`) — BELUM TERKUNCI.**  
+> **STATUS: HANYA DRAF (`DRAF_BELUM_TERKUNCI`, `2.0.0-draft.6`, Amendemen `A-SEC-003`) — BELUM TERKUNCI.**  
 > **Kebijakan amendemen:** Bagian **SEKUNDER boleh diamendemen sampai `2027-01-01`** dengan mencatat alasan tertulis, nomor versi baru, dan hash SHA-256 baru di dokumen ini serta `Changelog.md`. Mulai **`2027-01-01`**, bagian SEKUNDER dibekukan selama periode uji prospektif `2027`. Perubahan pada bagian SEKUNDER **tidak pernah mengubah** bagian PRIMER (`docs/protokol_kerawanan_v2_primer.md`).
 
 ---
 
 ## 1. Identitas & Hash Draf Bagian SEKUNDER
 
-- **Berkas konfigurasi SEKUNDER:** `config/kerawanan_protokol_v2_sekunder.json` (`2.0.0-draft.5`)
+- **Berkas konfigurasi SEKUNDER:** `config/kerawanan_protokol_v2_sekunder.json` (`2.0.0-draft.6`)
 - **Hash SHA-256 draf `config/kerawanan_protokol_v2_sekunder.json` (belum final):**  
-  `1f5653f82ed1846aacaae6b3f568ae786d17d5c1cdb9ae3c6c5bdbe7c70ebeec`
+  `ac4cf2febdd0b45ffb56429abf60e13dcb2e0584ed6c54d4869f98bb18ac5c1f`
 
 ---
 
@@ -46,26 +46,28 @@ Karena `ECMWF Open Data 0,1° (0p1)` baru tersedia sejak **`2026-10-20 06z`** (~
 
 ---
 
-## 4. Rencana Rantai Operasional Harian & Uji Prospektif `2027` (HANYA RENCANA — Belum Dibangun)
+## 4. Arsip Prospektif Cuaca IFS Mentah (`A-SEC-003`) & Rencana Uji Prospektif `2027`
 
-1. **Penjadwalan wajib harian akibat retensi ~12 run ECMWF:**
-   - Karena portal `data.ecmwf.int/forecasts/` hanya menyimpan **rolling archive ~12 run terakhir (`~2–3` hari)**, unit systemd terpisah **`upwind-kerawanan-prospektif.timer`** + **`.service`** **wajib mengunduh setiap hari** (jadwal `01:30 WIB` / `18:30 UTC`, `Nice=10`, `IOSchedulingClass=idle`, worker `<= 4` via `upwind-heavy`, **tidak memodifikasi `upwind-terkini.timer` maupun `nginx`**).
-2. **Simpan HANYA potongan sel 3 pulau — BUKAN medan global (hitung ulang ukuran):**
-   - **Medan global TIDAK disimpan:** 1 berkas GRIB2 `0p1 -sfc` penuh ~`65 MiB` × `32` langkah 3-jaman (`0..96h`) = **`~2,08 GiB/hari`** (**`~759 GiB/tahun`**). Unduhan harian memakai HTTP `Range` untuk 4 pesan (`vsw L1`, `2t`, `mx2t3`, `tp` = `~5,5 MiB` × `32` = `~176 MiB` sementara), langsung diekstrak ke **`11.484` sel darat 3 pulau**, lalu berkas GRIB sementara segera dihapus. Koreksi kuantil operasional memetakan hujan ke acuan ERA5 `0,25°`, sedangkan suhu/kelembapan tanah ke acuan ERA5-Land `0,10°`.
-   - **Rincian ukuran arsip potongan 3 pulau (hitung ulang):**
-     - **Potongan cuaca harian 3 pulau (`.npz`, `float32`, 4 var harian × 4 horizon × `11.484` sel):** `11.484 × 4 × 4 × 4 B = 734.976 B` = **`717,8 KiB/hari`** mentah → **`~250–325 KiB/hari`** terkompresi (`~89,1–115,8 MiB/tahun` untuk `365` hari). *(Jika opsi potongan 3-jaman penuh disimpan: `5,61 MiB/hari` mentah → `~1,7–2,2 MiB/hari` = `~620,5–803,0 MiB/tahun`.)*
-     - **Keluaran skor & kelas prospektif 3 pulau (`.json.gz` skema columnar):** `~250–450 KiB/pulau` × `3` pulau = **`~750–1.350 KiB/hari`** → **`~267,3–481,2 MiB/tahun`**.
-     - **Manifes SHA-256 + log celah:** `< 2 KiB/hari` (`< 1 MiB/tahun`).
-     - **TOTAL rekomendasi (cuaca harian `.npz` + skor `.json.gz` + manifes):** **`~0,98–1,64 MiB/hari`** (**`~357–598 MiB/tahun`** = **`~0,35–0,58 GiB/tahun`** — hemat `> 99,9%` dibanding medan global `~759 GiB/tahun`).
+1. **Penjadwalan wajib harian & jam rilis terverifikasi (`2026-12-28`):**
+   - Kutipan verbatim resmi `https://www.ecmwf.int/en/forecasts/datasets/open-data` (diakses `2026-12-28`): *"The lower resolution data are released at the end of the real-time dissemination schedule, while the higher resolution IFS data are released 2h after the low resolution products."* · *"0 to 144 by 3, 150 to 360 by 6."*
+   - Terverifikasi langsung pada header `Last-Modified` AWS S3 (`s3://ecmwf-forecasts`) & `data.ecmwf.int` untuk run `00z` `2026-12-26` dan `2026-12-27`: berkas `-sfc` `0,1°` (`0..96h`) konsisten tersedia pada **`09:34:00..09:34:32 UTC` (`16:34 WIB`)**.
+   - Unit systemd terpisah **`upwind-kerawanan-arsip.timer`** + **`.service`** (templat di `scripts/kerawanan_k3/systemd/`, **BELUM diaktifkan** menunggu persetujuan pengguna) dijadwalkan pada **`17:20 WIB`** (`10:20 UTC`, buffer ~45 menit & bebas tumbukan dengan `upwind-terkini.timer` pada `xx:00`) plus pemicu cadangan idempoten **`21:20 WIB`**, **`Persistent=true`**, **`Nice=10`**, **`IOSchedulingClass=idle`**, via `upwind-heavy -w 2`.
+2. **Amendemen `A-SEC-003` — Arsip Potongan MENTAH 3 Kotak Pulau Menambah & Menjadi Sumber Utama (Bukan Hanya Turunan Harian):**
+   - **Alasan:** Karena arsip portal ECMWF bersifat rolling `~12` run (`~2–3` hari), menyimpan hanya nilai turunan harian tidak memungkinkan audit ulang penurunan harian (`tp` kumulatif, `mx2t3` vs `2t`), perbaikan bug agregasi, atau kalibrasi kuantil ulang di kemudian hari. Dengan menyimpan **potongan mentah** per-step 3-jaman (`33` step `0..96h`) & per-parameter (`vsw L1`, `2t`, `mx2t3`, `tp`) pada 3 kotak pulau (`38.596` titik: Sumatra `122×142`, Kalimantan `96×108`, Papua `94×116`), seluruh nilai harian diturunkan deterministik dan 100% dapat diaudit ulang tanpa menyimpan medan global (`~3,1 GiB/hari`).
+   - **Verifikasi penurunan harian dari header GRIB2 asli (`2026-12-27 00z`):**
+     - `tp`: `stepType=accum`, `stepRange=0-3, 0-6, ..., 0-24, ..., 0-96`, satuan `m` → hujan harian UTC `h=0..3` = `max(0, (tp[24*(h+1)] - tp[24*h]) * 1000)`.
+     - `mx2t3`: `stepType=max`, `stepRange=(s-3)-s`, satuan `K` → karena run `00z` memiliki step per **3 jam penuh** pada `0..144h`, `max(mx2t3)` pada 8 step/hari menutup **`24/24` jam penuh** (tanpa celah parsial 12 jam yang hanya terjadi bila step 6-jaman). `2t` sesaat 3-jaman juga disimpan mentah untuk audit & kalibrasi kuantil terhadap `ERA5-Land` 1-jaman.
+   - **Pengukuran nyata run `2026-12-27 00z` (`scripts/kerawanan_k3/arsip_ifs_prospektif.py`):**
+     - Unduhan HTTP Range: `130` pesan = **`196,73 MiB`** (didekode di memori via `eccodes`, `0` byte GRIB global di disk).
+     - Arsip potongan mentah `.npz`: **`4.212.241 B` = `4,017 MiB/hari`** (`1,432 GiB/tahun` untuk `365` hari); termasuk `.meta.json` (`34 KiB`) + manifes = **`~4,05 MiB/hari` (`~1,44 GiB/tahun`)** — jauh di bawah target `<= 3 GiB/tahun` (gabungan dengan skor prospektif `.json.gz` `~1,71–1,92 GiB/tahun`).
+     - Beban server nyata: durasi `646,47 dtk`, CPU `3%`, puncak RAM `243,7 MiB`, `0` swap; `nginx`/`upwind-terkini` tidak terpengaruh.
 3. **Kebijakan run terlewat sebagai celah (*gap*) — TIDAK diisi ulang (*no backfill*):**
-   - Bila suatu siklus harian gagal atau terlewat melampaui jendela rolling `~12` run ECMWF, tanggal tersebut **dicatat eksplisit sebagai celah (*gap*)** pada berkas hanya-tambah `celah_run.jsonl` (`tanggal_utc`, `waktu_coba_utc`, `alasan_gagal`) dan **TIDAK diisi ulang** dari hari/sumber lain. Persentase hari lengkap vs celah wajib dilaporkan pada hasil uji prospektif `2027`.
+   - Bila suatu siklus harian gagal setelah beberapa percobaan ulang (`--max-retries 4 --retry-delay-s 180`), tanggal tersebut **dicatat eksplisit sebagai celah (*gap*)** pada berkas hanya-tambah `~/upwind_data/kerawanan/arsip_ifs_prospektif/celah_run.jsonl` dan **TIDAK diisi ulang** dari hari/sumber lain. Persentase hari lengkap vs celah wajib dilaporkan pada hasil uji prospektif `2027`.
 4. **Verifikasi checksum arsip (SHA-256):**
-   - Setiap berkas harian (`.npz` potongan cuaca dan `.json.gz` keluaran skor) langsung dihitung **SHA-256**-nya saat ditulis dan ditambahkan ke berkas hanya-tambah `~/upwind_data/kerawanan/arsip_prospektif/manifest_sha256.jsonl`.
-   - Verifikasi checksum dijalankan berkala (mingguan) dan **wajib lulus 100%** sebelum evaluasi uji prospektif `2027` dimulai.
+   - Setiap berkas potongan mentah (`.npz`) dan metadata (`.meta.json`) langsung dihitung **SHA-256**-nya saat ditulis dan ditambahkan ke berkas hanya-tambah `~/upwind_data/kerawanan/arsip_ifs_prospektif/manifest_sha256.jsonl` (diverifikasi melalui `verifikasi-manifes` dan wajib lulus 100% sebelum evaluasi prospektif `2027`).
 5. **Periode & metrik uji prospektif sekunder (`2027-01-01..2027-12-31`):**
    - Dievaluasi pasca-kejadian terhadap **`VIIRS_NOAA20_SP`** (pasca-jeda 2–3 bulan; pembanding awal `VIIRS_NOAA20_NRT` ditandai sementara).
    - Metrik: `PR-AUC` & `ROC-AUC` agregat wilayah-bulan per horizon `h = 0, 1, 2, 3` (degradasi *lead-time* nyata), `ΔPR`/`ΔROC` vs `B1`, `B2`, `B3_pers7` (bootstrap blok spasial-mingguan), *precision/recall/lift* kelas `tinggi`, monotonisitas kelas, `%` sel terjepit `di_luar_rentang_kalibrasi`, dan rasio kelengkapan hari vs celah.
-   - Beban server: CPU `<= 4` core (`upwind-heavy`), puncak RAM `< 1,5 GiB`, durasi `< 3` menit/hari.
 
 ---
 
@@ -75,3 +77,4 @@ Karena `ECMWF Open Data 0,1° (0p1)` baru tersedia sejak **`2026-10-20 06z`** (~
 | :--- | :--- | :--- | :--- | :--- |
 | **`A-SEC-001`** | `2026-12-27` | `2.0.0-draft.3` → `2.0.0-draft.4` | `47ad513295db...` → `3fc167411d55...` | Menambahkan kebijakan operasional akibat rolling archive `~12` run ECMWF Open Data: wajib unduh harian, simpan hanya potongan `11.484` sel darat 3 pulau (bukan medan global GRIB2, dengan hitung ulang ukuran harian `~0,98–1,64 MiB/hari` dan tahunan `~0,35–0,58 GiB/tahun`), catat run terlewat sebagai celah di `celah_run.jsonl` tanpa isi ulang (*no backfill*), serta verifikasi checksum SHA-256 berkala lewat `manifest_sha256.jsonl`. |
 | **`A-SEC-002`** | `2026-12-27` | `2.0.0-draft.4` → `2.0.0-draft.5` | `3fc167411d55...` → `1f5653f82ed1...` | Menyelaraskan kalibrasi kuantil IFS dengan Opsi Cadangan K1e pada draf PRIMER `2.0.0-draft.4`: acuan latih curah hujan (`precip_sum_mm`, `hujan_14h_mm`, `cdd_hari`) dialihkan ke CDS `reanalysis-era5-single-levels` `0,25°` (bukan ERA5-Land), sedangkan suhu maksimum (`suhu_maks_c`) dan kelembapan tanah lapisan 1 (`soil_moisture_0_7cm_m3m3`) tetap terhadap CDS `reanalysis-era5-land` `0,10°`; sel sampel berstrata disyaratkan menempati `60` sel induk ERA5 `0,25°` unik per pulau (`180` unik total) agar distribusi hujan tidak terduplikasi. |
+| **`A-SEC-003`** | `2026-12-28` | `2.0.0-draft.5` → `2.0.0-draft.6` | `1f5653f82ed1...` → `ac4cf2febdd0...` | Menambah dan menjadikan **arsip potongan MENTAH** per-step 3-jaman & per-parameter (3 kotak pulau = `38.596` titik × `33` step `0..96h` × `4` param `vsw L1`/`2t`/`mx2t3`/`tp` dalam `.npz` terkompresi + `.meta.json`) sebagai sumber utama menggantikan penyimpanan turunan harian semata, agar penurunan harian (`tp` kumulatif, `mx2t3` 24/24 jam vs `2t`) dan kalibrasi kuantil dapat diaudit/diulang meski ECMWF rolling ~12 run; terukur nyata `4,017 MiB/hari` (`1,432 GiB/tahun` `.npz`, `~1,44 GiB/tahun` total mentah `<< 3 GiB/tahun`), rilis `00z` terverifikasi `09:34 UTC`, unit systemd terpisah `upwind-kerawanan-arsip.service/.timer` disiapkan (belum diaktifkan). |
