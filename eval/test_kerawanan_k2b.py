@@ -11,8 +11,11 @@ Tes unit tahap K2b (evaluasi pengembangan kerawanan v2 sesuai PRIMER v2.0.0 TERK
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 from datetime import date, timedelta
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -198,3 +201,41 @@ def test_histogram_bootstrap_cocok_eksak_dan_seleksi_primer():
     sel = pilih_varian_per_pulau_sesuai_primer(mean_pr, boot_pr, mon, margin_seri=0.002)
     assert sel["varian_terpilih"] == "V2"
     assert sel["varian_gagal_monotonisitas"] == ["V3"]
+
+
+HASH_TAFSIR_K2B_JSON_TERKUNCI = "17ffe1166f432e2b07fa4b67018a7744878fa44a9bf22040daa15b2f3fbea3d8"
+HASH_TAFSIR_K2B_MD_TERKUNCI = "cabb2025361d4fe68016982008af5631830224fa69fefb0dcfbb07484cafc17c"
+
+
+def test_hash_tafsir_k2b_tidak_berubah():
+    """
+    Pengaman integritas dokumen tafsir pra-uji K2b/K2c:
+    wajib GAGAL jika satu byte pun pada config/kerawanan_protokol_v2_tafsir_k2b.json atau
+    docs/protokol_kerawanan_v2_tafsir_k2b.md berubah sebelum uji terkunci 2026.
+    """
+    repo_root = Path(__file__).resolve().parent.parent
+    cfg_path = repo_root / "config" / "kerawanan_protokol_v2_tafsir_k2b.json"
+    doc_path = repo_root / "docs" / "protokol_kerawanan_v2_tafsir_k2b.md"
+
+    actual_json_sha = hashlib.sha256(cfg_path.read_bytes()).hexdigest()
+    actual_md_sha = hashlib.sha256(doc_path.read_bytes()).hexdigest()
+
+    assert actual_json_sha == HASH_TAFSIR_K2B_JSON_TERKUNCI, (
+        "PELANGGARAN INTEGRITAS: config/kerawanan_protokol_v2_tafsir_k2b.json berubah! "
+        f"Diharapkan {HASH_TAFSIR_K2B_JSON_TERKUNCI}, aktual {actual_json_sha}"
+    )
+    assert actual_md_sha == HASH_TAFSIR_K2B_MD_TERKUNCI, (
+        "PELANGGARAN INTEGRITAS: docs/protokol_kerawanan_v2_tafsir_k2b.md berubah! "
+        f"Diharapkan {HASH_TAFSIR_K2B_MD_TERKUNCI}, aktual {actual_md_sha}"
+    )
+
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    assert cfg["status"] == "TERKUNCI_PRA_UJI"
+    assert cfg["rujukan_primer_terkunci"]["primer_diubah"] is False
+    assert cfg["rujukan_primer_terkunci"]["IZINKAN_EVAL_UJI_SATU_KALI"] is False
+    assert cfg["varian_terpilih_untuk_uji_tunggal_2026"] == {
+        "sumatra": "V4",
+        "kalimantan": "V2",
+        "papua": "V0",
+    }
+
