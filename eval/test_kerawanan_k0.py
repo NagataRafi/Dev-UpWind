@@ -15,7 +15,11 @@ from scripts.kerawanan_k0.analisis_firms_k0 import (
     hitung_batas_analitik_resolusi,
 )
 from scripts.kerawanan_k0.hitung_grid_3_pulau import hitung_sel_darat_untuk_rings
-from scripts.kerawanan_k0.saniti_era5_land import turunkan_harian_era5_land_utc
+from scripts.kerawanan_k0.saniti_era5_land import (
+    hitung_perbandingan_hujan_dan_lag,
+    turunkan_harian_era5_land_utc,
+    turunkan_hujan_harian_era5_cds_utc,
+)
 from scripts.kerawanan_k0.uji_sampel_cuaca import estimasi_skala_penuh, hitung_bias_pasangan
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -128,6 +132,97 @@ def test_turunkan_harian_era5_land_utc_akumulasi_batas_hari_dan_jepit_negatif():
     assert hasil["2024-08-03"]["precip_sum_mm"] is None
     assert hasil["2024-08-03"]["tmax_c"] is None
     assert hasil["2024-08-03"]["sm_mean_m3m3"] is None
+
+
+def test_turunkan_hujan_harian_era5_cds_utc_batas_hari_dan_jepit_negatif():
+    """
+    Uji sintetis penurunan hujan harian UTC dari CDS ERA5 single-levels
+    (akumulasi 1-jam berakhir pada valid_time):
+    - batas_01_00=True: 2024-08-01 menjumlahkan 01..23Z (23 * 1 mm) + 2024-08-02T00:00Z (2 mm) = 25,0 mm;
+      stempel 2024-08-01T00:00Z (5 mm) masuk 2024-07-31 (hanya 1 jam -> None).
+    - batas_01_00=False: 2024-08-01 menjumlahkan 00..23Z = 5 + 23 = 28,0 mm.
+    - 2024-08-02: nilai negatif kecil -1e-7 m dijepit ke 0,0 (tidak mengurangi total 5,0 mm).
+    - 2024-08-03: hanya 10 jam valid (< 24) -> None.
+    """
+    t0 = datetime(2024, 8, 1, 0, 0, tzinfo=timezone.utc)
+    times = []
+    tp = []
+
+    # 2024-08-01 00..23Z
+    for h in range(24):
+        times.append(t0 + timedelta(hours=h))
+        tp.append(0.005 if h == 0 else 0.001)
+
+    # 2024-08-02 00..23Z
+    for h in range(24):
+        times.append(t0 + timedelta(days=1, hours=h))
+        if h == 0:
+            tp.append(0.002)
+        elif h <= 10:
+            tp.append(0.0005)  # 10 * 0,5 mm = 5,0 mm
+        else:
+            tp.append(-1e-7)  # derau negatif dijepit ke 0
+
+    # 2024-08-03 00..10Z (00Z = 0,0 m milik 2024-08-02; 01..10Z = 10 jam saja)
+    for h in range(11):
+        times.append(t0 + timedelta(days=2, hours=h))
+        tp.append(0.0 if h == 0 else 0.001)
+
+    res_01_00 = turunkan_hujan_harian_era5_cds_utc(times, tp, batas_01_00=True, skala=1000.0)
+    assert res_01_00["2024-07-31"] is None
+    assert abs(res_01_00["2024-08-01"] - 25.0) < 1e-6
+    assert abs(res_01_00["2024-08-02"] - 5.0) < 1e-6
+    assert res_01_00["2024-08-03"] is None
+
+    res_00_23 = turunkan_hujan_harian_era5_cds_utc(times, tp, batas_01_00=False, skala=1000.0)
+    assert abs(res_00_23["2024-08-01"] - 28.0) < 1e-6
+    assert abs(res_00_23["2024-08-02"] - 7.0) < 1e-6
+    assert res_00_23["2024-08-03"] is None
+
+
+def test_hitung_perbandingan_hujan_dan_lag_mendeteksi_geser_hari():
+    """
+    Memastikan fungsi perbandingan tiga arah dan korelasi lag (-1, 0, +1 hari)
+    menghitung rasio/bias/MAE dengan tepat serta mendeteksi pergeseran hari +1 dan -1.
+    """
+    titik = [(-2.0, 113.5), (-2.5, 114.0)]
+    tgl_list = [f"2024-08-{d:02d}" for d in range(1, 11)]
+    pola_0 = [0.0, 12.0, 1.0, 0.0, 20.0, 3.0, 0.0, 15.0, 2.0, 0.0]
+    pola_1 = [5.0, 0.0, 18.0, 2.0, 0.0, 14.0, 1.0, 0.0, 9.0, 4.0]
+
+    seri_b = {
+        titik[0]: {t: v for t, v in zip(tgl_list, pola_0)},
+        titik[1]: {t: v for t, v in zip(tgl_list, pola_1)},
+    }
+    # Sinkron: A = 1,2 * B
+    seri_a_sync = {
+        pt: {t: 1.2 * v for t, v in m.items()} for pt, m in seri_b.items()
+    }
+    res_sync = hitung_perbandingan_hujan_dan_lag(seri_a_sync, seri_b, titik, tgl_list)
+    assert res_sync["n_pasangan_sel_hari"] == 20
+    assert abs(res_sync["rasio_total_bulanan_a_per_b"] - 1.2) < 1e-4
+    assert abs(res_sync["korelasi_pearson_sel_hari"] - 1.0) < 1e-4
+    assert res_sync["korelasi_lag_hari"]["0"]["korelasi_pearson_sel_hari"] == 1.0
+    assert res_sync["korelasi_lag_hari"]["+1"]["korelasi_pearson_sel_hari"] < 0.5
+    assert res_sync["korelasi_lag_hari"]["-1"]["korelasi_pearson_sel_hari"] < 0.5
+
+    # Geser +1: A(d) = B(d + 1) -> puncak korelasi harus di lag "+1"
+    seri_a_plus1 = {
+        pt: {tgl_list[i]: seri_b[pt][tgl_list[(i + 1) % len(tgl_list)]] for i in range(len(tgl_list))}
+        for pt in titik
+    }
+    res_p1 = hitung_perbandingan_hujan_dan_lag(seri_a_plus1, seri_b, titik, tgl_list)
+    assert res_p1["korelasi_lag_hari"]["+1"]["korelasi_pearson_sel_hari"] == 1.0
+    assert res_p1["korelasi_lag_hari"]["0"]["korelasi_pearson_sel_hari"] < 0.5
+
+    # Geser -1: A(d) = B(d - 1) -> puncak korelasi harus di lag "-1"
+    seri_a_minus1 = {
+        pt: {tgl_list[i]: seri_b[pt][tgl_list[(i - 1) % len(tgl_list)]] for i in range(len(tgl_list))}
+        for pt in titik
+    }
+    res_m1 = hitung_perbandingan_hujan_dan_lag(seri_a_minus1, seri_b, titik, tgl_list)
+    assert res_m1["korelasi_lag_hari"]["-1"]["korelasi_pearson_sel_hari"] == 1.0
+    assert res_m1["korelasi_lag_hari"]["0"]["korelasi_pearson_sel_hari"] < 0.5
 
 
 def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
