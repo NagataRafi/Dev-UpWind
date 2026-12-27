@@ -1,14 +1,16 @@
 {
   "schema_version": "kerawanan_protokol_v2_primer",
-  "config_version": "2.0.0-draft.4",
+  "config_version": "2.0.0",
   "bagian": "PRIMER",
   "kebijakan_perubahan": "TIDAK BOLEH DIUBAH setelah status_protokol diubah menjadi TERKUNCI.",
-  "status_protokol": "DRAF_BELUM_TERKUNCI",
+  "status_protokol": "TERKUNCI",
+  "tanggal_dikunci_utc": "2026-12-27",
+  "persetujuan_pengguna": "protokol disetujui, kunci",
   "IZINKAN_EVAL_UJI_SATU_KALI": false,
-  "syarat_penguncian": [
-    "Cek ketersediaan live VIIRS_NOAA20_SP lewat /api/data_availability selesai (2026-12-27: max_date=2026-09-30, menunggu hingga 2026-11-30 sebelum uji tunggal, batas waktu 2027-03-31).",
-    "Uji saniti hujan tiga arah K1e selesai: gerbang ERA5-Land vs ERA5 0,25 deg GAGAL (korelasi sel-hari 0,7265 < 0,80) dan tidak dilonggarkan; Opsi Cadangan K1e (hujan dari CDS reanalysis-era5-single-levels 0,25 deg, suhu/kelembapan tanah dari CDS reanalysis-era5-land 0,10 deg) diterapkan ke draf PRIMER 2.0.0-draft.4 sebelum ada metrik kerawanan atau 2026.",
-    "Pengguna menulis persetujuan eksplisit 'protokol disetujui, kunci' setelah meninjau ringkasan perubahan PRIMER K1f."
+  "syarat_penguncian_terpenuhi": [
+    "Cek ketersediaan live VIIRS_NOAA20_SP lewat /api/data_availability selesai (2026-12-27T02:18:58Z: max_date=2026-09-30; menunggu hingga 2026-11-30 sebelum uji tunggal, batas waktu 2027-03-31).",
+    "Uji saniti hujan tiga arah K1e selesai: gerbang ERA5-Land vs ERA5 0,25 deg GAGAL (korelasi sel-hari 0,7265 < 0,80) dan tidak dilonggarkan; Opsi Cadangan K1e (hujan dari CDS reanalysis-era5-single-levels 0,25 deg, suhu/kelembapan tanah dari CDS reanalysis-era5-land 0,10 deg) diterapkan ke PRIMER sebelum ada metrik kerawanan atau 2026.",
+    "Pengguna menulis persetujuan eksplisit 'protokol disetujui, kunci' pada 2026-12-27 setelah meninjau ringkasan perubahan PRIMER K1f."
   ],
   "grid": {
     "resolusi_deg": 0.1,
@@ -179,6 +181,11 @@
   },
   "rencana_unduhan_dan_kapasitas": {
     "batas_anggaran_disk_gib": 40.0,
+    "kebijakan_penahapan_k2_vs_uji_2026": {
+      "unduhan_k2_pengembangan": "2018-12-01..2025-12-31 (+ langkah 2026-01-01T00:00Z khusus untuk menutup jam 23:00-24:00 UTC hari 2025-12-31 pada CDS ERA5 single-levels; 85 bulan = 2.588 hari).",
+      "unduhan_uji_2026": "Seluruh data uji 2026-01-01..2026-11-30 (BAIK FIRMS maupun cuaca CDS 2026-01..2026-11 + langkah 2026-12-01T00:00Z) HANYA diunduh saat VIIRS_NOAA20_SP sudah mencakup 2026-11-30 (atau mengikuti aturan tenggat 2027-03-31).",
+      "larangan_folder_uji_2026_tersegel": true
+    },
     "periode_cds_penuh": "2018-12-01..2026-11-30 (+ langkah 2026-12-01T00:00Z; 96 bulan = 2.922 hari = 70.129 jam)",
     "cds_era5_single_levels_tp": {
       "variabel": ["total_precipitation"],
@@ -187,7 +194,7 @@
       "ukuran_mentah_float32_gib": 1.719,
       "estimasi_nc_terkompresi_gib_rentang": [0.69, 1.29],
       "puncak_1_bulan_1_pulau_terbesar_mib_mentah": 8.07,
-      "jumlah_permintaan": "27 req (per pulau per tahun, Sumatra maks 95,2 MiB mentah/th) atau 288 req (per pulau per bulan)",
+      "jumlah_permintaan": "24 req pengembangan (2018-12..2025-12 tahunan + 2026-01-01T00Z) + 3 req uji 2026 (27 req total), atau 255+33=288 req bulanan",
       "estimasi_waktu_antrean_cds_jam": [0.7, 1.8]
     },
     "cds_era5_land_t2m_swvl1": {
@@ -201,7 +208,7 @@
       "batas_atas_konservatif_nc_gib": 10.22,
       "puncak_1_bulan_1_pulau_terbesar_mib_mentah": 98.22,
       "jumlah_permintaan_per_pulau_per_bulan": 288,
-      "rincian_permintaan": {"pengembangan_2018_12_sd_2025_12": 255, "uji_2026_01_sd_2026_11": 33},
+      "rincian_permintaan": {"pengembangan_k2_2018_12_sd_2025_12": 255, "uji_2026_01_sd_2026_11_ditunda": 33},
       "estimasi_waktu_antrean_cds_jam_paralel_2": [5.0, 12.0]
     },
     "produk_harian_terolah_permanen": {
@@ -221,15 +228,15 @@
       "jeda_minimal_antar_permintaan_detik": 0.6,
       "aturan_kuota": "Jauh di bawah batas 5.000/10 mnt (<= 20% kuota, maks ~1.000/10 mnt), tidak memakai seluruh kuota sekaligus, dapat dilanjutkan (resumable per pulau dan jendela 10 hari dengan checkpoint).",
       "pembagian_tahap": {
-        "pengembangan_wajib_anti_kebocoran": {
+        "tahap_k2_pengembangan_saja": {
           "produk": "VIIRS_NOAA20_SP",
-          "rentang_fitting_dan_kalibrasi": "2018-12-01..2025-12-31 (2.588 hari = 777 req @ 10-hari untuk 3 pulau)",
-          "catatan_ketersediaan_sp_per_2026_12_27": "VIIRS_NOAA20_SP per 2026-12-27 tersedia sampai 2026-09-30; rentang 2026-01-01..2026-09-30 (84 req @ 10-hari) tetap merupakan bagian periode uji 2026 dan DILARANG masuk fitting/kalibrasi pengembangan."
+          "rentang": "2018-12-01..2025-12-31 (2.588 hari = 777 req @ 10-hari untuk 3 pulau)",
+          "catatan": "Satu-satunya rentang FIRMS yang diunduh pada tahap K2 pengembangan."
         },
-        "data_uji_2026_ditunda_sampai_terkunci": {
-          "rentang_sp_awal_2026": "2026-01-01..2026-09-30 (84 req @ 10-hari)",
-          "rentang_ekor_2026": "2026-10-01..2026-11-30 (21 req @ 10-hari, belum tersedia di VIIRS_NOAA20_SP per 2026-12-27)",
-          "aturan_tunda": "Seluruh data uji 2026 (khususnya ekor 2026-10-01..2026-11-30) ditunda sampai protokol PRIMER berstatus TERKUNCI dan evaluasi menunggu SP mencakup 2026-11-30 (batas waktu 2027-03-31)."
+        "tahap_uji_2026_ditunda": {
+          "produk": "VIIRS_NOAA20_SP (atau SP + ekor NRT pasca-tenggat 2027-03-31)",
+          "rentang": "2026-01-01..2026-11-30 (334 hari = 105 req @ 10-hari untuk 3 pulau)",
+          "aturan_tunda": "Hanya diunduh saat VIIRS_NOAA20_SP sudah mencakup 2026-11-30 (atau mengikuti aturan tenggat 2027-03-31). Tidak membuat folder uji_2026_tersegel."
         }
       },
       "estimasi_ukuran_csv_3_pulau_mb_rentang": [114.4, 305.2]

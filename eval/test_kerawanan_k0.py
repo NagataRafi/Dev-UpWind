@@ -277,6 +277,32 @@ def test_hitung_perbandingan_hujan_dan_lag_mendeteksi_geser_hari():
     assert res_m1["korelasi_lag_hari"]["0"]["korelasi_pearson_sel_hari"] < 0.5
 
 
+HASH_PRIMER_JSON_TERKUNCI = "13855eb3cc0799c159200fd3d10c7904d3abde7614241c87df09fb591f60a66f"
+HASH_PRIMER_MD_TERKUNCI = "607e9cb2ea6789a5a3b0f66ee3059abbeeca478af661789a8e649f046c46fcfa"
+
+
+def test_hash_primer_terkunci_tidak_berubah():
+    """
+    Pengaman integritas protokol PRIMER v2 (pola sama dengan hash terkunci segmentasi):
+    wajib GAGAL jika satu byte pun pada config/kerawanan_protokol_v2_primer.json atau
+    docs/protokol_kerawanan_v2_primer.md diubah setelah berstatus TERKUNCI.
+    """
+    p_cfg_path = REPO_ROOT / "config" / "kerawanan_protokol_v2_primer.json"
+    p_doc_path = REPO_ROOT / "docs" / "protokol_kerawanan_v2_primer.md"
+
+    actual_json_sha = hashlib.sha256(p_cfg_path.read_bytes()).hexdigest()
+    actual_md_sha = hashlib.sha256(p_doc_path.read_bytes()).hexdigest()
+
+    assert actual_json_sha == HASH_PRIMER_JSON_TERKUNCI, (
+        "PELANGGARAN INTEGRITAS: config/kerawanan_protokol_v2_primer.json berubah setelah TERKUNCI! "
+        f"Diharapkan {HASH_PRIMER_JSON_TERKUNCI}, aktual {actual_json_sha}"
+    )
+    assert actual_md_sha == HASH_PRIMER_MD_TERKUNCI, (
+        "PELANGGARAN INTEGRITAS: docs/protokol_kerawanan_v2_primer.md berubah setelah TERKUNCI! "
+        f"Diharapkan {HASH_PRIMER_MD_TERKUNCI}, aktual {actual_md_sha}"
+    )
+
+
 def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     idx_path = REPO_ROOT / "config" / "kerawanan_protokol_v2.json"
     p_cfg_path = REPO_ROOT / "config" / "kerawanan_protokol_v2_primer.json"
@@ -292,14 +318,15 @@ def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     s_cfg = json.loads(s_cfg_path.read_text(encoding="utf-8"))
     idx = json.loads(idx_path.read_text(encoding="utf-8"))
 
-    # Status tetap DRAF dan gerbang uji tetap terkunci false
-    assert p_cfg["status_protokol"] == "DRAF_BELUM_TERKUNCI"
+    # PRIMER sudah TERKUNCI, SEKUNDER tetap DRAF sampai 2027-01-01, gerbang uji tetap false
+    assert p_cfg["status_protokol"] == "TERKUNCI"
     assert p_cfg["IZINKAN_EVAL_UJI_SATU_KALI"] is False
+    assert idx["IZINKAN_EVAL_UJI_SATU_KALI"] is False
     assert s_cfg["status_protokol"] == "DRAF_BELUM_TERKUNCI"
     assert s_cfg["kebijakan_amendemen"]["boleh_diamendemen_sampai"] == "2027-01-01"
 
-    # Aturan primer inti (versi 2.0.0-draft.4, Opsi Cadangan K1e, periode, batas waktu SP 2027-03-31, 11.484 sel)
-    assert p_cfg["config_version"] == "2.0.0-draft.4"
+    # Aturan primer inti (versi final 2.0.0, Opsi Cadangan K1e, Opsi 1 K2, batas waktu SP 2027-03-31, 11.484 sel)
+    assert p_cfg["config_version"] == "2.0.0"
     assert p_cfg["pembagian_periode"]["pengembangan_akhir"] == "2025-12-31"
     assert p_cfg["pembagian_periode"]["uji_terkunci_mulai"] == "2026-01-01"
     assert p_cfg["pembagian_periode"]["uji_terkunci_akhir"] == "2026-11-30"
@@ -311,6 +338,7 @@ def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     assert p_cfg["sumber_cuaca_primer"]["koleksi_suhu_dan_kelembapan_tanah"]["catatan_variabel_tidak_dipakai"]["dipakai_di_indeks_v2"] is False
     assert p_cfg["sumber_cuaca_primer"]["pemetaan_hujan_025_ke_sel_010"]["interpolasi_spasial"] is False
     assert p_cfg["sumber_cuaca_primer"]["catatan_uji_saniti_k1e"]["status_gerbang_era5_land_vs_era5"] == "GAGAL_TIDAK_DILONGGARKAN"
+    assert p_cfg["rencana_unduhan_dan_kapasitas"]["kebijakan_penahapan_k2_vs_uji_2026"]["larangan_folder_uji_2026_tersegel"] is True
     assert p_cfg["rencana_unduhan_dan_kapasitas"]["puncak_disk_gib"]["memenuhi_batas_40_gib"] is True
     assert p_cfg["rencana_unduhan_dan_kapasitas"]["rencana_firms_viirs_noaa20"]["throttle_maks_transaksi_per_10_menit"] == 1000
     assert len(p_cfg["varian_praregistrasi"]) == 5
@@ -336,13 +364,22 @@ def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     amend_ids = [a["id"] for a in s_cfg["kebijakan_amendemen"]["riwayat_amendemen"]]
     assert "A-SEC-001" in amend_ids and "A-SEC-002" in amend_ids
 
-    # Hash SHA-256 PRIMER dan SEKUNDER berbeda dan cocok di semua dokumen & indeks
+    # Hash SHA-256 PRIMER (json + md) dan SEKUNDER cocok di semua dokumen & indeks
     p_sha = hashlib.sha256(p_cfg_path.read_bytes()).hexdigest()
+    p_doc_sha = hashlib.sha256(p_doc_path.read_bytes()).hexdigest()
     s_sha = hashlib.sha256(s_cfg_path.read_bytes()).hexdigest()
+    s_doc_sha = hashlib.sha256(s_doc_path.read_bytes()).hexdigest()
+    assert p_sha == HASH_PRIMER_JSON_TERKUNCI
+    assert p_doc_sha == HASH_PRIMER_MD_TERKUNCI
     assert p_sha != s_sha
     assert p_sha in p_doc_path.read_text(encoding="utf-8")
     assert s_sha in s_doc_path.read_text(encoding="utf-8")
-    assert idx["primer"]["sha256_config_draf"] == p_sha
+    assert idx["primer"]["status"] == "TERKUNCI"
+    assert idx["primer"]["sha256_config_terkunci"] == p_sha
+    assert idx["primer"]["sha256_doc_terkunci"] == p_doc_sha
+    assert idx["sekunder"]["status"] == "DRAF_BELUM_TERKUNCI"
     assert idx["sekunder"]["sha256_config_draf"] == s_sha
-    assert p_sha in idx_doc_path.read_text(encoding="utf-8")
-    assert s_sha in idx_doc_path.read_text(encoding="utf-8")
+    assert idx["sekunder"]["sha256_doc_draf"] == s_doc_sha
+    idx_md_txt = idx_doc_path.read_text(encoding="utf-8")
+    assert p_sha in idx_md_txt and p_doc_sha in idx_md_txt
+    assert s_sha in idx_md_txt and s_doc_sha in idx_md_txt

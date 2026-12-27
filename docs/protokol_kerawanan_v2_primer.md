@@ -1,24 +1,25 @@
 # Protokol Kerawanan Api v2 — Bagian PRIMER (3 Pulau: Sumatra, Kalimantan, Papua)
 
-> **STATUS: HANYA DRAF (`DRAF_BELUM_TERKUNCI`, `2.0.0-draft.4`) — BELUM TERKUNCI.**  
-> **Kebijakan perubahan:** Bagian **PRIMER tidak boleh diubah setelah berstatus `TERKUNCI`**. Penguncian hanya boleh dilakukan apabila:
-> 1. Cek ketersediaan live `VIIRS_NOAA20_SP` lewat `/api/data_availability` selesai (selesai `2026-12-27`: `max_date = 2026-09-30`, menunggu hingga mencakup `2026-11-30`, batas waktu `2027-03-31`);
-> 2. Uji saniti hujan tiga arah K1e selesai: gerbang `CDS ERA5-Land` vs `CDS ERA5 0,25°` **GAGAL** (`r_sel_hari = 0,7265 < 0,80`) dan **tidak dilonggarkan**; Opsi Cadangan K1e (hujan dari CDS `reanalysis-era5-single-levels` `0,25°`, suhu & kelembapan tanah dari CDS `reanalysis-era5-land` `0,10°`) dituangkan ke draf PRIMER `2.0.0-draft.4` sebelum ada metrik kerawanan maupun uji `2026`; dan
-> 3. Pengguna menulis kalimat eksplisit **`"protokol disetujui, kunci"`** setelah meninjau ringkasan perubahan PRIMER K1f.
+> **STATUS: `TERKUNCI` (`2.0.0`, dikunci `2026-12-27` berdasarkan persetujuan eksplisit pengguna `"protokol disetujui, kunci"`).**  
+> **Kebijakan perubahan:** Bagian **PRIMER TIDAK BOLEH DIUBAH** setelah berstatus `TERKUNCI`. Setiap perubahan pada `config/kerawanan_protokol_v2_primer.json` maupun dokumen ini akan menggagalkan uji integritas hash terkunci di `eval/test_kerawanan_k0.py`.
+> - Cek ketersediaan live `VIIRS_NOAA20_SP` lewat `/api/data_availability`: selesai `2026-12-27T02:18:58Z` (`max_date = 2026-09-30`, menunggu hingga mencakup `2026-11-30`, batas waktu `2027-03-31`).
+> - Uji saniti hujan tiga arah K1e: selesai `2026-12-27` (gerbang `CDS ERA5-Land` vs `CDS ERA5 0,25°` **GAGAL** `r_sel_hari = 0,7265 < 0,80`, tidak dilonggarkan; Opsi Cadangan K1e diterapkan sebelum ada metrik kerawanan maupun uji `2026`).
+> - Persetujuan pengguna: **`"protokol disetujui, kunci"`** (`2026-12-27`).
 >
-> Bagian operasional, koreksi kuantil IFS, dan uji prospektif `2027` dipisahkan ke dokumen **SEKUNDER** (`docs/protokol_kerawanan_v2_sekunder.md`) yang memiliki hash SHA-256 tersendiri.
+> Bagian operasional, koreksi kuantil IFS, dan uji prospektif `2027` dipisahkan ke dokumen **SEKUNDER** (`docs/protokol_kerawanan_v2_sekunder.md`) yang tetap berstatus draf dan boleh diamendemen berhash sampai `2027-01-01`.
 
 ---
 
-## 1. Identitas, Hash Draf, dan Gerbang Kode Pengaman
+## 1. Identitas, Hash Final Terkunci, dan Gerbang Kode Pengaman
 
-- **Berkas konfigurasi PRIMER:** `config/kerawanan_protokol_v2_primer.json` (`2.0.0-draft.4`)
-- **Hash SHA-256 draf `config/kerawanan_protokol_v2_primer.json` (belum final):**  
-  `6d58eb67af6716d61018e456d5388564d05f912107b26a63d0dafe3549a30ec6`
-- **Gerbang kode wajib:** `IZINKAN_EVAL_UJI_SATU_KALI = False` (tetap `false` bahkan saat status dikunci menjadi `TERKUNCI`, sampai eksekusi tunggal uji `2026` secara eksplisit diotorisasi). Evaluasi uji `2026` wajib menolak berjalan bila:
+- **Berkas konfigurasi PRIMER:** `config/kerawanan_protokol_v2_primer.json` (`2.0.0`, `status_protokol = "TERKUNCI"`)
+- **Hash SHA-256 FINAL TERKUNCI `config/kerawanan_protokol_v2_primer.json`:**  
+  `13855eb3cc0799c159200fd3d10c7904d3abde7614241c87df09fb591f60a66f`
+- **Hash SHA-256 FINAL TERKUNCI dokumen ini (`docs/protokol_kerawanan_v2_primer.md`):** dicatat dan dipaku pada manifes indeks `config/kerawanan_protokol_v2.json`, `docs/protokol_kerawanan_v2.md`, `eval/test_kerawanan_k0.py`, serta `Changelog.md`.
+- **Gerbang kode wajib:** **`IZINKAN_EVAL_UJI_SATU_KALI = False`** (tetap `false` setelah status dikunci menjadi `TERKUNCI`, sampai eksekusi tunggal uji `2026` secara eksplisit diotorisasi). Evaluasi uji `2026` wajib menolak berjalan bila:
   1. `IZINKAN_EVAL_UJI_SATU_KALI` bukan `True`, **atau**
   2. `status_protokol` bukan `"TERKUNCI"`, **atau**
-  3. SHA-256 `config/kerawanan_protokol_v2_primer.json` tidak cocok dengan hash final terkunci, **atau**
+  3. SHA-256 `config/kerawanan_protokol_v2_primer.json` atau `docs/protokol_kerawanan_v2_primer.md` tidak cocok dengan hash final terkunci, **atau**
   4. Syarat waktu uji FIRMS `VIIRS_NOAA20_SP` (Bagian 3) belum terpenuhi, **atau**
   5. Berkas jejak eksekusi tunggal (`jejak_uji_v2_selesai.json`) sudah ada.
 
@@ -109,23 +110,26 @@ Sumber resmi: NASA LANCE FIRMS FAQ (`https://www.earthdata.nasa.gov/data/tools/f
 
 ---
 
-## 5. Rencana Unduhan, Ukuran Data, Puncak Disk, dan Throttle FIRMS (Hitung Ulang K1f)
+## 5. Rencana Unduhan, Penahapan K2 vs Uji `2026`, Ukuran Data, Puncak Disk, dan Throttle FIRMS
 
-Anggaran disk kerawanan maksimal **`40 GiB`** (ruang kosong nyata C: host `~160 GiB`). Rentang penuh CDS: **`2018-12-01..2026-11-30`** (`96` bulan = `2.922` hari + langkah `2026-12-01T00:00Z` = `70.129` jam; pengembangan `2018-12..2025-12` = `85` bulan, uji `2026-01..2026-11` = `11` bulan).
+- **Kebijakan penahapan K2 vs Uji `2026` (Final, Opsi 1 disetujui pengguna):**
+  1. **Unduhan K2 (pengembangan) dibatasi ketat pada `2018-12-01..2025-12-31`** (`85` bulan = `2.588` hari; ditambah 1 langkah tunggal `2026-01-01T00:00Z` khusus untuk menutup jam `23:00–24:00 UTC` hari `2025-12-31` pada CDS ERA5 single-levels).
+  2. **Seluruh data uji `2026-01-01..2026-11-30` — baik FIRMS maupun cuaca CDS (`2026-01..2026-11` + `2026-12-01T00:00Z`) — HANYA diunduh saat `VIIRS_NOAA20_SP` sudah mencakup `2026-11-30`** (atau mengikuti aturan tenggat `2027-03-31`).
+  3. **DILARANG membuat folder `uji_2026_tersegel`** atau mengunduh sebagian data `2026` lebih awal.
+- **Anggaran disk kerawanan maksimal `40 GiB`** (ruang kosong nyata C: host `~160 GiB`). Rentang penuh `96` bulan (`2018-12..2026-11`, `2.922` hari, `70.129` jam):
 
 | Komponen Unduhan | Cakupan & Variabel | Permintaan & Waktu Antrean Perkiraan | Ukuran Mentah `float32` | Estimasi Terkompresi / Disk |
 | :--- | :--- | :--- |---:|---:|
-| **CDS ERA5 single-levels (`0,25°`)** | `3` pulau (`6.579` sel bbox), **HANYA `total_precipitation`**, `96` bln | `27` req/th (`Sumatra <= 95,2 MiB/th`) atau `288` req/bln; antrean `~0,7–1,8 jam` (per tahun) | `1,719 GiB` | **`0,69–1,29 GiB`** |
-| **CDS ERA5-Land (`0,10°`)** | `3` pulau (`39.123` sel bbox; `29,35%` darat), **HANYA `2m_temperature` + `volumetric_soil_water_layer_1`** (`2` var), `96` bln | `288` req/bln (`255` dev + `33` uji; `Sumatra <= 98,22 MiB/bln` mentah); antrean `~5–12 jam` (paralel `<= 2`, *resumable*) | `20,442 GiB` bbox (`6,000 GiB` darat) | **`3,13–4,76 GiB`** *(batas atas konservatif `10,22 GiB`)* |
+| **CDS ERA5 single-levels (`0,25°`)** | `3` pulau (`6.579` sel bbox), **HANYA `total_precipitation`**, `96` bln | `24` req tahunan K2 (`2018-12..2025-12` + `2026-01-01T00Z`) + `3` req uji `2026` (`27` req total); antrean `~0,7–1,8 jam` | `1,719 GiB` | **`0,69–1,29 GiB`** |
+| **CDS ERA5-Land (`0,10°`)** | `3` pulau (`39.123` sel bbox; `29,35%` darat), **HANYA `2m_temperature` + `volumetric_soil_water_layer_1`** (`2` var), `96` bln | `255` req bulanan K2 (`2018-12..2025-12`) + `33` req uji `2026` (`288` req total; `Sumatra <= 98,22 MiB/bln`); antrean `~5–12 jam` (paralel `<= 2`, *resumable*) | `20,442 GiB` bbox (`6,000 GiB` darat) | **`3,13–4,76 GiB`** *(batas atas konservatif `10,22 GiB`)* |
 | **Produk harian terolah permanen** | `11.484` sel darat × `2.922` hari × `3` var harian (`precip_sum_mm`, `tmax_c`, `sm_mean_m3m3`) | Lokal via `upwind-heavy` | `0,375 GiB` (`384,02 MiB`) | **`0,17 GiB`** (`172,81 MiB`) |
-| **FIRMS `VIIRS_NOAA20_SP`** | `3` pulau bbox, jendela `10` hari | **Dev (`2018-12..2025-12`)**: `777` req; **Uji `2026-01..09`**: `84` req; **Ekor `2026-10..11`**: `21` req (total `882` req) | — | **`0,11–0,31 GiB`** CSV |
+| **FIRMS `VIIRS_NOAA20_SP`** | `3` pulau bbox, jendela `10` hari | **K2 (`2018-12..2025-12`)**: `777` req; **Uji `2026-01..11` (ditunda)**: `105` req (total `882` req) | — | **`0,11–0,31 GiB`** CSV |
 
 - **Puncak disk vs batas `40 GiB`:**
   - **Mode streaming** (ekstrak harian per `(pulau, bulan)` lalu hapus `.nc` per jam): **`~0,4–0,6 GiB`** (`< 1,5%` dari `40 GiB`).
   - **Mode simpan penuh** seluruh `.nc` terkompresi (`96` bulan) + produk harian + CSV FIRMS: **`~4,1–6,5 GiB`** (batas atas pesimis `~12,0 GiB` — tetap jauh di bawah `40 GiB`).
-- **Aturan throttle & penahapan FIRMS (`VIIRS_NOAA20_SP`):**
-  - Batas resmi FIRMS adalah `5.000` transaksi / `10` menit; skrip wajib memakai **throttle ketat `<= 1.000` transaksi / `10` menit** (`<= 20%` kuota, jeda minimal `>= 0,6 detik`/permintaan, **tidak memakai seluruh kuota sekaligus**), serta **dapat dilanjutkan (*resumable*)** per `(pulau, jendela 10 hari)` dengan *checkpoint* dan *backoff* eksponensial.
-  - **Penahapan produk/tahun:** `VIIRS_NOAA20_SP` untuk **pengembangan** mencakup **`2018-12-01..2025-12-31`** (`777` req @ 10-hari; satu-satunya rentang yang boleh masuk fitting/kalibrasi). Meskipun `VIIRS_NOAA20_SP` live per `2026-12-27` telah mencapai `2026-09-30`, rentang **`2026-01-01..2026-09-30`** (`84` req) bersama **ekor `2026-10-01..2026-11-30`** (`21` req, belum tersedia di SP) adalah **data uji `2026`** sehingga **pengunduhan dan pembacaannya ditunda sampai protokol PRIMER berstatus `TERKUNCI`** (dan evaluasi menunggu SP lengkap hingga `2026-11-30`, batas waktu `2027-03-31`).
+- **Aturan throttle FIRMS (`VIIRS_NOAA20_SP`):**
+  - Batas resmi FIRMS `5.000` transaksi / `10` menit; skrip wajib memakai **throttle ketat `<= 1.000` transaksi / `10` menit** (`<= 20%` kuota, jeda minimal `>= 0,6 detik`/permintaan, **tidak memakai seluruh kuota sekaligus**), serta **dapat dilanjutkan (*resumable*)** per `(pulau, jendela 10 hari)` dengan *checkpoint* dan *backoff* eksponensial.
 
 ---
 
