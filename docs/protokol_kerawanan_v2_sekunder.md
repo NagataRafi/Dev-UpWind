@@ -1,15 +1,15 @@
 # Protokol Kerawanan Api v2 — Bagian SEKUNDER (Koreksi Kuantil IFS, Operasional, & Uji Prospektif 2027)
 
-> **STATUS: HANYA DRAF (`DRAF_BELUM_TERKUNCI`, `2.0.0-draft.4`, Amendemen `A-SEC-001`) — BELUM TERKUNCI.**  
+> **STATUS: HANYA DRAF (`DRAF_BELUM_TERKUNCI`, `2.0.0-draft.5`, Amendemen `A-SEC-002`) — BELUM TERKUNCI.**  
 > **Kebijakan amendemen:** Bagian **SEKUNDER boleh diamendemen sampai `2027-01-01`** dengan mencatat alasan tertulis, nomor versi baru, dan hash SHA-256 baru di dokumen ini serta `Changelog.md`. Mulai **`2027-01-01`**, bagian SEKUNDER dibekukan selama periode uji prospektif `2027`. Perubahan pada bagian SEKUNDER **tidak pernah mengubah** bagian PRIMER (`docs/protokol_kerawanan_v2_primer.md`).
 
 ---
 
 ## 1. Identitas & Hash Draf Bagian SEKUNDER
 
-- **Berkas konfigurasi SEKUNDER:** `config/kerawanan_protokol_v2_sekunder.json` (`2.0.0-draft.4`)
+- **Berkas konfigurasi SEKUNDER:** `config/kerawanan_protokol_v2_sekunder.json` (`2.0.0-draft.5`)
 - **Hash SHA-256 draf `config/kerawanan_protokol_v2_sekunder.json` (belum final):**  
-  `3fc167411d55f4fd7341fcad7b96d8aea47e44e652796f7742607d1bff819f2e`
+  `1f5653f82ed1846aacaae6b3f568ae786d17d5c1cdb9ae3c6c5bdbe7c70ebeec`
 
 ---
 
@@ -26,16 +26,23 @@ Seluruh fakta di bawah diverifikasi langsung dari dokumentasi resmi dan metadata
 
 ---
 
-## 3. Rancangan Koreksi Kuantil IFS vs ERA5-Land (Periode Kalibrasi Realistis)
+## 3. Rancangan Koreksi Kuantil IFS vs Acuan CDS (Amendemen `A-SEC-002`)
+
+Menyelaraskan dengan **Opsi Cadangan K1e** pada draf PRIMER `2.0.0-draft.4`, acuan kalibrasi kuantil IFS dibagi secara eksplisit menurut kelompok variabel:
+
+| Kelompok Variabel | Variabel Kandidat Dikoreksi | Acuan Latih CDS | Pemasangan Sel Sampel |
+| :--- | :--- | :--- | :--- |
+| **Curah hujan** | `hujan_14h_mm`, plus uji bias material `precip_sum_mm` & `cdd_hari` | **CDS `reanalysis-era5-single-levels` (`0,25°`)** *(BUKAN ERA5-Land)* | Setiap sel sampel `0,10°` dipetakan secara deterministik ke **sel induk ERA5 `0,25°` pemuatnya tanpa interpolasi** (`petakan_sel_010_ke_era5_025`). |
+| **Suhu & kelembapan tanah** | `suhu_maks_c`, `soil_moisture_0_7cm_m3m3` | **CDS `reanalysis-era5-land` (`0,10°`)** | Pemasangan langsung `1-ke-1` pada koordinat pusat sel `0,10°`. |
 
 Karena `ECMWF Open Data 0,1° (0p1)` baru tersedia sejak **`2026-10-20 06z`** (~2 bulan), arsip GRIB `0p1` tidak dapat dipakai langsung untuk kalibrasi `2022–2025`. Koreksi kuantil dirancang dalam **dua tahap** tanpa menyentuh uji `2026`:
 
-1. **Tahap 1 — Kalibrasi Multi-Tahun (`2022-01-01..2025-12-31`, Sampel Berstrata Open-Meteo Historical Forecast `ecmwf_ifs` 9 km vs CDS ERA5-Land `0,1°`):**
-   - Sampel berstrata **`60` sel darat/pulau (`180` sel total)** -> `180 × ceil(1.461 / 14) = 18.900` call berbobot = **`~2` hari** pada kuota gratis `10.000` call/hari.
-   - Pemetaan kuantil monoton **41 simpul**, **terpisah per pulau** (`sumatra`, `kalimantan`, `papua`), tanpa ekstrapolasi (+ penanda `di_luar_rentang_kalibrasi`), untuk `hujan_14h_mm`, `soil_moisture_0_7cm_m3m3`, `suhu_maks_c` (plus uji bias material `precip_sum_mm` & `cdd_hari`).
+1. **Tahap 1 — Kalibrasi Multi-Tahun (`2022-01-01..2025-12-31`, Sampel Berstrata Open-Meteo Historical Forecast `ecmwf_ifs` 9 km):**
+   - Sampel berstrata **`60` sel darat `0,10°` per pulau (`180` sel total)** dengan syarat tambahan **`<= 1` sel sampel per sel induk ERA5 `0,25°`** (`60` sel induk `0,25°` unik per pulau = `180` sel induk unik) agar distribusi kalibrasi curah hujan tidak terduplikasi pada satu sel `0,25°` yang sama. Kebutuhan kuota tetap `180 × ceil(1.461 / 14) = 18.900` call berbobot = **`~2` hari** pada kuota gratis `10.000` call/hari.
+   - Pemetaan kuantil monoton **41 simpul**, **terpisah per pulau** (`sumatra`, `kalimantan`, `papua`), tanpa ekstrapolasi (+ penanda `di_luar_rentang_kalibrasi`).
    - Validasi pra-kunci tanpa `2026`: **LOYO 4 lipatan (`2022..2025`)** — diterima per `(pulau, variabel)` bila menurunkan rata-rata `KS` dan `|bias|/std` OOS pada minimal `3/4` tahun dan tidak menurunkan `PR-AUC` indeks `> 0,005`.
 2. **Tahap 2 — Uji Kesetaraan Singkat `ECMWF Open Data 0p1 GRIB` vs `Open-Meteo ecmwf_ifs` (`2026-10-21..2026-12-26`):**
-   - Diagnostik cuaca saja (**tanpa hotspot `2026`**) pada `180` sel berstrata yang sama (~67 hari). Bila berbeda material, ditindaklanjuti lewat amendemen SEKUNDER berhash sebelum `2027-01-01`.
+   - Diagnostik cuaca saja (**tanpa hotspot `2026`**) pada `180` sel berstrata yang sama (~67 hari), memverifikasi kesetaraan baik untuk hujan terhadap acuan ERA5 `0,25°` maupun suhu/kelembapan tanah terhadap acuan ERA5-Land `0,10°`. Bila berbeda material, ditindaklanjuti lewat amendemen SEKUNDER berhash sebelum `2027-01-01`.
 
 ---
 
@@ -44,7 +51,7 @@ Karena `ECMWF Open Data 0,1° (0p1)` baru tersedia sejak **`2026-10-20 06z`** (~
 1. **Penjadwalan wajib harian akibat retensi ~12 run ECMWF:**
    - Karena portal `data.ecmwf.int/forecasts/` hanya menyimpan **rolling archive ~12 run terakhir (`~2–3` hari)**, unit systemd terpisah **`upwind-kerawanan-prospektif.timer`** + **`.service`** **wajib mengunduh setiap hari** (jadwal `01:30 WIB` / `18:30 UTC`, `Nice=10`, `IOSchedulingClass=idle`, worker `<= 4` via `upwind-heavy`, **tidak memodifikasi `upwind-terkini.timer` maupun `nginx`**).
 2. **Simpan HANYA potongan sel 3 pulau — BUKAN medan global (hitung ulang ukuran):**
-   - **Medan global TIDAK disimpan:** 1 berkas GRIB2 `0p1 -sfc` penuh ~`65 MiB` × `32` langkah 3-jaman (`0..96h`) = **`~2,08 GiB/hari`** (**`~759 GiB/tahun`**). Unduhan harian memakai HTTP `Range` untuk 4 pesan (`vsw L1`, `2t`, `mx2t3`, `tp` = `~5,5 MiB` × `32` = `~176 MiB` sementara), langsung diekstrak ke **`11.484` sel darat 3 pulau**, lalu berkas GRIB sementara segera dihapus.
+   - **Medan global TIDAK disimpan:** 1 berkas GRIB2 `0p1 -sfc` penuh ~`65 MiB` × `32` langkah 3-jaman (`0..96h`) = **`~2,08 GiB/hari`** (**`~759 GiB/tahun`**). Unduhan harian memakai HTTP `Range` untuk 4 pesan (`vsw L1`, `2t`, `mx2t3`, `tp` = `~5,5 MiB` × `32` = `~176 MiB` sementara), langsung diekstrak ke **`11.484` sel darat 3 pulau**, lalu berkas GRIB sementara segera dihapus. Koreksi kuantil operasional memetakan hujan ke acuan ERA5 `0,25°`, sedangkan suhu/kelembapan tanah ke acuan ERA5-Land `0,10°`.
    - **Rincian ukuran arsip potongan 3 pulau (hitung ulang):**
      - **Potongan cuaca harian 3 pulau (`.npz`, `float32`, 4 var harian × 4 horizon × `11.484` sel):** `11.484 × 4 × 4 × 4 B = 734.976 B` = **`717,8 KiB/hari`** mentah → **`~250–325 KiB/hari`** terkompresi (`~89,1–115,8 MiB/tahun` untuk `365` hari). *(Jika opsi potongan 3-jaman penuh disimpan: `5,61 MiB/hari` mentah → `~1,7–2,2 MiB/hari` = `~620,5–803,0 MiB/tahun`.)*
      - **Keluaran skor & kelas prospektif 3 pulau (`.json.gz` skema columnar):** `~250–450 KiB/pulau` × `3` pulau = **`~750–1.350 KiB/hari`** → **`~267,3–481,2 MiB/tahun`**.
@@ -67,3 +74,4 @@ Karena `ECMWF Open Data 0,1° (0p1)` baru tersedia sejak **`2026-10-20 06z`** (~
 | ID | Tanggal UTC | Versi | SHA-256 Konfigurasi Sebelumnya → Baru | Alasan Tertulis |
 | :--- | :--- | :--- | :--- | :--- |
 | **`A-SEC-001`** | `2026-12-27` | `2.0.0-draft.3` → `2.0.0-draft.4` | `47ad513295db...` → `3fc167411d55...` | Menambahkan kebijakan operasional akibat rolling archive `~12` run ECMWF Open Data: wajib unduh harian, simpan hanya potongan `11.484` sel darat 3 pulau (bukan medan global GRIB2, dengan hitung ulang ukuran harian `~0,98–1,64 MiB/hari` dan tahunan `~0,35–0,58 GiB/tahun`), catat run terlewat sebagai celah di `celah_run.jsonl` tanpa isi ulang (*no backfill*), serta verifikasi checksum SHA-256 berkala lewat `manifest_sha256.jsonl`. |
+| **`A-SEC-002`** | `2026-12-27` | `2.0.0-draft.4` → `2.0.0-draft.5` | `3fc167411d55...` → `1f5653f82ed1...` | Menyelaraskan kalibrasi kuantil IFS dengan Opsi Cadangan K1e pada draf PRIMER `2.0.0-draft.4`: acuan latih curah hujan (`precip_sum_mm`, `hujan_14h_mm`, `cdd_hari`) dialihkan ke CDS `reanalysis-era5-single-levels` `0,25°` (bukan ERA5-Land), sedangkan suhu maksimum (`suhu_maks_c`) dan kelembapan tanah lapisan 1 (`soil_moisture_0_7cm_m3m3`) tetap terhadap CDS `reanalysis-era5-land` `0,10°`; sel sampel berstrata disyaratkan menempati `60` sel induk ERA5 `0,25°` unik per pulau (`180` unik total) agar distribusi hujan tidak terduplikasi. |

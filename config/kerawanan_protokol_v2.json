@@ -1,19 +1,21 @@
 {
   "schema_version": "kerawanan_protokol_v2_indeks",
-  "config_version": "2.0.0-draft.4",
+  "config_version": "2.0.0-draft.5",
   "status_protokol": "DRAF_BELUM_TERKUNCI",
   "IZINKAN_EVAL_UJI_SATU_KALI": false,
   "catatan": "Protokol v2 dipisah menjadi berkas PRIMER (tidak boleh diubah setelah TERKUNCI) dan SEKUNDER (boleh diamendemen berhash sampai 2027-01-01).",
   "primer": {
+    "config_version": "2.0.0-draft.4",
     "config_path": "config/kerawanan_protokol_v2_primer.json",
     "doc_path": "docs/protokol_kerawanan_v2_primer.md",
-    "sha256_config_draf": "447dc1615efd758afbd2f92123e9af20751e9503076ab3b73077c01a18d382eb",
+    "sha256_config_draf": "6d58eb67af6716d61018e456d5388564d05f912107b26a63d0dafe3549a30ec6",
     "status": "DRAF_BELUM_TERKUNCI"
   },
   "sekunder": {
+    "config_version": "2.0.0-draft.5",
     "config_path": "config/kerawanan_protokol_v2_sekunder.json",
     "doc_path": "docs/protokol_kerawanan_v2_sekunder.md",
-    "sha256_config_draf": "3fc167411d55f4fd7341fcad7b96d8aea47e44e652796f7742607d1bff819f2e",
+    "sha256_config_draf": "1f5653f82ed1846aacaae6b3f568ae786d17d5c1cdb9ae3c6c5bdbe7c70ebeec",
     "status": "DRAF_BELUM_TERKUNCI",
     "boleh_diamendemen_sampai": "2027-01-01"
   }

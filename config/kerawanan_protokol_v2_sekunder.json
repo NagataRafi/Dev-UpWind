@@ -1,6 +1,6 @@
 {
   "schema_version": "kerawanan_protokol_v2_sekunder",
-  "config_version": "2.0.0-draft.4",
+  "config_version": "2.0.0-draft.5",
   "bagian": "SEKUNDER",
   "status_protokol": "DRAF_BELUM_TERKUNCI",
   "kebijakan_amendemen": {
@@ -14,6 +14,14 @@
         "ke_versi": "2.0.0-draft.4",
         "sha256_sebelumnya": "47ad513295db257ab646b665477fd9010ce067d18513431d36d1f2a7e8d42db2",
         "alasan": "Menambahkan kebijakan retensi rolling ~12 run ECMWF Open Data: wajib unduh tiap hari, simpan hanya potongan 11.484 sel darat 3 pulau (bukan medan global GRIB2, dengan hitung ulang ukuran harian/tahunan), catat run terlewat sebagai celah tanpa isi ulang (no backfill), dan wajib verifikasi checksum SHA-256 arsip."
+      },
+      {
+        "id": "A-SEC-002",
+        "tanggal_utc": "2026-12-27",
+        "dari_versi": "2.0.0-draft.4",
+        "ke_versi": "2.0.0-draft.5",
+        "sha256_sebelumnya": "3fc167411d55f4fd7341fcad7b96d8aea47e44e652796f7742607d1bff819f2e",
+        "alasan": "Menyelaraskan kalibrasi kuantil IFS dengan Opsi Cadangan K1e pada draf PRIMER 2.0.0-draft.4: acuan latih curah hujan (precip_sum_mm, hujan_14h_mm, cdd_hari) dialihkan ke CDS reanalysis-era5-single-levels 0,25 deg (bukan ERA5-Land), sedangkan suhu maksimum (suhu_maks_c) dan kelembapan tanah lapisan 1 (soil_moisture_0_7cm_m3m3) tetap terhadap CDS reanalysis-era5-land 0,10 deg; sel sampel berstrata disyaratkan menempati 60 sel induk ERA5 0,25 deg unik per pulau agar sampel hujan tidak terduplikasi."
       }
     ]
   },
@@ -48,29 +56,33 @@
       "kelayakan_kalibrasi": "Tidak layak untuk seluruh 11.484 sel x 4 tahun (1.205.820 call = 121 hari), tetapi LAYAK untuk sampel berstrata 60 sel darat/pulau (180 sel total x 1.461 hari = 18.900 call berbobot = ~2 hari kuota gratis)."
     }
   },
-  "koreksi_kuantil_ifs_vs_era5_land": {
-    "acuan_latih": "CDS ERA5-Land 0,1 deg",
+  "koreksi_kuantil_ifs_vs_acuan_cds": {
+    "acuan_latih_per_kelompok_variabel": {
+      "curah_hujan": {
+        "acuan_cds": "CDS reanalysis-era5-single-levels 0,25 deg (BUKAN ERA5-Land, selaras Opsi Cadangan K1e PRIMER 2.0.0-draft.4)",
+        "variabel_kandidat": ["hujan_14h_mm", "precip_sum_mm (diuji bias material)", "cdd_hari (diuji bias material)"],
+        "pemasangan_sel": "Setiap sel sampel 0,10 deg dipasangkan secara deterministik ke sel induk ERA5 0,25 deg pemuatnya tanpa interpolasi (scripts/kerawanan_k0/pemetaan_grid_era5.py::petakan_sel_010_ke_era5_025)."
+      },
+      "suhu_dan_kelembapan_tanah": {
+        "acuan_cds": "CDS reanalysis-era5-land 0,10 deg",
+        "variabel_kandidat": ["suhu_maks_c", "soil_moisture_0_7cm_m3m3"],
+        "pemasangan_sel": "Pemasangan langsung 1-ke-1 pada koordinat pusat sel 0,10 deg."
+      }
+    },
     "strategi_kalibrasi_realistis": {
       "alasan": "Karena ECMWF Open Data 0,1 deg (0p1) baru tersedia sejak 2026-10-20 (~2 bulan, hanya musim peralihan/basah), arsip 0p1 tidak mencakup 2022-2025.",
       "tahap_1_kalibrasi_multi_tahun": {
         "sumber_ifs_historis": "Open-Meteo Historical Forecast API (models=ecmwf_ifs, 9 km)",
         "periode_kalibrasi": "2022-01-01..2025-12-31 (4 tahun penuh mencakup basah 2022 & El Nino 2023; dilarang menyentuh 2026)",
-        "sampel_berstrata": "60 sel darat berstrata per pulau (180 sel total; ~18.900 call berbobot Open-Meteo = ~2 hari kuota gratis)",
+        "sampel_berstrata": "60 sel darat 0,10 deg berstrata per pulau (180 sel total; ~18.900 call berbobot Open-Meteo = ~2 hari kuota gratis) dengan syarat <= 1 sel sampel per sel induk ERA5 0,25 deg (60 sel induk ERA5 0,25 deg unik per pulau = 180 sel induk unik) agar distribusi kalibrasi hujan tidak terduplikasi.",
         "strata_pemetaan": "terpisah_per_pulau (sumatra, kalimantan, papua)"
       },
       "tahap_2_verifikasi_kesetaraan_grib_0p1": {
-        "tujuan": "Memverifikasi apakah distribusi ECMWF Open Data 0p1 GRIB (-sfc AWS S3) setara dengan Open-Meteo Historical Forecast ecmwf_ifs (menangkap beda interpolasi/elevasi/packing 20 Okt 2026).",
+        "tujuan": "Memverifikasi apakah distribusi ECMWF Open Data 0p1 GRIB (-sfc AWS S3) setara dengan Open-Meteo Historical Forecast ecmwf_ifs pada 180 sel sampel berstrata (baik untuk hujan terhadap ERA5 0,25 deg maupun suhu/kelembapan tanah terhadap ERA5-Land 0,10 deg).",
         "periode_tumpang_tindih": "2026-10-21..2026-12-26 (~67 hari, pada 180 sel berstrata yang sama; murni diagnostik cuaca tanpa hotspot 2026)",
         "dampak_bila_berbeda_material": "Jika ditemukan bias material antara GRIB 0p1 dan Open-Meteo ecmwf_ifs, dicatat sebagai amendemen sekunder berhash sebelum 2027-01-01 (termasuk opsi mengganti koreksi kuantil setelah akumulasi 1 tahun penuh GRIB 0p1 selesai)."
       }
     },
-    "variabel_kandidat_dikoreksi": [
-      "hujan_14h_mm",
-      "soil_moisture_0_7cm_m3m3",
-      "suhu_maks_c",
-      "precip_sum_mm (diuji bias material)",
-      "cdd_hari (diuji bias material)"
-    ],
     "kriteria_bias_material": {
       "abs_bias_per_std_lebih_dari": 0.25,
       "ks_stat_lebih_dari": 0.15,
@@ -87,7 +99,7 @@
     "status": "HANYA_RENCANA_BELUM_DIBANGUN",
     "unit_systemd_terpisah": "upwind-kerawanan-prospektif.timer + upwind-kerawanan-prospektif.service (harian 01:30 WIB / 18:30 UTC, Nice=10, IOSchedulingClass=idle; TIDAK memodifikasi upwind-terkini.timer maupun nginx)",
     "kendala_retensi_ecmwf": "Portal ECMWF Open Data hanya menyimpan ~12 run terakhir (~2-3 hari rolling archive), sehingga timer prospektif WAJIB mengunduh tiap hari.",
-    "sumber_cuaca_harian": "ECMWF Open Data IFS 0,1 deg -sfc (unduh HTTP Range 4 pesan GRIB2: vsw level 1, 2t, mx2t3, tp; tanpa batas kuota 10.000 call/hari), segera diekstrak ke potongan 11.484 sel darat 3 pulau lalu berkas GRIB global sementara dihapus.",
+    "sumber_cuaca_harian": "ECMWF Open Data IFS 0,1 deg -sfc (unduh HTTP Range 4 pesan GRIB2: vsw level 1, 2t, mx2t3, tp; tanpa batas kuota 10.000 call/hari), segera diekstrak ke potongan 11.484 sel darat 3 pulau lalu berkas GRIB global sementara dihapus. Koreksi kuantil hujan memetakan ke acuan ERA5 0,25 deg, sedangkan suhu/kelembapan tanah ke acuan ERA5-Land 0,10 deg.",
     "kebijakan_penyimpanan_potongan_3_pulau": {
       "simpan_medan_global": false,
       "jumlah_sel_disimpan": 11484,

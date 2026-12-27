@@ -9,12 +9,18 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from scripts.kerawanan_k0.analisis_firms_k0 import (
     estimasi_unduhan_firms_3_pulau,
     hitung_batas_analitik_resolusi,
 )
 from scripts.kerawanan_k0.hitung_grid_3_pulau import hitung_sel_darat_untuk_rings
+from scripts.kerawanan_k0.pemetaan_grid_era5 import (
+    petakan_daftar_sel_ke_indeks_grid_era5,
+    petakan_koordinat_1d_ke_era5_025,
+    petakan_sel_010_ke_era5_025,
+)
 from scripts.kerawanan_k0.saniti_era5_land import (
     hitung_perbandingan_hujan_dan_lag,
     turunkan_harian_era5_land_utc,
@@ -180,6 +186,52 @@ def test_turunkan_hujan_harian_era5_cds_utc_batas_hari_dan_jepit_negatif():
     assert res_00_23["2024-08-03"] is None
 
 
+def test_turunkan_hujan_harian_era5_cds_utc_lintas_batas_tahun():
+    """Memastikan hari terakhir tahun (2024-12-31) menjumlahkan 2024-12-31T01..23Z + 2025-01-01T00Z."""
+    t0 = datetime(2024, 12, 31, 1, 0, tzinfo=timezone.utc)
+    times = [t0 + timedelta(hours=h) for h in range(24)]  # berakhir 2025-01-01T00:00Z
+    tp = [0.001] * 23 + [0.003]  # 23 mm + 3 mm = 26 mm
+    hasil = turunkan_hujan_harian_era5_cds_utc(times, tp, batas_01_00=True, skala=1000.0)
+    assert abs(hasil["2024-12-31"] - 26.0) < 1e-6
+    assert "2025-01-01" not in hasil
+
+
+def test_pemetaan_sel_010_ke_era5_025_deterministik_dan_perbatasan():
+    """
+    Memastikan aturan pemetaan hujan ERA5 0,25 deg ke sel analisis 0,10 deg:
+    - Tanpa interpolasi (nilai sel 0,25 deg yang memuat titik tengah sel 0,10 deg).
+    - Batas sel [c - 0,125; c + 0,125) dengan pecah seri perbatasan deterministik ke arah +inf (utara/timur).
+    - Pemetaan larik indeks grid ERA5 mengembalikan baris/kolom tepat dan menolak titik di luar bbox.
+    """
+    # 1. Titik interior 0,10 deg pada kelipatan 0,10 deg (negatif dan positif)
+    assert petakan_sel_010_ke_era5_025(-2.0, 113.5) == (-2.0, 113.5)
+    assert petakan_sel_010_ke_era5_025(-2.1, 113.6) == (-2.0, 113.5)
+    assert petakan_sel_010_ke_era5_025(-2.2, 113.7) == (-2.25, 113.75)
+    assert petakan_sel_010_ke_era5_025(-2.3, 113.8) == (-2.25, 113.75)
+    assert petakan_sel_010_ke_era5_025(-2.4, 113.9) == (-2.5, 114.0)
+    assert petakan_sel_010_ke_era5_025(-2.5, 114.0) == (-2.5, 114.0)
+
+    # 2. Titik TEPAT di perbatasan (m + 0,5) * 0,25 -> deterministik ke utara/timur (+inf)
+    assert petakan_koordinat_1d_ke_era5_025(0.125) == 0.25
+    assert petakan_koordinat_1d_ke_era5_025(-0.125) == 0.0
+    assert petakan_koordinat_1d_ke_era5_025(-2.125) == -2.0
+    assert petakan_koordinat_1d_ke_era5_025(-2.375) == -2.25
+    assert petakan_koordinat_1d_ke_era5_025(113.375) == 113.5
+    assert petakan_koordinat_1d_ke_era5_025(113.625) == 113.75
+
+    # 3. Pemetaan indeks larik grid ERA5 0,25 deg
+    era5_lats = [-2.0, -2.25, -2.5]
+    era5_lons = [113.5, 113.75, 114.0]
+    titik_010 = [(-2.0, 113.5), (-2.1, 113.6), (-2.2, 113.7), (-2.4, 113.9)]
+    rows, cols = petakan_daftar_sel_ke_indeks_grid_era5(titik_010, era5_lats, era5_lons)
+    assert list(rows) == [0, 0, 1, 2]
+    assert list(cols) == [0, 0, 1, 2]
+
+    # 4. Titik di luar bbox ERA5 harus ditolak eksplisit dengan ValueError
+    with pytest.raises(ValueError):
+        petakan_daftar_sel_ke_indeks_grid_era5([(-3.0, 113.5)], era5_lats, era5_lons)
+
+
 def test_hitung_perbandingan_hujan_dan_lag_mendeteksi_geser_hari():
     """
     Memastikan fungsi perbandingan tiga arah dan korelasi lag (-1, 0, +1 hari)
@@ -246,28 +298,43 @@ def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     assert s_cfg["status_protokol"] == "DRAF_BELUM_TERKUNCI"
     assert s_cfg["kebijakan_amendemen"]["boleh_diamendemen_sampai"] == "2027-01-01"
 
-    # Aturan primer inti (periode, batas waktu SP 2027-03-31, skala fisik, 5 varian, 11.484 sel)
+    # Aturan primer inti (versi 2.0.0-draft.4, Opsi Cadangan K1e, periode, batas waktu SP 2027-03-31, 11.484 sel)
+    assert p_cfg["config_version"] == "2.0.0-draft.4"
     assert p_cfg["pembagian_periode"]["pengembangan_akhir"] == "2025-12-31"
     assert p_cfg["pembagian_periode"]["uji_terkunci_mulai"] == "2026-01-01"
     assert p_cfg["pembagian_periode"]["uji_terkunci_akhir"] == "2026-11-30"
     assert p_cfg["aturan_waktu_uji_firms"]["batas_waktu_tunggu_sp"] == "2027-03-31"
+    assert p_cfg["aturan_waktu_uji_firms"]["status_verifikasi_live_terakhir"]["viirs_noaa20_sp_max_date"] == "2026-09-30"
+    assert p_cfg["sumber_cuaca_primer"]["koleksi_curah_hujan"]["dataset_cds"] == "reanalysis-era5-single-levels"
+    assert p_cfg["sumber_cuaca_primer"]["koleksi_curah_hujan"]["resolusi_efektif_komponen_hujan_deg"] == 0.25
+    assert p_cfg["sumber_cuaca_primer"]["koleksi_suhu_dan_kelembapan_tanah"]["dataset_cds"] == "reanalysis-era5-land"
+    assert p_cfg["sumber_cuaca_primer"]["koleksi_suhu_dan_kelembapan_tanah"]["catatan_variabel_tidak_dipakai"]["dipakai_di_indeks_v2"] is False
+    assert p_cfg["sumber_cuaca_primer"]["pemetaan_hujan_025_ke_sel_010"]["interpolasi_spasial"] is False
+    assert p_cfg["sumber_cuaca_primer"]["catatan_uji_saniti_k1e"]["status_gerbang_era5_land_vs_era5"] == "GAGAL_TIDAK_DILONGGARKAN"
+    assert p_cfg["rencana_unduhan_dan_kapasitas"]["puncak_disk_gib"]["memenuhi_batas_40_gib"] is True
+    assert p_cfg["rencana_unduhan_dan_kapasitas"]["rencana_firms_viirs_noaa20"]["throttle_maks_transaksi_per_10_menit"] == 1000
     assert len(p_cfg["varian_praregistrasi"]) == 5
     assert p_cfg["varian_praregistrasi"][0]["nama"] == "v1 diperluas, skala disamakan"
     assert p_cfg["aturan_pemilihan_varian"]["aturan_seri"]["margin_seri_pr_auc"] == 0.002
     assert p_cfg["skala_komponen_fisik"]["komponen"]["riwayat_hotspot"]["skala_v2_deg"] == 0.7
     assert sum(w["sel_darat"] for w in p_cfg["grid"]["wilayah"].values()) == p_cfg["grid"]["total_sel_darat"] == 11484
 
-    # Verifikasi temuan IFS historis dan kebijakan A-SEC-001 di sekunder
+    # Verifikasi temuan IFS historis dan amendemen A-SEC-001 & A-SEC-002 di sekunder
+    assert s_cfg["config_version"] == "2.0.0-draft.5"
     ecmwf = s_cfg["verifikasi_sumber_ifs_historis"]["ecmwf_open_data_0_1_deg"]
     assert ecmwf["mencakup_2022_2025"] is False
     assert ecmwf["verifikasi_swvl1_di_stream_sfc"]["tersedia"] is True
     assert ecmwf["verifikasi_swvl1_di_stream_sfc"]["param_grib"] == "vsw"
+    kuantil = s_cfg["koreksi_kuantil_ifs_vs_acuan_cds"]["acuan_latih_per_kelompok_variabel"]
+    assert "reanalysis-era5-single-levels" in kuantil["curah_hujan"]["acuan_cds"]
+    assert "reanalysis-era5-land" in kuantil["suhu_dan_kelembapan_tanah"]["acuan_cds"]
     oper = s_cfg["rantai_operasional_harian_rencana"]
     assert oper["kebijakan_penyimpanan_potongan_3_pulau"]["simpan_medan_global"] is False
     assert oper["kebijakan_penyimpanan_potongan_3_pulau"]["jumlah_sel_disimpan"] == 11484
     assert oper["kebijakan_run_terlewat_celah"]["isi_ulang_backfill_diizinkan"] is False
     assert oper["verifikasi_checksum_arsip"]["algoritma"] == "SHA-256"
-    assert len(s_cfg["kebijakan_amendemen"]["riwayat_amendemen"]) >= 1
+    amend_ids = [a["id"] for a in s_cfg["kebijakan_amendemen"]["riwayat_amendemen"]]
+    assert "A-SEC-001" in amend_ids and "A-SEC-002" in amend_ids
 
     # Hash SHA-256 PRIMER dan SEKUNDER berbeda dan cocok di semua dokumen & indeks
     p_sha = hashlib.sha256(p_cfg_path.read_bytes()).hexdigest()
