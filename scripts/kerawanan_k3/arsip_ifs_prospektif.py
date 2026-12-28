@@ -35,7 +35,21 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from pipeline.config import get_data_dir
+def get_data_dir() -> Path:
+    """
+    Mengembalikan direktori data Upwind secara mandiri tanpa bergantung pada python-dotenv
+    (penting untuk deploy terpin minimal /home/tarica/upwind_kerawanan/.venv).
+    """
+    for env_key in ("UPWIND_DATA_DIR", "UPWIND_DATA_ROOT", "DATA_ROOT"):
+        val = os.environ.get(env_key)
+        if val:
+            return Path(val)
+    try:
+        from pipeline.config import get_data_dir as _pipeline_get_data_dir
+
+        return _pipeline_get_data_dir()
+    except Exception:
+        return Path.home() / "upwind_data"
 
 PULAU_URUTAN: Tuple[str, ...] = ("sumatra", "kalimantan", "papua")
 
