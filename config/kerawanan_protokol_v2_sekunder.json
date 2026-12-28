@@ -1,6 +1,6 @@
 {
   "schema_version": "kerawanan_protokol_v2_sekunder",
-  "config_version": "2.0.0-draft.7",
+  "config_version": "2.0.0-draft.8",
   "bagian": "SEKUNDER",
   "status_protokol": "DRAF_BELUM_TERKUNCI",
   "kebijakan_amendemen": {
@@ -38,6 +38,14 @@
         "ke_versi": "2.0.0-draft.7",
         "sha256_sebelumnya": "ac4cf2febdd0b45ffb56429abf60e13dcb2e0584ed6c54d4869f98bb18ac5c1f",
         "alasan": "Memperbaiki klaim retensi ECMWF Open Data berdasarkan verifikasi langsung 2026-12-28: portal data.ecmwf.int/forecasts bersifat rolling 12 run terakhir (~2-3 hari; <=2026-12-24 HTTP 404), sedangkan bucket replika AWS Open Data s3://ecmwf-forecasts (eu-central-1, + CloudFront d2zvc0wgha4k2l.cloudfront.net) terverifikasi masih menyimpan seluruh arsip 0p1 -sfc sejak 2026-10-20 06z (siklus 00z penuh pertama 2026-10-21 00z; teruji HTTP 206 Range GRIB pada 2026-10-21 00z) tanpa SLA retensi abadi dan rawan throttling HTTP 503 SlowDown. Menetapkan aturan 'pengambilan terlambat (catch-up) dari sumber resmi yang sama' (N=7 default, maks keras 10 hari terakhir, diizinkan & dicatat eksplisit di .meta.json via field diambil_terlambat; celah di celah_run.jsonl hanya bila tidak tersedia di mirror resmi mana pun; larangan backfill dari model/sumber lain tetap berlaku). Menetapkan bahwa Uji Kesetaraan Tahap 2 (2026-10-21..2026-12-26 = 67 hari) LAYAK dijalankan di K3b dengan perkiraan unduhan Range h=0 (0..24h) penuh ~3,36 GiB (simpan ~74 MiB) atau opsi subsampel setiap hari ke-3 (23 hari) ~1,15 GiB (simpan ~25 MiB). Memperbarui rujukan deploy terpin terpisah /home/tarica/upwind_kerawanan dengan venv minimal sendiri."
+      },
+      {
+        "id": "A-SEC-005",
+        "tanggal_utc": "2026-12-28",
+        "dari_versi": "2.0.0-draft.7",
+        "ke_versi": "2.0.0-draft.8",
+        "sha256_sebelumnya": "6fb0fca8bb65ee570a72b40f1543088b7ccda0b6a4c36caf529e0eeb1838c99b",
+        "alasan": "Mencatat hasil penuh tahap K3b sebelum batas pembekuan SEKUNDER 2027-01-01: (1) Pembekuan parameter operasional 2019-2025 penuh (parameter_operasional_beku_2019_2025.json SHA-256 b5892fb43e4aa52ce8a347b20156227df22ccb91241b0318a84be5dc25ef079e; b2_klimatologi_2019_2025.npz SHA-256 f630d7c1ec69959aa3fea04054325651bcae3f3e7f7a826135a0cf6d9c263a51; selaras penuh dengan PRIMER 2.0.0 TERKUNCI untuk uji prospektif 2027 & uji tunggal 2026); (2) Kalibrasi kuantil IFS Tahap 1 (2022-2025, sampel berstrata 180 sel / 180 sel induk ERA5 0,25 deg unik seed=20261228 SHA-256 6e28e8580b4f52a81ae75f9209589e4c523c04d5f0df880956e19e51eb4c5735; hasil_kalibrasi_kuantil_ifs_2022_2025.json SHA-256 74fcc0c67420d57efe36dc80b3cbee8a0468c2f087670e3a08a1b6a26b644e25): 10/15 pasangan (pulau, variabel) LULUS_DIKALIBRASI & 5/15 TIDAK_DIKALIBRASI (Sumatra & Kalimantan: hujan_14h_mm, precip_sum_mm, suhu_maks_c, soil_moisture_0_7cm_m3m3 LULUS; cdd_hari TIDAK; Papua: hujan_14h_mm, suhu_maks_c LULUS; precip_sum_mm, cdd_hari, soil_moisture_0_7cm_m3m3 TIDAK), serta verifikasi formula bobot API Open-Meteo resmi via open-meteo.com/en/pricing & header X-RateLimit-Cost=31,307142 (5.635,29 call total untuk 180 sel, 0 HTTP 429); (3) Hasil Uji Kesetaraan Tahap 2 (2026-10-21..2026-12-26 subsampel tiap hari ke-3 = 23/23 hari, h=0, n=4.140 sel-hari, cuaca saja tanpa titik api 2026, 767,48 MiB Range via mirror resmi GCP storage.googleapis.com/ecmwf-open-data + AWS S3/CloudFront, hasil_uji_kesetaraan_tahap2.json SHA-256 05d58cb13c77f879a45cfa7c0b198e0ef89460eba0c847a33b38e7a556fc1b7a): menetapkan kewajiban memakai mx2t3 (bias +0,096 C, r=0,951) bukan 2t (-0,646 C), mengonfirmasi kesetaraan penuh sm_mean_m3m3, serta mencatat caveat rasio_std precip Kalimantan (0,790) & Papua (0,762) dan klarifikasi angka perkiraan 0..96h (196,73 MiB x 67 hari = 12,87 GiB ≈ 12,9 GiB, berbeda dari subsampel 23 hari = 4,42 GiB); (4) Rencana (BELUM dibangun) skrip skoring harian prospektif dari arsip mentah + 30 hari FIRMS VIIRS_NOAA20_NRT + rencana evaluasi prospektif 2027 terhadap VIIRS_NOAA20_SP."
       }
     ]
   },
@@ -50,7 +58,7 @@
       "tanggal_mulai_0p1_resmi": "2026-10-20 (terverifikasi langsung di s3://ecmwf-forecasts mulai 20261020/06z/ifs/0p1/)",
       "tanggal_mulai_aws_0p25_0p4": "2023-01-18 (terverifikasi langsung di s3://ecmwf-forecasts)",
       "retensi_portal_data_ecmwf_int": "Rolling archive 12 forecast runs (~2-3 hari)",
-      "mirror_azure_dan_gcp_0p1": "Tidak mungkin lebih awal dari tanggal peluncuran resmi ECMWF 2026-10-20; tanggal awal bucket historis 0p25/0p4 di Azure & GCP [Belum Diverifikasi] langsung karena kendala akses halaman JS.",
+      "mirror_azure_dan_gcp_0p1": "Mirror resmi Google Cloud (https://storage.googleapis.com/ecmwf-open-data, ditautkan resmi dari www.ecmwf.int/en/forecasts/datasets/open-data) terverifikasi langsung 2026-12-28 melayani arsip 0p1 -sfc 2026-10-21..2026-12-26 dengan HTTP 200/206 tanpa throttling 503 SlowDown dan byte .index identik dengan AWS S3; endpoint Azure ai4edataeuwest.blob.core.windows.net/ecmwf/ mengembalikan HTTP 409 pada 2026-12-28.",
       "mencakup_2022_2025": false,
       "verifikasi_swvl1_di_stream_sfc": {
         "tersedia": true,
@@ -80,8 +88,8 @@
       "tersedia_sejak": "2017-01-01",
       "mencakup_2022_2025": true,
       "lisensi": "CC-BY-4.0 (Free API hanya non-komersial)",
-      "kuota_free_tier": "10.000 call berbobot/hari, 5.000/jam, 600/menit (1 lokasi x 14 hari x <=10 variabel = 1 call)",
-      "kelayakan_kalibrasi": "Tidak layak untuk seluruh 11.484 sel x 4 tahun (1.205.820 call = 121 hari), tetapi LAYAK untuk sampel berstrata 60 sel darat/pulau (180 sel total x 1.461 hari = 18.900 call berbobot = ~2 hari kuota gratis)."
+      "kuota_free_tier": "10.000 call berbobot/hari, 5.000/jam, 600/menit; formula kalkulator resmi open-meteo.com/en/pricing (diakses 2026-12-28, diverifikasi live lewat header server X-RateLimit-Cost=31,307142 untuk 1 sel x 1.461 hari x 3 variabel): n=(n_variabel*max(n_model,1))/10, t=n_hari/14, bobot=n_sel*max(1, max(n, t*n)).",
+      "kelayakan_kalibrasi": "Tidak layak untuk seluruh 11.484 sel x 4 tahun (~359.531 call = ~36 hari), tetapi SANGAT LAYAK untuk sampel berstrata 60 sel darat/pulau (180 sel x 1.461 hari x 3 variabel = 5.635,29 call berbobot aktual sesuai X-RateLimit-Cost; tuntas dalam 1 hari kuota gratis dengan 0 HTTP 429)."
     }
   },
   "koreksi_kuantil_ifs_vs_acuan_cds": {
@@ -109,7 +117,7 @@
       "tahap_1_kalibrasi_multi_tahun": {
         "sumber_ifs_historis": "Open-Meteo Historical Forecast API (models=ecmwf_ifs, 9 km)",
         "periode_kalibrasi": "2022-01-01..2025-12-31 (4 tahun penuh mencakup basah 2022 & El Nino 2023; dilarang menyentuh 2026)",
-        "sampel_berstrata": "60 sel darat 0,10 deg berstrata per pulau (180 sel total; ~18.900 call berbobot Open-Meteo = ~2 hari kuota gratis) dengan syarat <= 1 sel sampel per sel induk ERA5 0,25 deg (60 sel induk ERA5 0,25 deg unik per pulau = 180 sel induk unik) agar distribusi kalibrasi hujan tidak terduplikasi.",
+        "sampel_berstrata": "60 sel darat 0,10 deg berstrata per pulau (180 sel total; seed=20261228; 5.635,29 call berbobot aktual Open-Meteo terverifikasi lewat header X-RateLimit-Cost = tuntas 1 hari pada throttle <= 2.400 call/jam) dengan syarat <= 1 sel sampel per sel induk ERA5 0,25 deg (60 sel induk ERA5 0,25 deg unik per pulau = 180 sel induk unik).",
         "strata_pemetaan": "terpisah_per_pulau (sumatra, kalimantan, papua)"
       },
       "tahap_2_verifikasi_kesetaraan_grib_0p1": {
@@ -136,7 +144,9 @@
             "unduh_range_gib": 12.87,
             "arsip_potongan_mib": 269.1
           }
-        }
+        },
+        "catatan_koreksi_perkiraan_0_96h": "Klarifikasi perhitungan 0..96h: 196,73 MiB/run x 67 hari penuh = 13.180,9 MiB = 12,87 GiB (≈ 12,9 GiB), BUKAN 4,42 GiB; angka 4,42 GiB (4.524,8 MiB) adalah khusus subsampel 23 hari x 196,73 MiB/run. Realisasi aktual Tahap 2 (23 hari, h=0, 25 pesan teroptimasi/hari) hanya 767,48 MiB (0,75 GiB).",
+        "status_pelaksanaan_k3b": "SELESAI_23_DARI_23_HARI"
       }
     },
     "kriteria_bias_material": {
@@ -298,6 +308,321 @@
       "pr_auc_dan_roc_auc_agregat_wilayah_bulan per horizon h=0,1,2,3 (degradasi lead-time nyata)",
       "delta_pr_dan_delta_roc vs B1, B2, B3_pers7 (bootstrap blok spasial-mingguan)",
       "precision, recall, lift kelas tinggi, monotonisitas kelas, % sel-horizon di_luar_rentang_kalibrasi, dan rasio kelengkapan hari vs celah (gap)"
-    ]
+    ],
+    "rencana_skrip_skoring_harian_belum_dibangun": {
+      "status": "HANYA_RENCANA_BELUM_DIBANGUN",
+      "skrip_rencana": "scripts/kerawanan_k3/skor_prospektif_harian.py",
+      "masukan_cuaca": "Arsip mentah harian ~/upwind_data/kerawanan/arsip_ifs_prospektif/YYYY/MM/ifs_0p1_mentah_YYYYMMDD_00z.npz (run hari t untuk h=0..3 + 13 hari sebelumnya h=0 untuk hujan_14h_mm & cdd_hari; WAJIB mx2t3 untuk suhu_maks_c, tp selisih 24j >=0 untuk hujan, mean vsw L1 >=0,005 untuk kelembapan tanah).",
+      "masukan_hotspot_30_hari": "FIRMS VIIRS_NOAA20_NRT jendela ketat [t-30, t-1] UTC (tanpa kebocoran hari t), akses kunci HANYA lewat pipeline.config/get_firms_map_key(), throttle <= 1.000 transaksi/10 menit, cache lokal resumable, filter confidence nominal+high, kernel 7x7 log1p sesuai PRIMER.",
+      "kalibrasi_dan_parameter_beku": "Menerapkan peta kuantil 41 simpul Tahap 1 (SHA-256 74fcc0c6...) HANYA pada fitur LULUS_DIKALIBRASI per pulau (Sumatra & Kalimantan: hujan_14h_mm, suhu_maks_c, soil_moisture_0_7cm_m3m3; Papua: hujan_14h_mm, suhu_maks_c; tanpa kalibrasi ganda precip_sum_mm), lalu menskor 11.305 sel valid (179 sel pantai NaN = tidak_ada_data) memakai parameter beku 2019-2025 (SHA-256 b5892fb4...): Sumatra V4, Kalimantan V2, Papua V0, plus V0 global di ketiga pulau.",
+      "keluaran_dan_arsip": "~/upwind_data/kerawanan/arsip_skor_prospektif/YYYY/MM/skor_kerawanan_YYYYMMDD_00z.json.gz (hanya-tambah, h=0..3, skor & kelas rendah/sedang/tinggi, fraksi di_luar_rentang_kalibrasi, metadata hash parameter & peta kuantil) + manifest_sha256_skor.jsonl + celah_skor.jsonl; TIDAK menyentuh dasbor produksi /home/tarica/upwind atau upwind-terkini.timer.",
+      "rencana_evaluasi_prospektif_2027_vs_sp": "Dieksekusi pasca 2027-12-31 setelah VIIRS_NOAA20_SP mencakup 2027-01-01..2027-12-31 (~Mar 2028) dan verifikasi 100% checksum manifest_sha256.jsonl & manifest_sha256_skor.jsonl: PR-AUC & ROC-AUC wilayah-bulan berbobot positif per horizon h=0..3, kurva degradasi lead-time h=0->h=3, delta vs B1, B2 beku (f630d7c1...), dan B3_pers7 dengan bootstrap blok (n=2.000, seed=42), stratifikasi musim kemarau/basah, monotonisitas kelas, serta pelaporan rasio hari tepat waktu / diambil_terlambat / celah."
+    }
+  },
+  "pembekuan_parameter_operasional_k3b": {
+    "status": "BEKU_OPERASIONAL_DAN_UJI",
+    "dibuat_tanggal_utc": "2026-12-28",
+    "skrip": "scripts/kerawanan_k3/bekukan_parameter_operasional.py",
+    "direktori_luar_git": "~/upwind_data/kerawanan/k3b_parameter_beku/",
+    "jendela_latih": "2019-01-01..2025-12-31 penuh (warm-up 2018-12; tanggal efektif terakhir 2025-12-30 karena pengaman anti-2026 K2a; 0 data >= 2026-01-01)",
+    "aturan_penggunaan": {
+      "uji_prospektif_2027": "WAJIB dipakai seragam tanpa pelatihan ulang untuk SELURUH periode uji prospektif 2027-01-01..2027-12-31.",
+      "uji_tunggal_terkunci_2026": "SELARAS DAN DIIZINKAN oleh PRIMER v2.0.0 TERKUNCI (pengembangan 2019-2025, fungsi fitting <= 2025-12-31, B2 2019-2025); tidak ada ketidakcocokan dengan PRIMER.",
+      "IZINKAN_EVAL_UJI_SATU_KALI": false
+    },
+    "varian_terpilih_per_pulau": {
+      "sumatra": "V4",
+      "kalimantan": "V2",
+      "papua": "V0"
+    },
+    "ringkasan_bobot_dan_ambang": {
+      "V0_global_3_pulau_dan_papua": {
+        "bobot": [
+          0.2,
+          0.2,
+          0.2,
+          0.2,
+          0.2
+        ],
+        "p50_sedang_min": 0.42068818,
+        "p80_tinggi_min": 0.50958598
+      },
+      "sumatra_V4": {
+        "bobot": [
+          0.16540638,
+          0.21163858,
+          0.16070251,
+          0.13691726,
+          0.32533527
+        ],
+        "p50_sedang_min": 0.37802017,
+        "p80_tinggi_min": 0.47713411
+      },
+      "kalimantan_V2": {
+        "bobot": [
+          0.14236851,
+          0.19635767,
+          0.15438665,
+          0.16319545,
+          0.34369172
+        ],
+        "p50_sedang_min": 0.31495547,
+        "p80_tinggi_min": 0.43765104
+      }
+    },
+    "manifes_sha256": {
+      "parameter_operasional_beku_2019_2025.json": "b5892fb43e4aa52ce8a347b20156227df22ccb91241b0318a84be5dc25ef079e",
+      "b2_klimatologi_2019_2025.npz": "f630d7c1ec69959aa3fea04054325651bcae3f3e7f7a826135a0cf6d9c263a51"
+    }
+  },
+  "hasil_kalibrasi_kuantil_tahap_1_k3b": {
+    "status": "SELESAI_DAN_DIBEKUKAN_UNTUK_2027",
+    "dibuat_tanggal_utc": "2026-12-28",
+    "skrip": "scripts/kerawanan_k3/kalibrasi_kuantil_ifs.py",
+    "periode": "2022-01-01..2025-12-31 (0 data >= 2026-01-01)",
+    "seed_sampel_180": 20261228,
+    "jumlah_sel_dan_induk_unik": {
+      "sumatra": 60,
+      "kalimantan": 60,
+      "papua": 60,
+      "total": 180
+    },
+    "kuota_open_meteo_nyata": {
+      "bobot_per_sel_header_x_ratelimit_cost": 31.307142,
+      "total_call_180_sel_2022_2025": 5635.29,
+      "durasi_sesi_utama_165_sel_detik": 7821.9,
+      "http_429_count": 0,
+      "throttle_target_call_per_jam": 2400.0
+    },
+    "manifes_sha256": {
+      "sampel_180_sel_berstrata.json": "6e28e8580b4f52a81ae75f9209589e4c523c04d5f0df880956e19e51eb4c5735",
+      "hasil_kalibrasi_kuantil_ifs_2022_2025.json": "74fcc0c67420d57efe36dc80b3cbee8a0468c2f087670e3a08a1b6a26b644e25"
+    },
+    "aturan_anti_kalibrasi_ganda": "Pada skoring operasional 2027, peta kuantil 41 simpul diterapkan LANGSUNG pada tingkat fitur indeks (hujan_14h_mm, suhu_maks_c, soil_moisture_0_7cm_m3m3, cdd_hari) HANYA untuk pasangan (pulau, fitur) berstatus LULUS_DIKALIBRASI; dilarang mengkalibrasi precip_sum_mm lalu mengkalibrasi ulang hujan_14h_mm.",
+    "kelulusan_loyo_4_lipatan_per_pulau": {
+      "sumatra": {
+        "hujan_14h_mm": {
+          "status": "LULUS_DIKALIBRASI",
+          "loyo_ks_bias": "3/4",
+          "pr_aman": "4/4",
+          "ks_sebelum_sesudah": [
+            0.094,
+            0.0289
+          ],
+          "abs_bias_std_sebelum_sesudah": [
+            0.1601,
+            0.0523
+          ],
+          "min_delta_pr": -0.00032
+        },
+        "precip_sum_mm": {
+          "status": "LULUS_DIKALIBRASI",
+          "loyo_ks_bias": "3/4",
+          "pr_aman": "4/4",
+          "ks_sebelum_sesudah": [
+            0.0608,
+            0.0388
+          ],
+          "abs_bias_std_sebelum_sesudah": [
+            0.0761,
+            0.0306
+          ],
+          "min_delta_pr": -0.00112
+        },
+        "cdd_hari": {
+          "status": "TIDAK_DIKALIBRASI",
+          "loyo_ks_bias": "0/4",
+          "pr_aman": "4/4",
+          "alasan": "Variabel cacah diskret bermassa nol besar; KS awal 0,0171 sudah baik dan pemetaan kuantil menaikkan KS OOS rata-rata ke 0,4329."
+        },
+        "suhu_maks_c": {
+          "status": "LULUS_DIKALIBRASI",
+          "loyo_ks_bias": "4/4",
+          "pr_aman": "4/4",
+          "ks_sebelum_sesudah": [
+            0.1522,
+            0.0347
+          ],
+          "abs_bias_std_sebelum_sesudah": [
+            0.1142,
+            0.0115
+          ],
+          "min_delta_pr": -0.00241
+        },
+        "soil_moisture_0_7cm_m3m3": {
+          "status": "LULUS_DIKALIBRASI",
+          "loyo_ks_bias": "4/4",
+          "pr_aman": "4/4",
+          "ks_sebelum_sesudah": [
+            0.1034,
+            0.0311
+          ],
+          "abs_bias_std_sebelum_sesudah": [
+            0.1395,
+            0.0537
+          ],
+          "min_delta_pr": -0.00232
+        }
+      },
+      "kalimantan": {
+        "hujan_14h_mm": {
+          "status": "LULUS_DIKALIBRASI",
+          "loyo_ks_bias": "4/4",
+          "pr_aman": "4/4",
+          "ks_sebelum_sesudah": [
+            0.1288,
+            0.0276
+          ],
+          "abs_bias_std_sebelum_sesudah": [
+            0.2331,
+            0.034
+          ],
+          "min_delta_pr": -0.00065
+        },
+        "precip_sum_mm": {
+          "status": "LULUS_DIKALIBRASI",
+          "loyo_ks_bias": "4/4",
+          "pr_aman": "4/4",
+          "ks_sebelum_sesudah": [
+            0.0645,
+            0.0296
+          ],
+          "abs_bias_std_sebelum_sesudah": [
+            0.0996,
+            0.0213
+          ],
+          "min_delta_pr": -0.00105
+        },
+        "cdd_hari": {
+          "status": "TIDAK_DIKALIBRASI",
+          "loyo_ks_bias": "0/4",
+          "pr_aman": "4/4",
+          "alasan": "Variabel cacah diskret bermassa nol besar; KS awal 0,0099 sudah sangat dekat acuan."
+        },
+        "suhu_maks_c": {
+          "status": "LULUS_DIKALIBRASI",
+          "loyo_ks_bias": "4/4",
+          "pr_aman": "4/4",
+          "ks_sebelum_sesudah": [
+            0.1161,
+            0.0304
+          ],
+          "abs_bias_std_sebelum_sesudah": [
+            0.0915,
+            0.0306
+          ],
+          "min_delta_pr": -0.003
+        },
+        "soil_moisture_0_7cm_m3m3": {
+          "status": "LULUS_DIKALIBRASI",
+          "loyo_ks_bias": "4/4",
+          "pr_aman": "4/4",
+          "ks_sebelum_sesudah": [
+            0.1198,
+            0.0183
+          ],
+          "abs_bias_std_sebelum_sesudah": [
+            0.0924,
+            0.0235
+          ],
+          "min_delta_pr": -0.00107
+        }
+      },
+      "papua": {
+        "hujan_14h_mm": {
+          "status": "LULUS_DIKALIBRASI",
+          "loyo_ks_bias": "3/4",
+          "pr_aman": "4/4",
+          "ks_sebelum_sesudah": [
+            0.0878,
+            0.0456
+          ],
+          "abs_bias_std_sebelum_sesudah": [
+            0.0703,
+            0.0552
+          ],
+          "min_delta_pr": -0.0002
+        },
+        "precip_sum_mm": {
+          "status": "TIDAK_DIKALIBRASI",
+          "loyo_ks_bias": "3/4",
+          "pr_aman": "3/4",
+          "alasan": "Gagal gerbang PR-AUC OOS pada 2024 (delta_pr_auc = -0,008977 < -0,005)."
+        },
+        "cdd_hari": {
+          "status": "TIDAK_DIKALIBRASI",
+          "loyo_ks_bias": "0/4",
+          "pr_aman": "4/4",
+          "alasan": "Variabel cacah diskret bermassa nol besar; rasio_std=0,6677 dicatat namun tidak dipaksakan karena KS OOS memburuk (0,0187 -> 0,0514)."
+        },
+        "suhu_maks_c": {
+          "status": "LULUS_DIKALIBRASI",
+          "loyo_ks_bias": "4/4",
+          "pr_aman": "4/4",
+          "ks_sebelum_sesudah": [
+            0.1883,
+            0.0324
+          ],
+          "abs_bias_std_sebelum_sesudah": [
+            0.1867,
+            0.0297
+          ],
+          "min_delta_pr": 0.00016
+        },
+        "soil_moisture_0_7cm_m3m3": {
+          "status": "TIDAK_DIKALIBRASI",
+          "loyo_ks_bias": "1/4",
+          "pr_aman": "4/4",
+          "alasan": "Bias rata-rata awal sudah nyaris nol (-0,0004 m3/m3; |bias|/std=0,0054) sehingga |bias|/std OOS sedikit naik pada 3/4 tahun (0,0350) walau KS turun 0,0960 -> 0,0261."
+        }
+      }
+    }
+  },
+  "hasil_uji_kesetaraan_tahap_2_k3b": {
+    "status": "SELESAI_23_DARI_23_HARI",
+    "dibuat_tanggal_utc": "2026-12-28",
+    "skrip": "scripts/kerawanan_k3/uji_kesetaraan_tahap2.py",
+    "periode": "2026-10-21..2026-12-26 (subsampel setiap hari ke-3 = 23 hari, h=0 0..24h, cuaca saja tanpa titik api 2026)",
+    "n_sel_hari_gabungan": 4140,
+    "unduh_grib_range_aktual_mib": 767.48,
+    "mirror_grib_resmi_dipakai": "Google Cloud https://storage.googleapis.com/ecmwf-open-data (primer bebas 503) + AWS S3/CloudFront",
+    "manifes_sha256": {
+      "hasil_uji_kesetaraan_tahap2.json": "05d58cb13c77f879a45cfa7c0b198e0ef89460eba0c847a33b38e7a556fc1b7a"
+    },
+    "ringkasan_gabungan_3_pulau": {
+      "precip_sum_mm": {
+        "bias": -0.22657,
+        "ks_stat": 0.06691,
+        "rasio_std": 0.81027,
+        "pearson_r": 0.67199,
+        "bias_material": false
+      },
+      "tmax_grib_mx2t3_vs_om_tmax": {
+        "bias": 0.09636,
+        "ks_stat": 0.04758,
+        "rasio_std": 0.89638,
+        "pearson_r": 0.95115,
+        "bias_material": false
+      },
+      "tmax_grib_2t_vs_om_tmax": {
+        "bias": -0.64602,
+        "ks_stat": 0.14686,
+        "rasio_std": 0.94833,
+        "pearson_r": 0.94671,
+        "bias_material": false
+      },
+      "sm_mean_m3m3": {
+        "bias": -0.00287,
+        "ks_stat": 0.02648,
+        "rasio_std": 1.02181,
+        "pearson_r": 0.91437,
+        "bias_material": false
+      }
+    },
+    "keputusan_kalibrasi_dan_operasional": {
+      "suhu_maks_wajib_mx2t3": "WAJIB memakai mx2t3 (cakupan 24/24 jam: bias +0,096 C, KS 0,048, r=0,951) dan DILARANG memakai 2t 3-jaman sesaat (bias dingin sistematis -0,646 C, KS 0,1855/0,1797 material di Sumatra & Kalimantan). Kalimantan mx2t3 rasio_std=0,7988 (0,0012 di bawah 0,80) dicatat untuk audit pasca-1-tahun GRIB 0p1.",
+      "kelembapan_tanah_setara": "sm_mean_m3m3 setara penuh di ketiga pulau (bias_material=False di Sumatra, Kalimantan, Papua; r=0,869..0,958).",
+      "curah_hujan_caveat_dispersi": "precip_sum_mm gabungan setara (bias -0,227 mm, KS 0,067, rstd 0,810), namun rasio_std per pulau di Kalimantan (0,790) dan Papua (0,762) sedikit < 0,80 karena run 00z 0..24h lebih halus daripada seri gabungan 6-jaman Open-Meteo; peta kuantil Tahap 1 hujan_14h_mm dipertahankan konsisten selama 2027 dan dijadwalkan audit ulang setelah 1 tahun penuh arsip GRIB 0p1 terkumpul (2028)."
+    }
   }
 }

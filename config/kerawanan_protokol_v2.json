@@ -15,12 +15,12 @@
     "sha256_doc_terkunci": "607e9cb2ea6789a5a3b0f66ee3059abbeeca478af661789a8e649f046c46fcfa"
   },
   "sekunder": {
-    "config_version": "2.0.0-draft.7",
+    "config_version": "2.0.0-draft.8",
     "status": "DRAF_BELUM_TERKUNCI",
     "boleh_diamendemen_sampai": "2027-01-01",
     "config_path": "config/kerawanan_protokol_v2_sekunder.json",
     "doc_path": "docs/protokol_kerawanan_v2_sekunder.md",
-    "sha256_config_draf": "6fb0fca8bb65ee570a72b40f1543088b7ccda0b6a4c36caf529e0eeb1838c99b",
-    "sha256_doc_draf": "520a2f8a194da155ef4ffc8f899fa9be298f6c80b01d62959c2b730b3beaa099"
+    "sha256_config_draf": "8117bcbb03dbc5af7811c393a8066bfc8e64e12f4eb14ae38f1b1370a5bb1d78",
+    "sha256_doc_draf": "a047b3e6e05601e586e00e0fbbafcde7ed19c8708c59319ee9a11b40a2d3ab1b"
   }
 }
