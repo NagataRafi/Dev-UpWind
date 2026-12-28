@@ -470,6 +470,41 @@ def _dekode_pesan_grib2_dan_potong(
     return potongan, koord, meta_msg
 
 
+def _fsync_dir(dir_path: Path) -> None:
+    try:
+        dfd = os.open(str(dir_path), os.O_RDONLY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    except OSError:
+        pass
+
+
+def _tulis_npz_atomik(target_path: Path, arrays: Mapping[str, np.ndarray]) -> None:
+    """Menulis berkas .npz terkompresi secara atomik (berkas sementara + flush + fsync + os.replace)."""
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target_path.with_name(target_path.name + ".tmp.npz")
+    with tmp_path.open("wb") as f:
+        np.savez_compressed(f, **arrays)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, target_path)
+    _fsync_dir(target_path.parent)
+
+
+def _tulis_teks_atomik(target_path: Path, teks: str) -> None:
+    """Menulis berkas teks/JSON secara atomik (berkas sementara + flush + fsync + os.replace)."""
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target_path.with_name(target_path.name + ".tmp")
+    with tmp_path.open("w", encoding="utf-8") as f:
+        f.write(teks)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, target_path)
+    _fsync_dir(target_path.parent)
+
+
 def catat_manifes_sha256(
     manifes_path: Path,
     file_path: Path,
@@ -477,7 +512,7 @@ def catat_manifes_sha256(
     run_cycle: str,
     jenis: str,
 ) -> Dict[str, Any]:
-    """Menambahkan 1 baris JSON (append-only) ke `manifest_sha256.jsonl`."""
+    """Menambahkan 1 baris JSON (append-only + fsync) ke `manifest_sha256.jsonl`."""
     manifes_path.parent.mkdir(parents=True, exist_ok=True)
     rec = {
         "recorded_utc": datetime.now(timezone.utc).isoformat(),
@@ -490,6 +525,8 @@ def catat_manifes_sha256(
     }
     with manifes_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
     return rec
 
 
@@ -501,7 +538,7 @@ def catat_celah_run(
     alasan_gagal: str,
     sumber_dicoba: Sequence[str],
 ) -> Dict[str, Any]:
-    """Mencatat kegagalan run secara append-only ke `celah_run.jsonl` (TANPA backfill)."""
+    """Mencatat kegagalan run secara append-only (+ fsync) ke `celah_run.jsonl` (TANPA backfill)."""
     celah_path.parent.mkdir(parents=True, exist_ok=True)
     rec = {
         "recorded_utc": datetime.now(timezone.utc).isoformat(),
@@ -514,6 +551,8 @@ def catat_celah_run(
     }
     with celah_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
     return rec
 
 
@@ -731,11 +770,8 @@ def unduh_arsip_mentah_run_00z(
                 arrays_simpan[f"lat_{p_name}"] = lats_p.astype(np.float32)
                 arrays_simpan[f"lon_{p_name}"] = lons_p.astype(np.float32)
 
-            # Tulis .npz terkompresi secara atomik
-            npz_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp_npz = npz_path.with_name(npz_path.name + ".tmp.npz")
-            np.savez_compressed(tmp_npz, **arrays_simpan)
-            os.replace(tmp_npz, npz_path)
+            # Tulis .npz terkompresi secara atomik (temp + flush + fsync + os.replace)
+            _tulis_npz_atomik(npz_path, arrays_simpan)
 
             sha_npz = hitung_sha256_berkas(npz_path)
             sz_npz = int(npz_path.stat().st_size)
@@ -781,9 +817,7 @@ def unduh_arsip_mentah_run_00z(
                 "ringkasan_qc_3_pulau": qc_pulau,
                 "jejak_pesan_range": jejak_pesan,
             }
-            tmp_meta = meta_path.with_suffix(".meta.json.tmp")
-            tmp_meta.write_text(json.dumps(meta_obj, indent=2, ensure_ascii=False), encoding="utf-8")
-            os.replace(tmp_meta, meta_path)
+            _tulis_teks_atomik(meta_path, json.dumps(meta_obj, indent=2, ensure_ascii=False))
 
             catat_manifes_sha256(manifes_path, npz_path, run_date, run_cycle, jenis="potongan_mentah_npz")
             catat_manifes_sha256(manifes_path, meta_path, run_date, run_cycle, jenis="metadata_json")
@@ -994,10 +1028,7 @@ def unduh_riwayat_h0_run_00z(
                 arrays_simpan[f"lat_{p_name}"] = lats_p.astype(np.float32)
                 arrays_simpan[f"lon_{p_name}"] = lons_p.astype(np.float32)
 
-            h0_npz.parent.mkdir(parents=True, exist_ok=True)
-            tmp_npz = h0_npz.with_name(h0_npz.name + ".tmp.npz")
-            np.savez_compressed(tmp_npz, **arrays_simpan)
-            os.replace(tmp_npz, h0_npz)
+            _tulis_npz_atomik(h0_npz, arrays_simpan)
 
             sha_npz = hitung_sha256_berkas(h0_npz)
             sz_npz = int(h0_npz.stat().st_size)
@@ -1047,9 +1078,7 @@ def unduh_riwayat_h0_run_00z(
                 "ringkasan_qc_3_pulau": qc_pulau,
                 "jejak_pesan_range": jejak_pesan,
             }
-            tmp_meta = h0_meta.with_suffix(".meta.json.tmp")
-            tmp_meta.write_text(json.dumps(meta_obj, indent=2, ensure_ascii=False), encoding="utf-8")
-            os.replace(tmp_meta, h0_meta)
+            _tulis_teks_atomik(h0_meta, json.dumps(meta_obj, indent=2, ensure_ascii=False))
 
             catat_manifes_sha256(manifes_path, h0_npz, run_date, run_cycle, jenis="riwayat_h0_npz")
             catat_manifes_sha256(manifes_path, h0_meta, run_date, run_cycle, jenis="riwayat_h0_meta_json")

@@ -1,6 +1,6 @@
 {
   "schema_version": "kerawanan_protokol_v2_sekunder",
-  "config_version": "2.0.0-draft.9",
+  "config_version": "2.0.0-draft.10",
   "bagian": "SEKUNDER",
   "status_protokol": "DRAF_BELUM_TERKUNCI",
   "kebijakan_amendemen": {
@@ -54,6 +54,14 @@
         "ke_versi": "2.0.0-draft.9",
         "sha256_sebelumnya": "8117bcbb03dbc5af7811c393a8066bfc8e64e12f4eb14ae38f1b1370a5bb1d78",
         "alasan": "Melengkapi aturan formal evaluasi prospektif 2027 dan mencatat implementasi K3c (tetap DRAF_BELUM_TERKUNCI menunggu 'sekunder dibekukan'): (1) Menetapkan pemisahan tegas evaluasi SEMENTARA dengan VIIRS_NOAA20_NRT (wajib berlabel SEMENTARA_NRT_BUKAN_FINAL, dilarang dipakai untuk klaim kinerja akhir atau perubahan varian/parameter) vs evaluasi FINAL pasca-rilis VIIRS_NOAA20_SP mencakup penuh 2027-01-01..2027-12-31 (beserta batas waktu fallback 2028-06-30 dengan diagnostik terpisah SP vs NRT); (2) Menetapkan aturan agregasi wilayah-bulan (>=10 pos & >=10 neg), baseline B1/B2 beku (f630d7c1...)/B3_pers7, interval kepercayaan bootstrap blok spasial-mingguan (n=2.000, seed=42, CI 95% + sensitivitas blok_sel_minggu), klaim yang diizinkan vs dilarang (tidak menjanjikan mengalahkan B2), dan larangan tegas mengganti varian/bobot/peta kuantil selama 2027; (3) Mencatat pembangunan scripts/kerawanan_k3/skor_prospektif_harian.py v1.0.0 (SHA-256 584c6f9e6ea7e8c28f657a65d7d3f2ae357698d7269533f4292e67cc639811e0), mode ringkas riwayat_h0 di arsip_ifs_prospektif.py (SHA-256 ae6018dcd76ed1c2852548374009fc3d2463636b0be9a29f40d2fdeb8ae313b9), hasil catch-up riwayat_h0 2026-12-18..2026-12-26 (9/9 berhasil, 300,74 MiB Range -> 5,487 MiB .npz, 2026-12-27 dilewati sebagai arsip penuh), penyegelan data uji t >= 2026-12-31, dan templat systemd upwind-kerawanan-skor.{service,timer} (BELUM diaktifkan)."
+      },
+      {
+        "id": "A-SEC-007",
+        "tanggal_utc": "2026-12-28",
+        "dari_versi": "2.0.0-draft.9",
+        "ke_versi": "2.0.0-draft.10",
+        "sha256_sebelumnya": "7ceddcfad835229eeeeee29191f78fad39a02323cbc788261590b0e426ea32c2",
+        "alasan": "Memindahkan pencatatan hash SHA-256 dan versi skrip operasional prospektif dari dokumen SEKUNDER ke berkas log terpisah append-only docs/CATATAN_KODE_KERAWANAN_PROSPEKTIF.md agar perbaikan bug teknis dapat dicatat tanpa mengubah protokol SEKUNDER; sekaligus mencatat pengaman flock pada unit systemd arsip/skoring dan pencegahan celah palsu sebelum 22:10 WIB serta verifikasi manifes sebelum baca cuaca. Isi substantif evaluasi prospektif 2027, baseline, CI, NRT vs SP, pembekuan varian 2027, dan klaim pada A-SEC-006 TIDAK diubah. Tetap DRAF_BELUM_TERKUNCI menunggu 'sekunder dibekukan'."
       }
     ]
   },
@@ -394,12 +402,9 @@
     "implementasi_k3c": {
       "status": "TERBANGUN_TIMER_BELUM_DIAKTIFKAN",
       "skrip_skoring": "scripts/kerawanan_k3/skor_prospektif_harian.py",
-      "versi_skrip_skoring": "1.0.0",
-      "sha256_skrip_skoring": "584c6f9e6ea7e8c28f657a65d7d3f2ae357698d7269533f4292e67cc639811e0",
-      "sha256_skrip_arsip": "ae6018dcd76ed1c2852548374009fc3d2463636b0be9a29f40d2fdeb8ae313b9",
       "penyegelan_data_uji": "Eksekusi nyata hanya diizinkan untuk t >= 2026-12-31 (jendela riwayat NRT [t-30, t-1] mulai 2026-12-01).",
       "variabel_lingkungan_kunci": "FIRMS_MAP_KEY (via systemd EnvironmentFile=/home/tarica/.config/upwind/firms.env; skrip tidak pernah membuka berkas kunci).",
-      "unit_systemd_terpisah": "upwind-kerawanan-skor.service + upwind-kerawanan-skor.timer (18:10 & 22:10 WIB, Nice=10, IOSchedulingClass=idle, Persistent=true; BELUM diaktifkan).",
+      "unit_systemd_terpisah": "upwind-kerawanan-skor.service + upwind-kerawanan-skor.timer (18:10 & 22:10 WIB, After=upwind-kerawanan-arsip.service, kunci flock bersama, Nice=10, IOSchedulingClass=idle, Persistent=true; BELUM diaktifkan).",
       "catchup_riwayat_h0_nyata": {
         "rentang_diuji": "2026-12-18..2026-12-27",
         "berhasil_unduh_baru_riwayat_h0": 9,
@@ -412,7 +417,9 @@
           "gcp_gcs"
         ],
         "catatan": "Mode ringkas h=0 (25 pesan GRIB2/hari), ditandai mode_arsip='riwayat_h0' dan dihitung_sebagai_arsip_penuh=false di .meta.json."
-      }
+      },
+      "rujukan_catatan_kode": "docs/CATATAN_KODE_KERAWANAN_PROSPEKTIF.md",
+      "kebijakan_pencatatan_kode": "Hash SHA-256, versi skrip, komit, dan alasan perbaikan bug teknis dicatat pada berkas log append-only terpisah docs/CATATAN_KODE_KERAWANAN_PROSPEKTIF.md tanpa mengubah protokol SEKUNDER."
     }
   },
   "pembekuan_parameter_operasional_k3b": {

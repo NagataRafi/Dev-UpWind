@@ -30,6 +30,9 @@ from scripts.kerawanan_k2.fitur_dan_varian_k2b import (
 from scripts.kerawanan_k3.arsip_ifs_prospektif import (
     STEPS_H0_RIWAYAT,
     _param_diperlukan_riwayat_h0,
+    _tulis_npz_atomik,
+    _tulis_teks_atomik,
+    catat_manifes_sha256,
     turunkan_harian_dari_potongan_ifs,
     unduh_riwayat_h0_run_00z,
 )
@@ -49,6 +52,7 @@ from scripts.kerawanan_k3.skor_prospektif_harian import (
     TOTAL_SEL_DARAT_WAJIB,
     TOTAL_SEL_VALID_PERMANEN_WAJIB,
     ambil_riwayat_hotspot_nrt_30h,
+    boleh_catat_celah_cuaca,
     hitung_hujan_14h_dan_cdd_dari_seri,
     hitung_riwayat_hotspot_7x7_log1p,
     hitung_sha256_berkas,
@@ -226,7 +230,17 @@ def _siapkan_lingkungan_sintetis(tmp_path: Path, run_date: str = "2026-12-31") -
             "sha256_npz": hitung_sha256_berkas(path),
             "diambil_terlambat": {"status": False},
         }
-        path.with_name(path.name.replace(".npz", ".meta.json")).write_text(json.dumps(meta), encoding="utf-8")
+        meta_p = path.with_name(path.name.replace(".npz", ".meta.json"))
+        _tulis_teks_atomik(meta_p, json.dumps(meta))
+        # Daftarkan ke manifes sesuai jenis arsip (wajib sejak K3c-patch agar lolos baca berbasis manifes)
+        if len(steps) == 9:
+            mf = tmp_path / DEFAULT_SUBDIR_RIWAYAT_H0 / "manifest_sha256_riwayat_h0.jsonl"
+            catat_manifes_sha256(mf, path, path.name.split("_")[-2], "00z", jenis="riwayat_h0_npz")
+            catat_manifes_sha256(mf, meta_p, path.name.split("_")[-2], "00z", jenis="riwayat_h0_meta_json")
+        else:
+            mf = tmp_path / DEFAULT_SUBDIR_ARSIP_PENUH / "manifest_sha256.jsonl"
+            catat_manifes_sha256(mf, path, path.name.split("_")[-2], "00z", jenis="potongan_mentah_npz")
+            catat_manifes_sha256(mf, meta_p, path.name.split("_")[-2], "00z", jenis="metadata_json")
 
     d_t = date.fromisoformat(run_date)
     # Run t (arsip penuh 0..96h): set 2t sangat dingin (223.15 K = -50 C) dan mx2t3 hangat (306.15 K = 33 C)
@@ -413,13 +427,14 @@ def test_skoring_penuh_sintetis_mx2t3_hash_gagal_append_only_hitung_ulang_dan_ce
     assert out_gz.read_bytes() == orig_bytes
     assert res_ulang["skor_path"] != res1["skor_path"]
 
-    # 5. Celah tercatat bila cuaca hilang (2027-01-05 tanpa arsip) atau FIRMS_MAP_KEY hilang
+    # 5. Celah tercatat bila cuaca hilang SETELAH pemicu terakhir 22:10 WIB (2027-01-05 tanpa arsip pada 2027-01-06)
     res_gap_w = jalankan_skoring_satu_tanggal(
         run_date="2027-01-05",
         data_dir=tmp_path,
         expected_hashes=env["exp_hashes"],
         firms_api_key="DUMMY_TEST_KEY",
         firms_opener=opener,
+        sekarang_utc=datetime(2027, 1, 6, 1, 0, tzinfo=timezone.utc),
     )
     assert res_gap_w["status"] == "GAGAL_DICATAT_SEBAGAI_CELAH"
     assert res_gap_w["celah"]["kode_alasan"] == "CUACA_RUN_T_TIDAK_TERSEDIA"
@@ -429,7 +444,7 @@ def test_skoring_penuh_sintetis_mx2t3_hash_gagal_append_only_hitung_ulang_dan_ce
     celah_rows = [json.loads(x) for x in celah_p.read_text(encoding="utf-8").splitlines()]
     assert len(celah_rows) == 1 and celah_rows[0]["status"] == "CELAH_SKOR_TANPA_BACKFILL"
 
-    # Celah bila 1 hari riwayat cuaca hilang (hapus riwayat_h0 2026-12-20 pada run t=2026-12-31 --hitung-ulang)
+    # Celah bila 1 hari riwayat cuaca hilang (hapus riwayat_h0 2026-12-20 pada run t=2026-12-31 --hitung-ulang setelah 22:10 WIB)
     (tmp_path / DEFAULT_SUBDIR_RIWAYAT_H0 / "2026" / "12" / "ifs_0p1_riwayat_h0_20261220_00z.npz").unlink()
     res_gap_13 = jalankan_skoring_satu_tanggal(
         run_date="2026-12-31",
@@ -438,6 +453,7 @@ def test_skoring_penuh_sintetis_mx2t3_hash_gagal_append_only_hitung_ulang_dan_ce
         expected_hashes=env["exp_hashes"],
         firms_api_key="DUMMY_TEST_KEY",
         firms_opener=opener,
+        sekarang_utc=datetime(2026, 12, 31, 15, 15, tzinfo=timezone.utc),  # 22:15 WIB
     )
     assert res_gap_13["status"] == "GAGAL_DICATAT_SEBAGAI_CELAH"
     assert res_gap_13["celah"]["kode_alasan"] == "RIWAYAT_CUACA_13H_TIDAK_LENGKAP"
@@ -520,21 +536,121 @@ def test_firms_cache_tanpa_api_key_mencatat_celah_dan_kunci_terjaga(tmp_path: Pa
         )
 
 
-def test_a_sec_006_dan_hash_skrip_k3c_konsisten():
-    """Memastikan Amendemen SEKUNDER A-SEC-006 (2.0.0-draft.9) konsisten dan belum dibekukan."""
+def test_celah_palsu_menunggu_arsip_baca_parsial_manifes_dan_flock(tmp_path: Path):
+    env = _siapkan_lingkungan_sintetis(tmp_path, run_date="2026-12-31")
+    opener = _buat_fake_firms_opener("2026-12-31")
+
+    # 1. Batas waktu celah palsu: sebelum 22:10 WIB (15:10 UTC) = False, tepat/sesudah 22:10 WIB = True
+    assert boleh_catat_celah_cuaca("2026-12-31", datetime(2026, 12, 31, 11, 10, tzinfo=timezone.utc)) is False  # 18:10 WIB
+    assert boleh_catat_celah_cuaca("2026-12-31", datetime(2026, 12, 31, 15, 9, 59, tzinfo=timezone.utc)) is False  # 22:09:59 WIB
+    assert boleh_catat_celah_cuaca("2026-12-31", datetime(2026, 12, 31, 15, 10, 0, tzinfo=timezone.utc)) is True  # 22:10:00 WIB
+    assert boleh_catat_celah_cuaca("2026-12-31", datetime(2027, 1, 2, 1, 0, tzinfo=timezone.utc)) is True
+
+    # Arsip run t=2027-01-05 belum ada pada pukul 18:10 WIB -> MENUNGGU_ARSIP tanpa menulis celah_skor.jsonl
+    res_wait = jalankan_skoring_satu_tanggal(
+        run_date="2027-01-05",
+        data_dir=tmp_path,
+        expected_hashes=env["exp_hashes"],
+        firms_api_key="DUMMY_TEST_KEY",
+        firms_opener=opener,
+        sekarang_utc=datetime(2027, 1, 5, 11, 10, tzinfo=timezone.utc),
+    )
+    assert res_wait["status"] == "MENUNGGU_ARSIP"
+    assert res_wait["kode_alasan"] == "CUACA_RUN_T_TIDAK_TERSEDIA"
+    assert not (tmp_path / DEFAULT_SUBDIR_ARSIP_SKOR / "celah_skor.jsonl").exists()
+
+    # Pada 22:12 WIB (setelah pemicu terakhir 22:10 WIB) -> baru dicatat di celah_skor.jsonl
+    res_gap = jalankan_skoring_satu_tanggal(
+        run_date="2027-01-05",
+        data_dir=tmp_path,
+        expected_hashes=env["exp_hashes"],
+        firms_api_key="DUMMY_TEST_KEY",
+        firms_opener=opener,
+        sekarang_utc=datetime(2027, 1, 5, 15, 12, tzinfo=timezone.utc),
+    )
+    assert res_gap["status"] == "GAGAL_DICATAT_SEBAGAI_CELAH"
+    assert (tmp_path / DEFAULT_SUBDIR_ARSIP_SKOR / "celah_skor.jsonl").exists()
+
+    # 2. Baca parsial: berkas .npz + .meta.json ADA di disk tapi BELUM tercantum di manifest_sha256.jsonl
+    mf_full = tmp_path / DEFAULT_SUBDIR_ARSIP_PENUH / "manifest_sha256.jsonl"
+    mf_backup = mf_full.read_text(encoding="utf-8")
+    mf_full.write_text("", encoding="utf-8")  # kosongkan manifes seolah arsip belum selesai append manifes
+    res_unlisted_wait = jalankan_skoring_satu_tanggal(
+        run_date="2026-12-31",
+        data_dir=tmp_path,
+        expected_hashes=env["exp_hashes"],
+        firms_api_key="DUMMY_TEST_KEY",
+        firms_opener=opener,
+        sekarang_utc=datetime(2026, 12, 31, 11, 10, tzinfo=timezone.utc),
+    )
+    assert res_unlisted_wait["status"] == "MENUNGGU_ARSIP"
+    assert res_unlisted_wait["kode_alasan"] == "CUACA_RUN_T_BELUM_DI_MANIFES"
+
+    # Kembalikan manifes lalu rusak 1 byte berkas run t -> wajib ditolak seketika (tidak menunggu)
+    mf_full.write_text(mf_backup, encoding="utf-8")
+    Path(env["run_t_path"]).write_bytes(b"rusak-baca-parsial")
+    res_corrupt = jalankan_skoring_satu_tanggal(
+        run_date="2026-12-31",
+        data_dir=tmp_path,
+        expected_hashes=env["exp_hashes"],
+        firms_api_key="DUMMY_TEST_KEY",
+        firms_opener=opener,
+        sekarang_utc=datetime(2026, 12, 31, 11, 10, tzinfo=timezone.utc),
+    )
+    assert res_corrupt["status"] == "GAGAL_DICATAT_SEBAGAI_CELAH"
+    assert res_corrupt["celah"]["kode_alasan"] == "CUACA_RUN_T_TIDAK_VALID"
+
+    # 3. Tulis atomik _tulis_npz_atomik tidak meninggalkan berkas sementara .tmp
+    at_dir = tmp_path / "uji_atomik"
+    target_npz = at_dir / "contoh.npz"
+    _tulis_npz_atomik(target_npz, {"a": np.arange(5, dtype=np.int32)})
+    assert target_npz.exists()
+    assert not any(p.name.endswith(".tmp") or p.name.endswith(".tmp.npz") for p in at_dir.iterdir())
+
+    # 4. Kedua unit service memakai kunci flock yang sama + After=upwind-kerawanan-arsip.service
+    svc_arsip = (REPO_ROOT / "scripts/kerawanan_k3/systemd/upwind-kerawanan-arsip.service").read_text(encoding="utf-8")
+    svc_skor = (REPO_ROOT / "scripts/kerawanan_k3/systemd/upwind-kerawanan-skor.service").read_text(encoding="utf-8")
+    lock_path = "/home/tarica/upwind_data/kerawanan/.kerawanan_arsip_skor.lock"
+    assert "/usr/bin/flock" in svc_arsip and lock_path in svc_arsip
+    assert "/usr/bin/flock" in svc_skor and lock_path in svc_skor
+    assert "After=network-online.target upwind-kerawanan-arsip.service" in svc_skor
+
+
+def test_a_sec_007_dan_catatan_kode_terpisah_konsisten():
+    """
+    Memastikan Amendemen SEKUNDER A-SEC-007 (2.0.0-draft.10) memindahkan hash/versi skrip
+    ke docs/CATATAN_KODE_KERAWANAN_PROSPEKTIF.md, isi substantif A-SEC-006 utuh, dan belum dibekukan.
+    """
     s_cfg_p = REPO_ROOT / "config" / "kerawanan_protokol_v2_sekunder.json"
     s_md_p = REPO_ROOT / "docs" / "protokol_kerawanan_v2_sekunder.md"
+    catatan_p = REPO_ROOT / "docs" / "CATATAN_KODE_KERAWANAN_PROSPEKTIF.md"
+    assert catatan_p.exists()
+
     s_cfg = json.loads(s_cfg_p.read_text(encoding="utf-8"))
     assert s_cfg["status_protokol"] == "DRAF_BELUM_TERKUNCI"
-    assert s_cfg["config_version"] == "2.0.0-draft.9"
-    assert hashlib.sha256(s_cfg_p.read_bytes()).hexdigest() == "7ceddcfad835229eeeeee29191f78fad39a02323cbc788261590b0e426ea32c2"
-    assert hashlib.sha256(s_md_p.read_bytes()).hexdigest() == "598cd1a5d844e9d5f1da0735182e9f3f5f4c641a628c3d7112d03971970ed103"
+    assert s_cfg["config_version"] == "2.0.0-draft.10"
+    assert hashlib.sha256(s_cfg_p.read_bytes()).hexdigest() == "a7863ea720caf35f1a40ee5f95506bfa094c52b498ebace1af240152de01f108"
+    assert hashlib.sha256(s_md_p.read_bytes()).hexdigest() == "e6bfd36a4c6e44e865f743260a564cdac4e7202c39c0c25e07113c7774bf902f"
 
     u27 = s_cfg["uji_prospektif_2027_rencana"]
     assert u27["aturan_evaluasi_sementara_nrt"]["label_wajib"] == "SEMENTARA_NRT_BUKAN_FINAL"
     assert u27["aturan_evaluasi_final_sp"]["batas_waktu_tunggu_sp"] == "2028-06-30"
     assert u27["aturan_pembekuan_selama_2027"]["varian_dikunci_2027"] == {"sumatra": "V4", "kalimantan": "V2", "papua": "V0"}
+
     impl = u27["implementasi_k3c"]
-    assert impl["sha256_skrip_skoring"] == hashlib.sha256((REPO_ROOT / "scripts/kerawanan_k3/skor_prospektif_harian.py").read_bytes()).hexdigest()
-    assert impl["sha256_skrip_arsip"] == hashlib.sha256((REPO_ROOT / "scripts/kerawanan_k3/arsip_ifs_prospektif.py").read_bytes()).hexdigest()
+    assert impl["rujukan_catatan_kode"] == "docs/CATATAN_KODE_KERAWANAN_PROSPEKTIF.md"
+    assert "sha256_skrip_skoring" not in impl
+    assert "sha256_skrip_arsip" not in impl
+    assert "versi_skrip_skoring" not in impl
     assert impl["catchup_riwayat_h0_nyata"]["gagal_atau_celah"] == 0
+
+    cat_txt = catatan_p.read_text(encoding="utf-8")
+    for rel in (
+        "scripts/kerawanan_k3/arsip_ifs_prospektif.py",
+        "scripts/kerawanan_k3/skor_prospektif_harian.py",
+        "scripts/kerawanan_k3/systemd/upwind-kerawanan-arsip.service",
+        "scripts/kerawanan_k3/systemd/upwind-kerawanan-skor.service",
+        "scripts/kerawanan_k3/systemd/upwind-kerawanan-skor.timer",
+    ):
+        sha_aktual = hashlib.sha256((REPO_ROOT / rel).read_bytes()).hexdigest()
+        assert sha_aktual in cat_txt, f"SHA-256 aktif {rel} ({sha_aktual}) belum tercatat di CATATAN_KODE!"

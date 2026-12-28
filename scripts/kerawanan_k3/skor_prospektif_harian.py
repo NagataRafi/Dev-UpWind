@@ -48,7 +48,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
-VERSI_SKRIP = "1.0.0"
+VERSI_SKRIP = "1.1.0"
 SCHEMA_VERSION_SKOR = "kerawanan_v2_skor_prospektif_v1"
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -56,6 +56,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 TANGGAL_MIN_SKORING_NYATA = "2026-12-31"
 DEFAULT_RUN_CYCLE = "00z"
 JAM_RILIS_00Z_UTC_MENIT = 9 * 60 + 45
+TZ_WIB = timezone(timedelta(hours=7))
+PEMICU_TERAKHIR_HARIAN_WIB_JAM = 22
+PEMICU_TERAKHIR_HARIAN_WIB_MENIT = 10
 
 # Hash SHA-256 artefak beku (wajib diverifikasi di awal setiap proses)
 HASH_PARAM_BEKU_JSON = "b5892fb43e4aa52ce8a347b20156227df22ccb91241b0318a84be5dc25ef079e"
@@ -484,17 +487,88 @@ def ekstrak_cuaca_harian_dari_npz(
     }
 
 
-def _muat_dan_verifikasi_berkas_cuaca(npz_path: Path, meta_path: Path, sumber_label: str) -> Dict[str, Any]:
+def boleh_catat_celah_cuaca(run_date: str, sekarang_utc: Optional[datetime] = None) -> bool:
+    """
+    Mencegah celah palsu: celah arsip cuaca untuk run `t` hanya boleh dicatat setelah
+    pemicu terjadwal terakhir hari `t` (`22:10 WIB`) lewat (otomatis True untuk t+1 atau lebih lama).
+    """
+    now_u = (sekarang_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    now_wib = now_u.astimezone(TZ_WIB)
+    d_t = date.fromisoformat(str(run_date))
+    batas_wib = datetime(
+        d_t.year, d_t.month, d_t.day,
+        PEMICU_TERAKHIR_HARIAN_WIB_JAM, PEMICU_TERAKHIR_HARIAN_WIB_MENIT, 0,
+        tzinfo=TZ_WIB,
+    )
+    return bool(now_wib >= batas_wib)
+
+
+def muat_indeks_manifes_sha256(manifes_path: Path) -> Dict[str, str]:
+    """
+    Memuat indeks `{resolved_file_path: sha256}` dari berkas JSONL manifes arsip cuaca.
+    Baris kosong atau baris parsial terakhir yang korup JSON dilewati dengan aman.
+    """
+    if not manifes_path.exists():
+        return {}
+    indeks: Dict[str, str] = {}
+    for raw_ln in manifes_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        ln = raw_ln.strip()
+        if not ln:
+            continue
+        try:
+            rec = json.loads(ln)
+            fp = rec.get("file_path")
+            sha = rec.get("sha256")
+            if isinstance(fp, str) and isinstance(sha, str) and len(sha) == 64:
+                indeks[str(Path(fp).resolve())] = sha
+        except json.JSONDecodeError:
+            continue
+    return indeks
+
+
+def _muat_dan_verifikasi_berkas_cuaca(
+    npz_path: Path,
+    meta_path: Path,
+    sumber_label: str,
+    indeks_manifes: Mapping[str, str],
+) -> Dict[str, Any]:
+    """
+    Hanya mengizinkan pembacaan berkas cuaca yang:
+    1. ada lengkap (`.npz` dan `.meta.json`),
+    2. TERCATAT di manifes SHA-256 (`manifest_sha256.jsonl` / `manifest_sha256_riwayat_h0.jsonl`),
+    3. lolos verifikasi SHA-256 terhadap manifes untuk `.npz` maupun `.meta.json`,
+    4. dan `meta["sha256_npz"]` cocok dengan SHA-256 `.npz`.
+    """
     if not (npz_path.exists() and meta_path.exists()):
         raise FileNotFoundError(f"Berkas cuaca belum lengkap: {npz_path}")
-    meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    sha_aktual = hitung_sha256_berkas(npz_path)
-    sha_meta = meta.get("sha256_npz")
-    if not sha_meta or sha_aktual != sha_meta:
+
+    npz_key = str(npz_path.resolve())
+    meta_key = str(meta_path.resolve())
+    if npz_key not in indeks_manifes or meta_key not in indeks_manifes:
+        raise LookupError(f"BELUM_TERCANTUM_DI_MANIFES ({sumber_label}): {npz_path.name}")
+
+    sha_meta_aktual = hitung_sha256_berkas(meta_path)
+    if sha_meta_aktual != indeks_manifes[meta_key]:
         raise RuntimeError(
-            f"SHA-256 cuaca tidak cocok ({sumber_label}) {npz_path.name}: diharapkan {sha_meta}, aktual {sha_aktual}"
+            f"SHA-256 metadata tidak cocok dengan manifes ({sumber_label}) {meta_path.name}: "
+            f"manifes {indeks_manifes[meta_key]}, aktual {sha_meta_aktual}"
         )
-    return {"npz_path": npz_path, "meta_path": meta_path, "sha256_npz": sha_aktual, "sumber": sumber_label, "meta": meta}
+
+    sha_npz_aktual = hitung_sha256_berkas(npz_path)
+    if sha_npz_aktual != indeks_manifes[npz_key]:
+        raise RuntimeError(
+            f"SHA-256 npz tidak cocok dengan manifes ({sumber_label}) {npz_path.name}: "
+            f"manifes {indeks_manifes[npz_key]}, aktual {sha_npz_aktual}"
+        )
+
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    sha_meta_field = meta.get("sha256_npz")
+    if not sha_meta_field or sha_npz_aktual != sha_meta_field:
+        raise RuntimeError(
+            f"SHA-256 npz tidak cocok dengan .meta.json ({sumber_label}) {npz_path.name}: "
+            f"diharapkan {sha_meta_field}, aktual {sha_npz_aktual}"
+        )
+    return {"npz_path": npz_path, "meta_path": meta_path, "sha256_npz": sha_npz_aktual, "sumber": sumber_label, "meta": meta}
 
 
 def kumpulkan_cuaca_run_dan_13h(
@@ -504,31 +578,51 @@ def kumpulkan_cuaca_run_dan_13h(
     run_cycle: str = DEFAULT_RUN_CYCLE,
 ) -> Dict[str, Any]:
     """
-    Memuat run `t` (WAJIB arsip penuh `0..96h` di `arsip_ifs_prospektif`) dan 13 hari
-    sebelumnya `[t-13..t-1]` (prioritas arsip penuh, fallback `arsip_ifs_riwayat_h0`).
-    Tidak pernah mengisi celah dari model/sumber lain.
+    Memuat run `t` (WAJIB arsip penuh `0..96h` di `arsip_ifs_prospektif` & lolos manifes SHA-256)
+    dan 13 hari sebelumnya `[t-13..t-1]` (prioritas arsip penuh, fallback `arsip_ifs_riwayat_h0`,
+    keduanya WAJIB tercantum & lolos SHA-256 di manifes). Tidak pernah mengisi dari sumber/model lain.
     """
     d_t = date.fromisoformat(run_date)
     full_root = data_dir / DEFAULT_SUBDIR_ARSIP_PENUH
     h0_root = data_dir / DEFAULT_SUBDIR_RIWAYAT_H0
+    indeks_full = muat_indeks_manifes_sha256(full_root / "manifest_sha256.jsonl")
+    indeks_h0 = muat_indeks_manifes_sha256(h0_root / "manifest_sha256_riwayat_h0.jsonl")
 
-    # 1. Run t wajib dari arsip penuh
+    # 1. Run t wajib dari arsip penuh dan tercantum di manifest_sha256.jsonl
     yyyy, mm, dd_s = run_date.split("-")
     t_npz = full_root / yyyy / mm / f"ifs_0p1_mentah_{yyyy}{mm}{dd_s}_{run_cycle}.npz"
     t_meta = full_root / yyyy / mm / f"ifs_0p1_mentah_{yyyy}{mm}{dd_s}_{run_cycle}.meta.json"
     if not (t_npz.exists() and t_meta.exists()):
-        return {"ok": False, "kode_alasan": "CUACA_RUN_T_TIDAK_TERSEDIA", "rincian": {"hilang": str(t_npz)}}
+        return {
+            "ok": False,
+            "bisa_menunggu": True,
+            "kode_alasan": "CUACA_RUN_T_TIDAK_TERSEDIA",
+            "rincian": {"hilang": str(t_npz)},
+        }
     try:
-        info_t = _muat_dan_verifikasi_berkas_cuaca(t_npz, t_meta, sumber_label="arsip_penuh")
+        info_t = _muat_dan_verifikasi_berkas_cuaca(t_npz, t_meta, sumber_label="arsip_penuh", indeks_manifes=indeks_full)
         cuaca_t = ekstrak_cuaca_harian_dari_npz(t_npz, grid, horizons=(0, 1, 2, 3), wajib_mx2t3_penuh_24j=True)
+    except LookupError as exc:
+        return {
+            "ok": False,
+            "bisa_menunggu": True,
+            "kode_alasan": "CUACA_RUN_T_BELUM_DI_MANIFES",
+            "rincian": {"galat": str(exc)},
+        }
     except Exception as exc:
-        return {"ok": False, "kode_alasan": "CUACA_RUN_T_TIDAK_VALID", "rincian": {"galat": str(exc)}}
+        return {
+            "ok": False,
+            "bisa_menunggu": False,
+            "kode_alasan": "CUACA_RUN_T_TIDAK_VALID",
+            "rincian": {"galat": str(exc)},
+        }
 
     # 2. 13 hari sebelumnya [t-13..t-1]
     n_sel = int(grid["lat"].size)
     precip_17 = np.full((17, n_sel), np.nan, dtype=np.float32)
     sumber_13h: List[Dict[str, str]] = []
     hari_hilang: List[str] = []
+    hari_belum_manifes: List[str] = []
     hari_korup: List[Dict[str, str]] = []
 
     for idx_k, offset in enumerate(range(13, 0, -1)):
@@ -542,13 +636,36 @@ def kumpulkan_cuaca_run_dan_13h(
         info_d: Optional[Dict[str, Any]] = None
         if fp_full.exists() and fm_full.exists():
             try:
-                info_d = _muat_dan_verifikasi_berkas_cuaca(fp_full, fm_full, sumber_label="arsip_penuh")
+                info_d = _muat_dan_verifikasi_berkas_cuaca(
+                    fp_full, fm_full, sumber_label="arsip_penuh", indeks_manifes=indeks_full
+                )
+            except LookupError:
+                # Jika berkas penuh belum tercatat di manifes, coba fallback riwayat_h0 yang sah bila ada
+                if fp_h0.exists() and fm_h0.exists():
+                    try:
+                        info_d = _muat_dan_verifikasi_berkas_cuaca(
+                            fp_h0, fm_h0, sumber_label="riwayat_h0", indeks_manifes=indeks_h0
+                        )
+                    except LookupError:
+                        hari_belum_manifes.append(d_prev)
+                        continue
+                    except Exception as exc2:
+                        hari_korup.append({"tanggal": d_prev, "sumber": "riwayat_h0", "galat": str(exc2)})
+                        continue
+                else:
+                    hari_belum_manifes.append(d_prev)
+                    continue
             except Exception as exc:
                 hari_korup.append({"tanggal": d_prev, "sumber": "arsip_penuh", "galat": str(exc)})
                 continue
         elif fp_h0.exists() and fm_h0.exists():
             try:
-                info_d = _muat_dan_verifikasi_berkas_cuaca(fp_h0, fm_h0, sumber_label="riwayat_h0")
+                info_d = _muat_dan_verifikasi_berkas_cuaca(
+                    fp_h0, fm_h0, sumber_label="riwayat_h0", indeks_manifes=indeks_h0
+                )
+            except LookupError:
+                hari_belum_manifes.append(d_prev)
+                continue
             except Exception as exc:
                 hari_korup.append({"tanggal": d_prev, "sumber": "riwayat_h0", "galat": str(exc)})
                 continue
@@ -571,11 +688,16 @@ def kumpulkan_cuaca_run_dan_13h(
             }
         )
 
-    if hari_hilang or hari_korup:
+    if hari_hilang or hari_belum_manifes or hari_korup:
         return {
             "ok": False,
+            "bisa_menunggu": (len(hari_korup) == 0),
             "kode_alasan": "RIWAYAT_CUACA_13H_TIDAK_LENGKAP",
-            "rincian": {"hari_hilang": hari_hilang, "hari_korup": hari_korup},
+            "rincian": {
+                "hari_hilang": hari_hilang,
+                "hari_belum_di_manifes": hari_belum_manifes,
+                "hari_korup": hari_korup,
+            },
         }
 
     precip_17[13:17] = cuaca_t["precip_mm"]
@@ -1004,10 +1126,23 @@ def hitung_skor_dan_kelas_4_horizon(
     }
 
 
+def _fsync_dir(dir_path: Path) -> None:
+    try:
+        dfd = os.open(str(dir_path), os.O_RDONLY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    except OSError:
+        pass
+
+
 def _catat_jsonl(path: Path, rec: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def jalankan_skoring_satu_tanggal(
@@ -1022,11 +1157,13 @@ def jalankan_skoring_satu_tanggal(
     firms_api_key: Optional[str] = None,
     firms_opener: Optional[Callable[..., Any]] = None,
     repo_root: Path = REPO_ROOT,
+    sekarang_utc: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """
     Menjalankan satu siklus skoring prospektif harian secara deterministik dan append-only.
     """
     t0 = time.perf_counter()
+    now_cek_utc = (sekarang_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
     validasi_tanggal_segel_skoring(run_date, mode_sintetis=mode_uji_sintetis)
 
     dd = Path(data_dir) if data_dir else get_data_dir()
@@ -1063,11 +1200,27 @@ def jalankan_skoring_satu_tanggal(
             "sha256_gz": sha_lama,
         }
 
-    # 3. Kumpulkan cuaca run t + 13 hari sebelumnya
+    # 3. Kumpulkan cuaca run t + 13 hari sebelumnya (WAJIB tercantum & lolos SHA-256 di manifes)
     cuaca = kumpulkan_cuaca_run_dan_13h(run_date, dd, beku["grid"], run_cycle=run_cycle)
     if not cuaca["ok"]:
+        if cuaca.get("bisa_menunggu") and not boleh_catat_celah_cuaca(run_date, now_cek_utc):
+            d_t_obj = date.fromisoformat(run_date)
+            batas_wib = datetime(
+                d_t_obj.year, d_t_obj.month, d_t_obj.day,
+                PEMICU_TERAKHIR_HARIAN_WIB_JAM, PEMICU_TERAKHIR_HARIAN_WIB_MENIT, 0,
+                tzinfo=TZ_WIB,
+            )
+            return {
+                "status": "MENUNGGU_ARSIP",
+                "run_date": run_date,
+                "run_cycle": run_cycle,
+                "kode_alasan": cuaca["kode_alasan"],
+                "rincian": cuaca["rincian"],
+                "batas_pemicu_terakhir_wib": batas_wib.isoformat(),
+                "waktu_cek_wib": now_cek_utc.astimezone(TZ_WIB).isoformat(),
+            }
         celah_rec = {
-            "recorded_utc": datetime.now(timezone.utc).isoformat(),
+            "recorded_utc": now_cek_utc.isoformat(),
             "run_date": run_date,
             "run_cycle": run_cycle,
             "status": "CELAH_SKOR_TANPA_BACKFILL",
@@ -1201,9 +1354,13 @@ def jalankan_skoring_satu_tanggal(
 
     out_dir.mkdir(parents=True, exist_ok=True)
     tmp_gz = out_gz.with_name(out_gz.name + ".tmp")
-    with gzip.open(tmp_gz, "wt", encoding="utf-8") as gz:
-        json.dump(payload, gz, separators=(",", ":"), ensure_ascii=False)
+    with tmp_gz.open("wb") as raw_f:
+        with gzip.GzipFile(fileobj=raw_f, mode="wb") as gz_bin:
+            gz_bin.write(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+        raw_f.flush()
+        os.fsync(raw_f.fileno())
     os.replace(tmp_gz, out_gz)
+    _fsync_dir(out_dir)
 
     sha_gz = hitung_sha256_berkas(out_gz)
     sz_gz = int(out_gz.stat().st_size)
@@ -1215,8 +1372,12 @@ def jalankan_skoring_satu_tanggal(
         "sha256_gz": sha_gz,
     }
     tmp_meta = out_meta.with_name(out_meta.name + ".tmp")
-    tmp_meta.write_text(json.dumps(meta_sidecar, indent=2, ensure_ascii=False), encoding="utf-8")
+    with tmp_meta.open("w", encoding="utf-8") as mf:
+        mf.write(json.dumps(meta_sidecar, indent=2, ensure_ascii=False))
+        mf.flush()
+        os.fsync(mf.fileno())
     os.replace(tmp_meta, out_meta)
+    _fsync_dir(out_dir)
 
     sha_meta = hitung_sha256_berkas(out_meta)
     _catat_jsonl(
@@ -1294,15 +1455,26 @@ def jalankan_skor_terbaru(
 
     rincian: List[Dict[str, Any]] = []
     n_gagal = 0
+    n_menunggu = 0
     for tgl in kandidat:
-        res = jalankan_skoring_satu_tanggal(run_date=tgl, data_dir=data_dir, dry_run=dry_run)
+        res = jalankan_skoring_satu_tanggal(run_date=tgl, data_dir=data_dir, dry_run=dry_run, sekarang_utc=now_u)
         rincian.append(res)
-        if res.get("status") not in ("BERHASIL", "SUDAH_ADA_TERVERIFIKASI", "DRY_RUN_SIAP"):
+        st = res.get("status")
+        if st == "MENUNGGU_ARSIP":
+            n_menunggu += 1
+        elif st not in ("BERHASIL", "SUDAH_ADA_TERVERIFIKASI", "DRY_RUN_SIAP"):
             n_gagal += 1
+    if n_gagal > 0:
+        status_akhir = "SELESAI_DENGAN_CELAH"
+    elif n_menunggu == len(kandidat):
+        status_akhir = "MENUNGGU_ARSIP"
+    else:
+        status_akhir = "SELESAI"
     return {
-        "status": "SELESAI" if n_gagal == 0 else "SELESAI_DENGAN_CELAH",
+        "status": status_akhir,
         "waktu_jalan_utc": now_u.isoformat(),
         "tanggal_diperiksa": kandidat,
+        "jumlah_menunggu_arsip": n_menunggu,
         "jumlah_gagal_atau_celah": n_gagal,
         "rincian": rincian,
     }
@@ -1371,7 +1543,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             dry_run=bool(args.dry_run),
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
-        return 0 if res.get("status") in ("BERHASIL", "BERHASIL_DIHITUNG_ULANG", "SUDAH_ADA_TERVERIFIKASI", "DRY_RUN_SIAP") else 2
+        return 0 if res.get("status") in ("BERHASIL", "BERHASIL_DIHITUNG_ULANG", "SUDAH_ADA_TERVERIFIKASI", "DRY_RUN_SIAP", "MENUNGGU_ARSIP") else 2
 
     if args.cmd == "skor-terbaru":
         res = jalankan_skor_terbaru(
@@ -1380,7 +1552,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             dry_run=bool(args.dry_run),
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
-        return 0 if res.get("status") in ("SELESAI", "MENUNGGU_TANGGAL_MULAI_2026_12_31") else 2
+        return 0 if res.get("status") in ("SELESAI", "MENUNGGU_ARSIP", "MENUNGGU_TANGGAL_MULAI_2026_12_31") else 2
 
     return 1
 

@@ -14,7 +14,7 @@ Environment=UPWIND_DATA_DIR=/home/tarica/upwind_data
 EnvironmentFile=/home/tarica/.config/upwind/firms.env
 Nice=10
 IOSchedulingClass=idle
-ExecStart=/home/tarica/bin/upwind-heavy -w 2 -- /home/tarica/upwind_kerawanan/.venv/bin/python /home/tarica/upwind_kerawanan/scripts/kerawanan_k3/skor_prospektif_harian.py skor-terbaru --jumlah-hari 3
+ExecStart=/usr/bin/flock -w 1800 /home/tarica/upwind_data/kerawanan/.kerawanan_arsip_skor.lock /home/tarica/bin/upwind-heavy -w 2 -- /home/tarica/upwind_kerawanan/.venv/bin/python /home/tarica/upwind_kerawanan/scripts/kerawanan_k3/skor_prospektif_harian.py skor-terbaru --jumlah-hari 3
 TimeoutStartSec=1800
 
 [Install]
