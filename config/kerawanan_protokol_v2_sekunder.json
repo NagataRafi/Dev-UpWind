@@ -1,6 +1,6 @@
 {
   "schema_version": "kerawanan_protokol_v2_sekunder",
-  "config_version": "2.0.0-draft.6",
+  "config_version": "2.0.0-draft.7",
   "bagian": "SEKUNDER",
   "status_protokol": "DRAF_BELUM_TERKUNCI",
   "kebijakan_amendemen": {
@@ -30,6 +30,14 @@
         "ke_versi": "2.0.0-draft.6",
         "sha256_sebelumnya": "1f5653f82ed1846aacaae6b3f568ae786d17d5c1cdb9ae3c6c5bdbe7c70ebeec",
         "alasan": "Menambah dan menjadikan ARSIP POTONGAN MENTAH per-step & per-parameter (3 kotak pulau = 38.596 titik x 33 step 3-jaman 0..96h x 4 parameter vsw L1/2t/mx2t3/tp dalam .npz terkompresi + .meta.json) sebagai sumber utama arsip prospektif (menggantikan penyimpanan turunan harian semata), karena ECMWF Open Data 0,1 deg bersifat rolling ~12 run (~2-3 hari) sehingga arsip mentah memungkinkan audit ulang penurunan harian (tp kumulatif, mx2t3 24/24 jam vs 2t sesaat) dan kalibrasi kuantil ulang tanpa kehilangan data; terukur nyata pada run 2026-12-27 00z sebesar 4,017 MiB/hari .npz (~4,05 MiB/hari termasuk .meta.json = ~1,44 GiB/tahun << target 3 GiB/tahun), rilis 00z terverifikasi 09:34 UTC (16:34 WIB), dengan templat unit systemd terpisah upwind-kerawanan-arsip.service/.timer (17:20 & 21:20 WIB, Persistent=true, Nice=10, IOSchedulingClass=idle; belum diaktifkan menunggu persetujuan pengguna)."
+      },
+      {
+        "id": "A-SEC-004",
+        "tanggal_utc": "2026-12-28",
+        "dari_versi": "2.0.0-draft.6",
+        "ke_versi": "2.0.0-draft.7",
+        "sha256_sebelumnya": "ac4cf2febdd0b45ffb56429abf60e13dcb2e0584ed6c54d4869f98bb18ac5c1f",
+        "alasan": "Memperbaiki klaim retensi ECMWF Open Data berdasarkan verifikasi langsung 2026-12-28: portal data.ecmwf.int/forecasts bersifat rolling 12 run terakhir (~2-3 hari; <=2026-12-24 HTTP 404), sedangkan bucket replika AWS Open Data s3://ecmwf-forecasts (eu-central-1, + CloudFront d2zvc0wgha4k2l.cloudfront.net) terverifikasi masih menyimpan seluruh arsip 0p1 -sfc sejak 2026-10-20 06z (siklus 00z penuh pertama 2026-10-21 00z; teruji HTTP 206 Range GRIB pada 2026-10-21 00z) tanpa SLA retensi abadi dan rawan throttling HTTP 503 SlowDown. Menetapkan aturan 'pengambilan terlambat (catch-up) dari sumber resmi yang sama' (N=7 default, maks keras 10 hari terakhir, diizinkan & dicatat eksplisit di .meta.json via field diambil_terlambat; celah di celah_run.jsonl hanya bila tidak tersedia di mirror resmi mana pun; larangan backfill dari model/sumber lain tetap berlaku). Menetapkan bahwa Uji Kesetaraan Tahap 2 (2026-10-21..2026-12-26 = 67 hari) LAYAK dijalankan di K3b dengan perkiraan unduhan Range h=0 (0..24h) penuh ~3,36 GiB (simpan ~74 MiB) atau opsi subsampel setiap hari ke-3 (23 hari) ~1,15 GiB (simpan ~25 MiB). Memperbarui rujukan deploy terpin terpisah /home/tarica/upwind_kerawanan dengan venv minimal sendiri."
       }
     ]
   },
@@ -57,6 +65,13 @@
         ],
         "berkas_index_diuji": "https://data.ecmwf.int/forecasts/20261226/00z/ifs/0p1/oper/20261226000000-6h-oper-fc-sfc.index",
         "ukuran_byte_range_per_langkah": "~5,5 MB untuk 4 pesan (vsw L1, 2t, mx2t3, tp) via HTTP Range tanpa batas kuota 10k/hari"
+      },
+      "tanggal_verifikasi_retensi_terbaru": "2026-12-28",
+      "verifikasi_retensi_nyata_2026_12_28": {
+        "portal_data_ecmwf_int": "Rolling 12 run (~2-3 hari): 2026-12-25..2026-12-27 HTTP 200; <= 2026-12-24 HTTP 404.",
+        "aws_s3_ecmwf_forecasts": "Terverifikasi lewat list-type=2 & HTTP 206 Range masih memuat seluruh 0p1 -sfc sejak 2026-10-20 06z (siklus 00z pertama: 2026-10-21 00z; StorageClass=INTELLIGENT_TIERING untuk .grib2, STANDARD untuk .index), termasuk 2026-11-01, 2026-12-01, 2026-12-20, 2026-12-24..27; tidak ada SLA retensi abadi dan rawan HTTP 503 SlowDown.",
+        "aws_cloudfront_resmi": "https://d2zvc0wgha4k2l.cloudfront.net (tercantum resmi di awslabs/open-data-registry/datasets/ecmwf-forecasts.yaml).",
+        "tanggal_0p1_paling_awal_dapat_diambil": "2026-10-20 06z (00z penuh pertama: 2026-10-21 00z)."
       }
     },
     "alternatif_open_meteo_historical_forecast": {
@@ -100,7 +115,28 @@
       "tahap_2_verifikasi_kesetaraan_grib_0p1": {
         "tujuan": "Memverifikasi apakah distribusi ECMWF Open Data 0p1 GRIB (-sfc AWS S3) setara dengan Open-Meteo Historical Forecast ecmwf_ifs pada 180 sel sampel berstrata (baik untuk hujan terhadap ERA5 0,25 deg maupun suhu/kelembapan tanah terhadap ERA5-Land 0,10 deg).",
         "periode_tumpang_tindih": "2026-10-21..2026-12-26 (~67 hari, pada 180 sel berstrata yang sama; murni diagnostik cuaca tanpa hotspot 2026)",
-        "dampak_bila_berbeda_material": "Jika ditemukan bias material antara GRIB 0p1 dan Open-Meteo ecmwf_ifs, dicatat sebagai amendemen sekunder berhash sebelum 2027-01-01 (termasuk opsi mengganti koreksi kuantil setelah akumulasi 1 tahun penuh GRIB 0p1 selesai)."
+        "dampak_bila_berbeda_material": "Jika ditemukan bias material antara GRIB 0p1 dan Open-Meteo ecmwf_ifs, dicatat sebagai amendemen sekunder berhash sebelum 2027-01-01 (termasuk opsi mengganti koreksi kuantil setelah akumulasi 1 tahun penuh GRIB 0p1 selesai).",
+        "status_kelayakan_k3b_a_sec_004": "LAYAK_DIJALANKAN (seluruh 67 hari 2026-10-21..2026-12-26 terverifikasi masih tersedia di s3://ecmwf-forecasts)",
+        "perkiraan_ukuran_unduhan_dan_opsi_subsampel": {
+          "penuh_67_hari_h0_0_24h": {
+            "unduh_range_gib": 3.36,
+            "arsip_potongan_mib": 74.0,
+            "pesan_per_hari": 34
+          },
+          "subsampel_tiap_3_hari_23_hari_h0_0_24h_direkomendasikan": {
+            "unduh_range_gib": 1.15,
+            "arsip_potongan_mib": 25.0,
+            "alasan": "Cukup kuat untuk uji KS/bias kesetaraan 180 sel berstrata (~4.140 sel-hari) sambil meminimalkan risiko throttling HTTP 503 SlowDown AWS S3 pada tanggal lama."
+          },
+          "subsampel_tiap_3_hari_23_hari_penuh_0_96h": {
+            "unduh_range_gib": 4.42,
+            "arsip_potongan_mib": 92.4
+          },
+          "penuh_67_hari_0_96h": {
+            "unduh_range_gib": 12.87,
+            "arsip_potongan_mib": 269.1
+          }
+        }
       }
     },
     "kriteria_bias_material": {
@@ -117,8 +153,8 @@
   },
   "rantai_operasional_harian_rencana": {
     "status": "ARSIP_MENTAH_K3A_SIAP_TIMER_BELUM_DIAKTIFKAN",
-    "unit_systemd_terpisah": "upwind-kerawanan-arsip.timer + upwind-kerawanan-arsip.service (templat di scripts/kerawanan_k3/systemd/; harian 17:20 WIB & cadangan idempoten 21:20 WIB, Persistent=true, Nice=10, IOSchedulingClass=idle; TIDAK memodifikasi upwind-terkini.timer maupun nginx; BELUM diaktifkan menunggu persetujuan pengguna)",
-    "kendala_retensi_ecmwf": "Portal ECMWF Open Data hanya menyimpan ~12 run terakhir (~2-3 hari rolling archive), sehingga timer prospektif WAJIB mengunduh tiap hari.",
+    "unit_systemd_terpisah": "upwind-kerawanan-arsip.timer + upwind-kerawanan-arsip.service (templat menunjuk /home/tarica/upwind_kerawanan; kejar-ketinggalan --jumlah-hari 7; harian 17:20 & 21:20 WIB, Persistent=true, Nice=10, IOSchedulingClass=idle; TIDAK memodifikasi upwind-terkini.timer maupun nginx; BELUM diaktifkan menunggu 'aktifkan timer arsip')",
+    "kendala_retensi_ecmwf": "Portal data.ecmwf.int hanya menyimpan ~12 run terakhir (~2-3 hari), sedangkan mirror AWS s3://ecmwf-forecasts saat ini menyimpan 0p1 sejak 2026-10-20 06z tanpa jaminan retensi abadi dan rawan 503 SlowDown; oleh karena itu timer harian tetap wajib berjalan dan dilengkapi mekanisme catch-up maks 10 hari.",
     "sumber_cuaca_harian": "ECMWF Open Data IFS 0,1 deg -sfc run 00z (primer AWS s3://ecmwf-forecasts + fallback mirror resmi identik data.ecmwf.int/forecasts bila S3 503 SlowDown; unduh HTTP Range 130 pesan = 196,73 MiB untuk 33 step 0..96h per 3 jam x 4 parameter vsw L1/2t/mx2t3/tp; didekode langsung di memori via eccodes tanpa menulis GRIB global ke disk).",
     "kebijakan_penyimpanan_potongan_3_pulau": {
       "simpan_medan_global": false,
@@ -181,8 +217,12 @@
       }
     },
     "kebijakan_run_terlewat_celah": {
+      "isi_ulang_backfill_sumber_lain_diizinkan": false,
       "isi_ulang_backfill_diizinkan": false,
-      "aturan": "Jika suatu siklus harian gagal atau terlewat melampaui jendela rolling ~12 run ECMWF, tanggal tersebut WAJIB dicatat sebagai celah (gap) eksplisit pada berkas append-only celah_run.jsonl (tanggal_utc, waktu_coba_utc, alasan_gagal) dan TIDAK diisi ulang dari hari/sumber lain. Persentase hari lengkap vs celah dilaporkan jujur pada evaluasi prospektif."
+      "pengambilan_terlambat_sumber_resmi_sama_diizinkan": true,
+      "maks_hari_catchup": 10,
+      "default_hari_catchup_timer": 7,
+      "aturan": "Pada tiap pemicu, timer memeriksa N hari run 00z terakhir (default 7, maks 10) dan mengunduh tanggal yang belum ada atau gagal SHA-256 dari sumber resmi yang SAMA (AWS S3 ecmwf-forecasts, CloudFront resmi d2zvc0wgha4k2l.cloudfront.net, atau mirror data.ecmwf.int/forecasts — BUKAN model/sumber lain). Pengambilan melewati jendela rilis dicatat eksplisit pada .meta.json (field diambil_terlambat: status, waktu_rilis_teramati_utc, waktu_unduh_utc, keterlambatan_jam). Hanya bila suatu run tidak tersedia di mirror resmi mana pun setelah seluruh percobaan, tanggal tersebut dicatat sebagai celah pada celah_run.jsonl (append-only, TANPA backfill dari sumber lain)."
     },
     "verifikasi_checksum_arsip": {
       "algoritma": "SHA-256",
@@ -241,6 +281,11 @@
         "cpu_persen": 3,
         "puncak_ram_mib": 243.7
       }
+    },
+    "deploy_terpin_terpisah": {
+      "direktori": "/home/tarica/upwind_kerawanan (detached HEAD pada komit/tag terpin, terpisah dari ~/upwind_proj_dev)",
+      "venv_sendiri": "/home/tarica/upwind_kerawanan/.venv (dependensi minimal terpin: scripts/kerawanan_k3/requirements-arsip.txt)",
+      "direktori_data_tetap": "/home/tarica/upwind_data/kerawanan/arsip_ifs_prospektif"
     }
   },
   "uji_prospektif_2027_rencana": {

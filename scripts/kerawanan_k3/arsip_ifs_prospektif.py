@@ -25,6 +25,7 @@ import time
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -53,12 +54,17 @@ PARAM_KUNCI_URUTAN: Tuple[str, ...] = ("vsw_l1", "2t", "mx2t3", "tp")
 
 MIRROR_RESMI_ECMWF: Tuple[Tuple[str, str], ...] = (
     ("aws_s3", "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"),
+    ("aws_cloudfront", "https://d2zvc0wgha4k2l.cloudfront.net"),
     ("ecmwf_portal", "https://data.ecmwf.int/forecasts"),
 )
 
-USER_AGENT = "Upwind-K3a-ArsipIFS/1.0 (non-commercial research; CC-BY-4.0)"
+USER_AGENT = "Upwind-K3a-ArsipIFS/1.1 (non-commercial research; CC-BY-4.0)"
 DEFAULT_RUN_CYCLE = "00z"
 DEFAULT_SUBDIR_ARSIP = Path("kerawanan") / "arsip_ifs_prospektif"
+MAKS_HARI_CATCHUP = 10
+DEFAULT_HARI_CATCHUP = 7
+JAM_RILIS_00Z_UTC_MENIT = 9 * 60 + 45  # 09:45 UTC (buffer 11 mnt setelah rilis teramati 09:34 UTC)
+AMBANG_TERLAMBAT_JAM = 6.0  # > 6 jam setelah waktu rilis teramati -> diambil_terlambat = True
 
 
 def hitung_sha256_berkas(path: Path) -> str:
@@ -307,17 +313,85 @@ def _ambil_index_dan_sumber(
     run_cycle: str = DEFAULT_RUN_CYCLE,
     mirror_urutan: Sequence[Tuple[str, str]] = MIRROR_RESMI_ECMWF,
 ) -> Tuple[str, str, Dict[str, Dict[str, Any]], Optional[str]]:
-    """Mengambil & mem-parsing `.index` dari mirror resmi berurutan (AWS S3 -> portal ECMWF)."""
+    """
+    Mengambil & mem-parsing `.index` dari mirror resmi berurutan (AWS S3 -> CloudFront -> portal ECMWF).
+    Untuk tanggal dalam ~2 hari terakhir, bila AWS S3 503 cepat fallback ke mirror resmi identik;
+    untuk tanggal lama (>3 hari, ketika portal ECMWF 404), tetap gigih mencoba AWS S3 & CloudFront.
+    """
     err_list: List[str] = []
-    for mirror_name, base_url in mirror_urutan:
+    for idx_m, (mirror_name, base_url) in enumerate(mirror_urutan):
         idx_url = bangun_url_ecmwf_0p1_sfc(base_url, run_date, step_jam, "index", run_cycle=run_cycle)
+        attempts = 2 if idx_m < len(mirror_urutan) - 1 else 3
         try:
-            raw, hdrs = _http_get_dengan_retry(idx_url, max_attempts=2, base_delay_s=0.5)
+            raw, hdrs = _http_get_dengan_retry(idx_url, max_attempts=attempts, base_delay_s=0.6)
             parsed = parse_index_ecmwf(raw.decode("utf-8"), step_jam=step_jam)
             return mirror_name, base_url, parsed, hdrs.get("last-modified")
         except Exception as exc:
             err_list.append(f"{mirror_name}:{exc}")
     raise RuntimeError(f"Gagal ambil .index run={run_date}/{run_cycle} step={step_jam}h -> {'; '.join(err_list)}")
+
+
+def hitung_status_diambil_terlambat(
+    run_date: str,
+    downloaded_utc: datetime,
+    last_modified_headers: Sequence[str],
+    ambang_jam: float = AMBANG_TERLAMBAT_JAM,
+) -> Dict[str, Any]:
+    """
+    Menghitung stempel keterlambatan unduhan terhadap waktu rilis aktual (`Last-Modified` maksimum)
+    untuk dicatat secara eksplisit di `.meta.json` (`diambil_terlambat`).
+    Bila `Last-Modified` tidak tersedia, memakai rilis nominal `run_date 09:34:00 UTC`.
+    """
+    dl_utc = downloaded_utc.astimezone(timezone.utc)
+    rilis_dt: Optional[datetime] = None
+    parsed_dts: List[datetime] = []
+    for lm in last_modified_headers:
+        try:
+            dt = parsedate_to_datetime(lm)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            parsed_dts.append(dt.astimezone(timezone.utc))
+        except Exception:
+            continue
+    if parsed_dts:
+        rilis_dt = max(parsed_dts)
+        sumber_rilis = "header_last_modified"
+    else:
+        d_run = date.fromisoformat(run_date)
+        rilis_dt = datetime(d_run.year, d_run.month, d_run.day, 9, 34, 0, tzinfo=timezone.utc)
+        sumber_rilis = "nominal_0934_utc"
+
+    selisih_jam = (dl_utc - rilis_dt).total_seconds() / 3600.0
+    terlambat = bool((selisih_jam > float(ambang_jam)) or (dl_utc.date().isoformat() > run_date))
+    return {
+        "status": terlambat,
+        "run_date": run_date,
+        "waktu_rilis_teramati_utc": rilis_dt.isoformat(),
+        "sumber_waktu_rilis": sumber_rilis,
+        "waktu_unduh_utc": dl_utc.isoformat(),
+        "keterlambatan_jam": round(selisih_jam, 3),
+        "ambang_terlambat_jam": float(ambang_jam),
+    }
+
+
+def daftar_tanggal_catchup(
+    sekarang_utc: datetime,
+    jumlah_hari: int = DEFAULT_HARI_CATCHUP,
+    sertakan_hari_ini_paksa: bool = False,
+) -> List[str]:
+    """
+    Menghasilkan daftar N tanggal run `00z` terakhir (N dibatasi 1..MAKS_HARI_CATCHUP=10),
+    terurut dari terlama ke terbaru agar run yang paling dekat kedaluwarsa diselamatkan lebih dulu.
+    Hari ini UTC hanya disertakan jika `sekarang_utc >= 09:45 UTC` (atau `sertakan_hari_ini_paksa=True`)
+    agar tidak mencatat celah palsu sebelum run 00z hari ini dirilis (~09:34 UTC).
+    """
+    n = int(jumlah_hari)
+    if n < 1 or n > MAKS_HARI_CATCHUP:
+        raise ValueError(f"jumlah_hari catch-up harus dalam [1..{MAKS_HARI_CATCHUP}], diterima: {n}")
+    now_u = sekarang_utc.astimezone(timezone.utc)
+    menit_hari = now_u.hour * 60 + now_u.minute
+    tgl_terbaru = now_u.date() if (sertakan_hari_ini_paksa or menit_hari >= JAM_RILIS_00Z_UTC_MENIT) else (now_u.date() - timedelta(days=1))
+    return [(tgl_terbaru - timedelta(days=offset)).isoformat() for offset in range(n - 1, -1, -1)]
 
 
 def _dekode_pesan_grib2_dan_potong(
@@ -652,11 +726,14 @@ def unduh_arsip_mentah_run_00z(
                 }
 
             dur = round(time.perf_counter() - t0, 2)
+            now_dl = datetime.now(timezone.utc)
+            info_terlambat = hitung_status_diambil_terlambat(run_date, now_dl, sorted(set(last_mods)))
             meta_obj = {
                 "schema_version": "arsip_ifs_mentah_0p1_v1",
                 "run_date": run_date,
                 "run_cycle": run_cycle,
-                "downloaded_utc": datetime.now(timezone.utc).isoformat(),
+                "downloaded_utc": now_dl.isoformat(),
+                "diambil_terlambat": info_terlambat,
                 "mirror_terpakai": sorted(sumber_terpakai),
                 "last_modified_teramati": sorted(set(last_mods)),
                 "steps_jam": list(steps_wajib),
@@ -693,6 +770,7 @@ def unduh_arsip_mentah_run_00z(
                 "size_mib_npz": meta_obj["size_mib_npz"],
                 "estimasi_tahunan_365h_gib": meta_obj["estimasi_tahunan_365h_gib"],
                 "total_unduh_range_mib": meta_obj["total_unduh_range_mib"],
+                "diambil_terlambat": info_terlambat,
                 "mirror_terpakai": meta_obj["mirror_terpakai"],
                 "last_modified_teramati": meta_obj["last_modified_teramati"],
                 "durasi_detik": dur,
@@ -717,6 +795,79 @@ def unduh_arsip_mentah_run_00z(
     return {"status": "DRY_RUN_GAGAL", "run_date": run_date, "alasan": last_error}
 
 
+def jalankan_kejar_ketinggalan(
+    jumlah_hari: int = DEFAULT_HARI_CATCHUP,
+    data_dir: Optional[Path] = None,
+    run_cycle: str = DEFAULT_RUN_CYCLE,
+    dry_run: bool = False,
+    max_retries: int = 3,
+    retry_delay_s: float = 60.0,
+    sekarang_utc: Optional[datetime] = None,
+    sertakan_hari_ini_paksa: bool = False,
+    unduh_fn: Any = None,
+) -> Dict[str, Any]:
+    """
+    Memeriksa N tanggal run `00z` terakhir (N <= 10) dan mengambil setiap tanggal yang belum ada
+    atau gagal verifikasi SHA-256 dari sumber resmi yang SAMA (AWS S3 / CloudFront / portal ECMWF).
+    Hanya mencatat ke `celah_run.jsonl` jika run tidak tersedia di mirror resmi mana pun.
+    """
+    now_u = sekarang_utc or datetime.now(timezone.utc)
+    tgl_daftar = daftar_tanggal_catchup(now_u, jumlah_hari=jumlah_hari, sertakan_hari_ini_paksa=sertakan_hari_ini_paksa)
+    dd = Path(data_dir) if data_dir else get_data_dir()
+    arsip_root = dd / DEFAULT_SUBDIR_ARSIP
+    fn_unduh = unduh_fn or unduh_arsip_mentah_run_00z
+
+    ringkasan: List[Dict[str, Any]] = []
+    n_sudah_ada = n_diunduh = n_dry_run_perlu = n_celah = 0
+
+    for tgl in tgl_daftar:
+        npz_path, meta_path = _jalur_arsip_run(arsip_root, tgl, run_cycle)
+        sudah_valid = False
+        if npz_path.exists() and meta_path.exists():
+            try:
+                meta_lama = json.loads(meta_path.read_text(encoding="utf-8"))
+                if hitung_sha256_berkas(npz_path) == meta_lama.get("sha256_npz"):
+                    sudah_valid = True
+            except Exception:
+                sudah_valid = False
+
+        if sudah_valid:
+            n_sudah_ada += 1
+            ringkasan.append({"run_date": tgl, "status": "SUDAH_ADA_TERVERIFIKASI", "npz_path": str(npz_path)})
+            continue
+
+        res = fn_unduh(
+            run_date=tgl,
+            data_dir=dd,
+            run_cycle=run_cycle,
+            dry_run=dry_run,
+            max_retries=max_retries,
+            retry_delay_s=retry_delay_s,
+        )
+        st = str(res.get("status", ""))
+        if st in ("BERHASIL", "SUDAH_ADA_TERVERIFIKASI"):
+            n_diunduh += 1
+        elif st == "DRY_RUN_SIAP":
+            n_dry_run_perlu += 1
+        else:
+            n_celah += 1
+        ringkasan.append({"run_date": tgl, **res})
+
+    return {
+        "waktu_jalan_utc": now_u.isoformat(),
+        "dry_run": bool(dry_run),
+        "jumlah_hari_diperiksa": len(tgl_daftar),
+        "tanggal_diperiksa": tgl_daftar,
+        "ringkasan_jumlah": {
+            "sudah_ada_terverifikasi": n_sudah_ada,
+            "berhasil_diunduh": n_diunduh,
+            "dry_run_siap_diunduh": n_dry_run_perlu,
+            "gagal_atau_celah": n_celah,
+        },
+        "rincian": ringkasan,
+    }
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Arsip prospektif cuaca mentah ECMWF Open Data IFS 0,1 deg (-sfc, run 00z) 3 pulau."
@@ -735,6 +886,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     p_ver = sub.add_parser("verifikasi-manifes", help="Verifikasi 100%% SHA-256 pada manifest_sha256.jsonl.")
     p_ver.add_argument("--data-dir", type=Path, default=None)
+
+    p_cu = sub.add_parser(
+        "kejar-ketinggalan",
+        help="Periksa N tanggal run terakhir (maks 10) dan ambil yang belum terarsip/gagal SHA-256.",
+    )
+    p_cu.add_argument("--jumlah-hari", type=int, default=DEFAULT_HARI_CATCHUP, help="Jumlah hari terakhir (1..10, default 7).")
+    p_cu.add_argument("--data-dir", type=Path, default=None)
+    p_cu.add_argument("--dry-run", action="store_true", help="Periksa status & .index tanpa menulis berkas.")
+    p_cu.add_argument("--max-retries", type=int, default=3)
+    p_cu.add_argument("--retry-delay-s", type=float, default=120.0)
+    p_cu.add_argument("--sertakan-hari-ini", action="store_true", help="Paksa cek tanggal hari ini UTC meski < 09:45 UTC.")
 
     args = parser.parse_args(argv)
 
@@ -760,6 +922,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("status") in ("BERHASIL", "SUDAH_ADA_TERVERIFIKASI", "DRY_RUN_SIAP") else 2
+
+    if args.cmd == "kejar-ketinggalan":
+        res = jalankan_kejar_ketinggalan(
+            jumlah_hari=int(args.jumlah_hari),
+            data_dir=args.data_dir,
+            dry_run=bool(args.dry_run),
+            max_retries=int(args.max_retries),
+            retry_delay_s=float(args.retry_delay_s),
+            sertakan_hari_ini_paksa=bool(args.sertakan_hari_ini),
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res["ringkasan_jumlah"]["gagal_atau_celah"] == 0 else 2
 
     return 1
 

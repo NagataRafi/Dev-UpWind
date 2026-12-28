@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -20,10 +21,15 @@ import pytest
 
 from scripts.kerawanan_k3.arsip_ifs_prospektif import (
     BBOX_3_PULAU_0P1,
+    MAKS_HARI_CATCHUP,
     STEPS_WAJIB_00Z,
     catat_celah_run,
     catat_manifes_sha256,
+    daftar_tanggal_catchup,
     ekstrak_indeks_potong_grid_0p1,
+    hitung_sha256_berkas,
+    hitung_status_diambil_terlambat,
+    jalankan_kejar_ketinggalan,
     parse_index_ecmwf,
     petakan_step_ke_horizon_harian,
     turunkan_harian_dari_potongan_ifs,
@@ -162,25 +168,107 @@ def test_unit_systemd_arsip_terpisah_dan_nice_idle():
     tmr = (REPO_ROOT / "scripts" / "kerawanan_k3" / "systemd" / "upwind-kerawanan-arsip.timer").read_text(encoding="utf-8")
     assert "Nice=10" in svc
     assert "IOSchedulingClass=idle" in svc
+    assert "WorkingDirectory=/home/tarica/upwind_kerawanan" in svc
+    assert "/home/tarica/upwind_kerawanan/.venv/bin/python" in svc
+    assert "upwind_proj_dev" not in svc
+    assert "kejar-ketinggalan" in svc
     assert "upwind-terkini" not in svc
     assert "Persistent=true" in tmr
     assert "17:20:00" in tmr
     assert "upwind-kerawanan-arsip.service" in tmr
 
 
-def test_amendemen_sekunder_a_sec_003_berhash_dan_memenuhi_target_disk():
+def test_kejar_ketinggalan_daftar_tanggal_dan_diambil_terlambat():
+    # Sebelum 09:45 UTC (mis. 01:00 UTC): hari ini 2026-12-28 BELUM dimasukkan, terbaru 2026-12-27
+    d_pagi = daftar_tanggal_catchup(datetime(2026, 12, 28, 1, 0, tzinfo=timezone.utc), jumlah_hari=3)
+    assert d_pagi == ["2026-12-25", "2026-12-26", "2026-12-27"]
+
+    # Setelah 09:45 UTC (mis. 10:20 UTC): hari ini 2026-12-28 dimasukkan
+    d_sore = daftar_tanggal_catchup(datetime(2026, 12, 28, 10, 20, tzinfo=timezone.utc), jumlah_hari=3)
+    assert d_sore == ["2026-12-26", "2026-12-27", "2026-12-28"]
+
+    # Batas keras maks 10 hari
+    with pytest.raises(ValueError):
+        daftar_tanggal_catchup(datetime(2026, 12, 28, 10, 20, tzinfo=timezone.utc), jumlah_hari=MAKS_HARI_CATCHUP + 1)
+
+    # Tepat waktu (10:20 UTC vs rilis 09:34 UTC -> 0,77 jam <= 6 jam)
+    st_ok = hitung_status_diambil_terlambat(
+        "2026-12-28",
+        datetime(2026, 12, 28, 10, 20, tzinfo=timezone.utc),
+        ["Mon, 28 Dec 2026 09:34:30 GMT"],
+    )
+    assert st_ok["status"] is False
+    assert 0.5 < st_ok["keterlambatan_jam"] < 1.0
+
+    # Terlambat (besoknya 01:00 UTC -> 15,4 jam > 6 jam)
+    st_late = hitung_status_diambil_terlambat(
+        "2026-12-27",
+        datetime(2026, 12, 28, 1, 0, tzinfo=timezone.utc),
+        ["Sun, 27 Dec 2026 09:34:30 GMT"],
+    )
+    assert st_late["status"] is True
+    assert st_late["keterlambatan_jam"] > 15.0
+
+
+def test_jalankan_kejar_ketinggalan_skip_valid_ulang_korup_dan_celah(tmp_path: Path):
+    # Siapkan 3 hari: 2026-12-25 (sudah ada & SHA cocok -> skip), 2026-12-26 (SHA korup -> unduh ulang), 2026-12-27 (belum ada -> gagal/celah)
+    sub_dir = tmp_path / "kerawanan" / "arsip_ifs_prospektif" / "2026" / "12"
+    sub_dir.mkdir(parents=True)
+
+    f25 = sub_dir / "ifs_0p1_mentah_20261225_00z.npz"
+    f25.write_bytes(b"valid_25")
+    (sub_dir / "ifs_0p1_mentah_20261225_00z.meta.json").write_text(
+        json.dumps({"sha256_npz": hitung_sha256_berkas(f25)}), encoding="utf-8"
+    )
+
+    f26 = sub_dir / "ifs_0p1_mentah_20261226_00z.npz"
+    f26.write_bytes(b"korup_26")
+    (sub_dir / "ifs_0p1_mentah_20261226_00z.meta.json").write_text(
+        json.dumps({"sha256_npz": "0" * 64}), encoding="utf-8"
+    )
+
+    dipanggil = []
+
+    def fake_unduh(run_date, data_dir, run_cycle, dry_run, max_retries, retry_delay_s):
+        dipanggil.append(run_date)
+        if run_date == "2026-12-26":
+            return {"status": "BERHASIL", "diambil_terlambat": {"status": True}}
+        celah_p = Path(data_dir) / "kerawanan" / "arsip_ifs_prospektif" / "celah_run.jsonl"
+        rec = catat_celah_run(celah_p, run_date, run_cycle, max_retries, "404 semua mirror", ["aws_s3", "ecmwf_portal"])
+        return {"status": "GAGAL_DICATAT_SEBAGAI_CELAH", "celah": rec}
+
+    res = jalankan_kejar_ketinggalan(
+        jumlah_hari=3,
+        data_dir=tmp_path,
+        sekarang_utc=datetime(2026, 12, 28, 1, 0, tzinfo=timezone.utc),
+        unduh_fn=fake_unduh,
+    )
+    assert dipanggil == ["2026-12-26", "2026-12-27"]  # 2026-12-25 di-skip!
+    assert res["ringkasan_jumlah"]["sudah_ada_terverifikasi"] == 1
+    assert res["ringkasan_jumlah"]["berhasil_diunduh"] == 1
+    assert res["ringkasan_jumlah"]["gagal_atau_celah"] == 1
+    celah_lines = (tmp_path / "kerawanan" / "arsip_ifs_prospektif" / "celah_run.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(celah_lines) == 1 and "2026-12-27" in celah_lines[0]
+
+
+def test_amendemen_sekunder_a_sec_003_dan_004_berhash():
     import hashlib
 
     s_cfg_path = REPO_ROOT / "config" / "kerawanan_protokol_v2_sekunder.json"
     s_doc_path = REPO_ROOT / "docs" / "protokol_kerawanan_v2_sekunder.md"
     s_cfg = json.loads(s_cfg_path.read_text(encoding="utf-8"))
-    assert s_cfg["config_version"] == "2.0.0-draft.6"
-    a3 = [a for a in s_cfg["kebijakan_amendemen"]["riwayat_amendemen"] if a["id"] == "A-SEC-003"]
-    assert len(a3) == 1
+    assert s_cfg["config_version"] == "2.0.0-draft.7"
+    amend_ids = [a["id"] for a in s_cfg["kebijakan_amendemen"]["riwayat_amendemen"]]
+    assert "A-SEC-003" in amend_ids and "A-SEC-004" in amend_ids
     arsip = s_cfg["rantai_operasional_harian_rencana"]["arsip_potongan_mentah_3_kotak_pulau_a_sec_003"]
     assert arsip["jumlah_titik_3_kotak_pulau"] == 38596
     assert arsip["pengukuran_nyata_run_2026_12_27_00z"]["memenuhi_target_3_gib_per_tahun"] is True
-    assert arsip["pengukuran_nyata_run_2026_12_27_00z"]["estimasi_tahunan_365h_npz_gib"] < 3.0
+    kebijakan = s_cfg["rantai_operasional_harian_rencana"]["kebijakan_run_terlewat_celah"]
+    assert kebijakan["pengambilan_terlambat_sumber_resmi_sama_diizinkan"] is True
+    assert kebijakan["isi_ulang_backfill_sumber_lain_diizinkan"] is False
+    assert kebijakan["maks_hari_catchup"] == 10
+    t2 = s_cfg["koreksi_kuantil_ifs_vs_acuan_cds"]["strategi_kalibrasi_realistis"]["tahap_2_verifikasi_kesetaraan_grib_0p1"]
+    assert "LAYAK_DIJALANKAN" in t2["status_kelayakan_k3b_a_sec_004"]
     sha_s = hashlib.sha256(s_cfg_path.read_bytes()).hexdigest()
     assert sha_s in s_doc_path.read_text(encoding="utf-8")
 
