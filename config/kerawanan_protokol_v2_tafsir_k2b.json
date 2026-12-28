@@ -1,0 +1,163 @@
+{
+  "schema_version": "kerawanan_protokol_v2_tafsir_k2b",
+  "versi_tafsir": "2.0.0-tafsir.1",
+  "tanggal_penetapan_utc": "2026-12-28",
+  "status": "TERKUNCI_PRA_UJI",
+  "tujuan": "Mencatat tafsir konservatif atas rincian implementasi yang tidak dirinci eksplisit di Protokol PRIMER v2.0.0 TERKUNCI serta hasil pemilihan 1 varian per pulau dari evaluasi pengembangan K2b (2019-2025), SEBELUM pengujian tunggal terkunci 2026 dilakukan.",
+  "rujukan_primer_terkunci": {
+    "primer_diubah": false,
+    "config_path": "config/kerawanan_protokol_v2_primer.json",
+    "doc_path": "docs/protokol_kerawanan_v2_primer.md",
+    "sha256_primer_json": "13855eb3cc0799c159200fd3d10c7904d3abde7614241c87df09fb591f60a66f",
+    "sha256_primer_md": "607e9cb2ea6789a5a3b0f66ee3059abbeeca478af661789a8e649f046c46fcfa",
+    "IZINKAN_EVAL_UJI_SATU_KALI": false
+  },
+  "tafsir_implementasi_terkunci": {
+    "1_regularisasi_l2_dan_horizon_latih": {
+      "nilai_l2_lambda": 0.01,
+      "metode_optimasi": "Regresi logistik biner L-BFGS-B dengan kendala bobot non-negatif (w_i >= 0) lalu proyeksi ke simplex (sum w_i = 1), tanpa penyetelan hiperparameter pasca-hasil.",
+      "horizon_pelatihan": "h=0 pada jendela latih tiap lipatan",
+      "horizon_penerapan": "Diterapkan seragam ke h=0, h=1, h=2, dan h=3",
+      "alternatif_tidak_dipakai": "Cross-validation temporal internal untuk lambda atau pelatihan gabungan h=0..3."
+    },
+    "2_normalisasi_anomali_bulanan_v4": {
+      "fitur_cuaca_per_pulau_bulan": [
+        "defisit_hujan",
+        "cdd",
+        "kekeringan_tanah",
+        "suhu_maks"
+      ],
+      "fitur_hotspot_per_pulau": [
+        "riwayat_hotspot"
+      ],
+      "alasan_konservatif": "Menghindari pembagi nol (p01 == p99 == 0) pada bulan basah ketika banyak pulau hampir tidak memiliki hotspot.",
+      "alternatif_tidak_dipakai": "Normalisasi kelima fitur (termasuk riwayat_hotspot) per (pulau, bulan)."
+    },
+    "3_ambang_kelas_p50_p80_v3_v4": {
+      "cakupan_ambang": "per_pulau pada jendela latih tiap lipatan (konsisten dengan V1 dan V2)",
+      "kuantil": {
+        "sedang_min": 0.50,
+        "tinggi_min": 0.80
+      },
+      "alternatif_tidak_dipakai": "Ambang kelas terpisah per musim (V3) atau per bulan (V4)."
+    },
+    "4_kelayakan_monotonisitas_kelas": {
+      "aturan": "Monotonisitas ketat (freq_tinggi > freq_sedang > freq_rendah) wajib terpenuhi pada SETIAP horizon h=0, h=1, h=2, dan h=3 secara terpisah.",
+      "status_aktual_k2b": "Seluruh 5 varian (V0..V4) lolos pada semua horizon h=0..3 di ketiga pulau.",
+      "alternatif_tidak_dipakai": "Monotonisitas hanya pada rata-rata gabungan h=0..3."
+    },
+    "5_aturan_pembandingan_parsimoni": {
+      "urutan_parsimoni": ["V0", "V1", "V2", "V3", "V4"],
+      "margin_seri_pr_auc": 0.002,
+      "syarat_penggantian_incumbent": "delta_titik > 0,002 DAN ci95_bawah > 0,0 (bootstrap blok spasial-mingguan berpasangan n=2.000, seed=42) terhadap incumbent paling sederhana yang berlaku saat itu."
+    }
+  },
+  "varian_terpilih_untuk_uji_tunggal_2026": {
+    "sumatra": "V4",
+    "kalimantan": "V2",
+    "papua": "V0"
+  },
+  "hasil_seleksi_pengembangan_k2b_2023_2025": {
+    "sumber_artefak_k2b": "/home/tarica/upwind_data/kerawanan/k2b_evaluasi/hasil_evaluasi_k2b_pengembangan.json",
+    "sha256_artefak_k2b_json": "939fdfecd89cb694efd6de6c3cedc1b514aff77ec3c2a9cdbb261307027353e9",
+    "sumatra": {
+      "varian_terpilih": "V4",
+      "mean_h0_h3_pr_auc": {
+        "V0": 0.076505,
+        "V1": 0.073987,
+        "V2": 0.077235,
+        "V3": 0.076392,
+        "V4": 0.078704,
+        "B1": 0.066871,
+        "B2": 0.088704,
+        "B3_pers7": 0.085151
+      },
+      "mean_h0_h3_roc_auc": {
+        "V0": 0.794022,
+        "V1": 0.792081,
+        "V2": 0.798597,
+        "V3": 0.798186,
+        "V4": 0.797352,
+        "B1": 0.745392,
+        "B2": 0.773981,
+        "B3_pers7": 0.742581
+      },
+      "perbandingan_penentu": {
+        "kandidat": "V4",
+        "incumbent": "V0",
+        "delta_pr_auc": 0.002199,
+        "ci95_bawah": 0.00032,
+        "ci95_atas": 0.003083,
+        "keputusan": "PILIH_V4 (delta > 0,002 dan CI95 bawah > 0; V1/V2/V3 seri atau kalah terhadap V0)"
+      }
+    },
+    "kalimantan": {
+      "varian_terpilih": "V2",
+      "mean_h0_h3_pr_auc": {
+        "V0": 0.104471,
+        "V1": 0.102271,
+        "V2": 0.115355,
+        "V3": 0.113814,
+        "V4": 0.117832,
+        "B1": 0.09818,
+        "B2": 0.129982,
+        "B3_pers7": 0.135061
+      },
+      "mean_h0_h3_roc_auc": {
+        "V0": 0.798732,
+        "V1": 0.794743,
+        "V2": 0.812066,
+        "V3": 0.812116,
+        "V4": 0.813853,
+        "B1": 0.775641,
+        "B2": 0.791431,
+        "B3_pers7": 0.774446
+      },
+      "perbandingan_penentu": {
+        "kandidat": "V2",
+        "incumbent": "V0",
+        "delta_pr_auc": 0.010884,
+        "ci95_bawah": 0.008246,
+        "ci95_atas": 0.013973,
+        "keputusan": "PILIH_V2 (mengalahkan V0; V3 kalah -0,001541; V4 delta +0,002477 tetapi CI95 bawah -0,000910 <= 0 sehingga seri dan parsimoni mempertahankan V2)"
+      }
+    },
+    "papua": {
+      "varian_terpilih": "V0",
+      "mean_h0_h3_pr_auc": {
+        "V0": 0.148258,
+        "V1": 0.14699,
+        "V2": 0.152541,
+        "V3": 0.152491,
+        "V4": 0.14324,
+        "B1": 0.082274,
+        "B2": 0.139644,
+        "B3_pers7": 0.104894
+      },
+      "mean_h0_h3_roc_auc": {
+        "V0": 0.879414,
+        "V1": 0.891952,
+        "V2": 0.922002,
+        "V3": 0.921329,
+        "V4": 0.921888,
+        "B1": 0.903342,
+        "B2": 0.893761,
+        "B3_pers7": 0.828712
+      },
+      "perbandingan_penentu": {
+        "kandidat": "V0",
+        "incumbent": "V0",
+        "delta_v2_vs_v0": 0.004283,
+        "ci95_v2_vs_v0": [-0.002645, 0.016969],
+        "delta_v3_vs_v0": 0.004233,
+        "ci95_v3_vs_v0": [-0.002513, 0.016731],
+        "keputusan": "PERTAHANKAN_V0 (V1 & V4 kalah; V2 & V3 lebih tinggi di titik tetapi CI95 bawah <= 0 sehingga seri dan parsimoni mempertahankan V0)"
+      }
+    }
+  },
+  "catatan_jujur_risiko_papua": {
+    "temuan_pengembangan": "Pada evaluasi pengembangan 2023-2025, varian terpilih Papua (V0) memiliki ROC-AUC rata-rata h0..h3 sebesar 0,879414 yang LEBIH RENDAH dari baseline B1 sebesar 0,903342 (delta ROC-AUC = -0,023928; pada h0 -0,0266 [-0,0473; -0,0156]), meskipun PR-AUC V0 (0,148258) jauh melampaui B1 (0,082274, delta +0,065984 [+0,0328; +0,0795]).",
+    "risiko_terhadap_kriteria_primer": "Karena kriteria keberhasilan (1) PRIMER mensyaratkan mengalahkan B1 baik pada PR-AUC maupun ROC-AUC (CI 95% bawah > 0), Papua dengan V0 BERPOTENSI GAGAL pada kriteria (1) saat uji terkunci 2026 dijalankan.",
+    "komitmen_integritas_protokol": "Aturan seleksi dan kriteria PRIMER v2.0.0 TERKUNCI TIDAK DIUBAH pasca-hasil pengembangan. Uji utama terkunci 2026 untuk Papua tetap mengevaluasi V0; hasil V2/V3 Papua (yang pada pengembangan mencapai ROC-AUC ~0,9220 > B1) dicatat HANYA sebagai pembanding eksploratif dan TIDAK boleh menggantikan keputusan resmi uji utama."
+  }
+}
