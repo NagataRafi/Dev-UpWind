@@ -1,0 +1,18 @@
+[Unit]
+Description=Upwind Arsip Prospektif Cuaca Mentah ECMWF IFS 0.1 deg (00z, 3 Pulau, Deploy Terpin)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tarica
+Group=tarica
+WorkingDirectory=/home/tarica/upwind_kerawanan
+Environment=UPWIND_DATA_DIR=/home/tarica/upwind_data
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/home/tarica/bin/upwind-heavy -w 2 -- /home/tarica/upwind_kerawanan/.venv/bin/python /home/tarica/upwind_kerawanan/scripts/kerawanan_k3/arsip_ifs_prospektif.py kejar-ketinggalan --jumlah-hari 7 --max-retries 3 --retry-delay-s 120
+TimeoutStartSec=3600
+
+[Install]
+WantedBy=multi-user.target
