@@ -1,0 +1,16 @@
+[Unit]
+Description=Timer Harian Skoring Prospektif Indeks Kerawanan Api v2 (Deploy Terpin, Terpisah dari upwind-terkini dan arsip)
+
+[Timer]
+# Arsip IFS 00z berjalan pada 17:20 & 21:20 WIB. Pemicu skoring 18:10 & 22:10 WIB
+# memberi buffer 50 menit setelah arsip IFS dan menghindari tumbukan upwind-terkini (xx:00).
+# Skrip bersifat idempoten dan melewati tanggal < 2026-12-31 tanpa menulis celah palsu.
+OnCalendar=*-*-* 18:10:00
+OnCalendar=*-*-* 22:10:00
+RandomizedDelaySec=120
+AccuracySec=60s
+Persistent=true
+Unit=upwind-kerawanan-skor.service
+
+[Install]
+WantedBy=timers.target

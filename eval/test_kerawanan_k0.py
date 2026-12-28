@@ -347,8 +347,8 @@ def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     assert p_cfg["skala_komponen_fisik"]["komponen"]["riwayat_hotspot"]["skala_v2_deg"] == 0.7
     assert sum(w["sel_darat"] for w in p_cfg["grid"]["wilayah"].values()) == p_cfg["grid"]["total_sel_darat"] == 11484
 
-    # Verifikasi temuan IFS historis dan amendemen A-SEC-001..A-SEC-005 di sekunder
-    assert s_cfg["config_version"] == "2.0.0-draft.8"
+    # Verifikasi temuan IFS historis dan amendemen A-SEC-001..A-SEC-006 di sekunder
+    assert s_cfg["config_version"] == "2.0.0-draft.9"
     ecmwf = s_cfg["verifikasi_sumber_ifs_historis"]["ecmwf_open_data_0_1_deg"]
     assert ecmwf["mencakup_2022_2025"] is False
     assert ecmwf["verifikasi_swvl1_di_stream_sfc"]["tersedia"] is True
@@ -362,7 +362,7 @@ def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     assert oper["kebijakan_run_terlewat_celah"]["isi_ulang_backfill_diizinkan"] is False
     assert oper["verifikasi_checksum_arsip"]["algoritma"] == "SHA-256"
     amend_ids = [a["id"] for a in s_cfg["kebijakan_amendemen"]["riwayat_amendemen"]]
-    assert all(x in amend_ids for x in ("A-SEC-001", "A-SEC-002", "A-SEC-003", "A-SEC-004", "A-SEC-005"))
+    assert all(x in amend_ids for x in ("A-SEC-001", "A-SEC-002", "A-SEC-003", "A-SEC-004", "A-SEC-005", "A-SEC-006"))
 
     # Hash SHA-256 PRIMER (json + md) dan SEKUNDER cocok di semua dokumen & indeks
     p_sha = hashlib.sha256(p_cfg_path.read_bytes()).hexdigest()

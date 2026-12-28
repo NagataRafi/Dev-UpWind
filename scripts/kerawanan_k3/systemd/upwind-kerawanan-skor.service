@@ -1,0 +1,21 @@
+[Unit]
+Description=Upwind Skoring Prospektif Harian Indeks Kerawanan Api v2 (3 Pulau, Deploy Terpin)
+After=network-online.target upwind-kerawanan-arsip.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tarica
+Group=tarica
+WorkingDirectory=/home/tarica/upwind_kerawanan
+Environment=UPWIND_DATA_DIR=/home/tarica/upwind_data
+# File kunci disiapkan pengguna sendiri (chmod 600), berisi 1 baris: FIRMS_MAP_KEY=<KUNCI>
+# Skrip hanya membaca variabel lingkungan FIRMS_MAP_KEY dan TIDAK pernah membaca isi berkas ini.
+EnvironmentFile=/home/tarica/.config/upwind/firms.env
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/home/tarica/bin/upwind-heavy -w 2 -- /home/tarica/upwind_kerawanan/.venv/bin/python /home/tarica/upwind_kerawanan/scripts/kerawanan_k3/skor_prospektif_harian.py skor-terbaru --jumlah-hari 3
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=multi-user.target
