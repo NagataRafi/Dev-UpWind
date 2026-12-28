@@ -72,7 +72,19 @@ MIRROR_RESMI_ECMWF: Tuple[Tuple[str, str], ...] = (
     ("ecmwf_portal", "https://data.ecmwf.int/forecasts"),
 )
 
-USER_AGENT = "Upwind-K3a-ArsipIFS/1.1 (non-commercial research; CC-BY-4.0)"
+# Mirror resmi identik dengan Google Cloud di urutan pertama untuk catch-up tanggal lama
+# (bebas throttling HTTP 503 SlowDown pada tanggal >3 hari sebagaimana terverifikasi di Tahap 2 K3b).
+MIRROR_RESMI_DENGAN_GCS: Tuple[Tuple[str, str], ...] = (
+    ("gcp_gcs", "https://storage.googleapis.com/ecmwf-open-data"),
+    ("aws_s3", "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"),
+    ("aws_cloudfront", "https://d2zvc0wgha4k2l.cloudfront.net"),
+    ("ecmwf_portal", "https://data.ecmwf.int/forecasts"),
+)
+
+STEPS_H0_RIWAYAT: Tuple[int, ...] = (0, 3, 6, 9, 12, 15, 18, 21, 24)
+DEFAULT_SUBDIR_RIWAYAT_H0 = Path("kerawanan") / "arsip_ifs_riwayat_h0"
+
+USER_AGENT = "Upwind-K3a-ArsipIFS/1.2 (non-commercial research; CC-BY-4.0)"
 DEFAULT_RUN_CYCLE = "00z"
 DEFAULT_SUBDIR_ARSIP = Path("kerawanan") / "arsip_ifs_prospektif"
 MAKS_HARI_CATCHUP = 10
@@ -199,9 +211,11 @@ def turunkan_harian_dari_potongan_ifs(
     data_param: Mapping[str, np.ndarray],
     steps_jam: Sequence[int],
     ambang_sel_air_sm: float = 0.005,
+    horizons: Sequence[int] = (0, 1, 2, 3),
 ) -> Dict[int, Dict[str, Any]]:
     """
-    Menurunkan variabel harian UTC (`h=0..3`) dari array potongan MENTAH `(n_steps, n_lat, n_lon)`:
+    Menurunkan variabel harian UTC (default `h=0..3`; atau `(0,)` untuk mode ringkas `riwayat_h0`)
+    dari array potongan MENTAH `(n_steps, n_lat, n_lon)`:
       - `precip_mm`    : `(tp[s_akhir] - tp[s_awal]) * 1000`, dijepit `>= 0`
       - `tmax_mx2t3_c` : `nanmax(mx2t3[s_awal < s <= s_akhir]) - 273,15`
       - `tmax_2t_c`    : `nanmax(2t[s_awal <= s < s_akhir]) - 273,15` (pembanding cuplikan 3-jaman)
@@ -216,7 +230,8 @@ def turunkan_harian_dari_potongan_ifs(
     t2_arr = data_param["2t"]
     sm_arr = data_param["vsw_l1"]
 
-    for h, info in peta.items():
+    for h in horizons:
+        info = peta[int(h)]
         if not info["tp_lengkap"]:
             raise ValueError(f"Step tp tidak lengkap untuk horizon h={h}: {info}")
         if info["tp_step_awal"] is None:
@@ -455,6 +470,41 @@ def _dekode_pesan_grib2_dan_potong(
     return potongan, koord, meta_msg
 
 
+def _fsync_dir(dir_path: Path) -> None:
+    try:
+        dfd = os.open(str(dir_path), os.O_RDONLY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    except OSError:
+        pass
+
+
+def _tulis_npz_atomik(target_path: Path, arrays: Mapping[str, np.ndarray]) -> None:
+    """Menulis berkas .npz terkompresi secara atomik (berkas sementara + flush + fsync + os.replace)."""
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target_path.with_name(target_path.name + ".tmp.npz")
+    with tmp_path.open("wb") as f:
+        np.savez_compressed(f, **arrays)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, target_path)
+    _fsync_dir(target_path.parent)
+
+
+def _tulis_teks_atomik(target_path: Path, teks: str) -> None:
+    """Menulis berkas teks/JSON secara atomik (berkas sementara + flush + fsync + os.replace)."""
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target_path.with_name(target_path.name + ".tmp")
+    with tmp_path.open("w", encoding="utf-8") as f:
+        f.write(teks)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, target_path)
+    _fsync_dir(target_path.parent)
+
+
 def catat_manifes_sha256(
     manifes_path: Path,
     file_path: Path,
@@ -462,7 +512,7 @@ def catat_manifes_sha256(
     run_cycle: str,
     jenis: str,
 ) -> Dict[str, Any]:
-    """Menambahkan 1 baris JSON (append-only) ke `manifest_sha256.jsonl`."""
+    """Menambahkan 1 baris JSON (append-only + fsync) ke `manifest_sha256.jsonl`."""
     manifes_path.parent.mkdir(parents=True, exist_ok=True)
     rec = {
         "recorded_utc": datetime.now(timezone.utc).isoformat(),
@@ -475,6 +525,8 @@ def catat_manifes_sha256(
     }
     with manifes_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
     return rec
 
 
@@ -486,7 +538,7 @@ def catat_celah_run(
     alasan_gagal: str,
     sumber_dicoba: Sequence[str],
 ) -> Dict[str, Any]:
-    """Mencatat kegagalan run secara append-only ke `celah_run.jsonl` (TANPA backfill)."""
+    """Mencatat kegagalan run secara append-only (+ fsync) ke `celah_run.jsonl` (TANPA backfill)."""
     celah_path.parent.mkdir(parents=True, exist_ok=True)
     rec = {
         "recorded_utc": datetime.now(timezone.utc).isoformat(),
@@ -499,6 +551,8 @@ def catat_celah_run(
     }
     with celah_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
     return rec
 
 
@@ -716,11 +770,8 @@ def unduh_arsip_mentah_run_00z(
                 arrays_simpan[f"lat_{p_name}"] = lats_p.astype(np.float32)
                 arrays_simpan[f"lon_{p_name}"] = lons_p.astype(np.float32)
 
-            # Tulis .npz terkompresi secara atomik
-            npz_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp_npz = npz_path.with_name(npz_path.name + ".tmp.npz")
-            np.savez_compressed(tmp_npz, **arrays_simpan)
-            os.replace(tmp_npz, npz_path)
+            # Tulis .npz terkompresi secara atomik (temp + flush + fsync + os.replace)
+            _tulis_npz_atomik(npz_path, arrays_simpan)
 
             sha_npz = hitung_sha256_berkas(npz_path)
             sz_npz = int(npz_path.stat().st_size)
@@ -766,9 +817,7 @@ def unduh_arsip_mentah_run_00z(
                 "ringkasan_qc_3_pulau": qc_pulau,
                 "jejak_pesan_range": jejak_pesan,
             }
-            tmp_meta = meta_path.with_suffix(".meta.json.tmp")
-            tmp_meta.write_text(json.dumps(meta_obj, indent=2, ensure_ascii=False), encoding="utf-8")
-            os.replace(tmp_meta, meta_path)
+            _tulis_teks_atomik(meta_path, json.dumps(meta_obj, indent=2, ensure_ascii=False))
 
             catat_manifes_sha256(manifes_path, npz_path, run_date, run_cycle, jenis="potongan_mentah_npz")
             catat_manifes_sha256(manifes_path, meta_path, run_date, run_cycle, jenis="metadata_json")
@@ -807,6 +856,343 @@ def unduh_arsip_mentah_run_00z(
         )
         return {"status": "GAGAL_DICATAT_SEBAGAI_CELAH", "celah": celah_rec}
     return {"status": "DRY_RUN_GAGAL", "run_date": run_date, "alasan": last_error}
+
+
+def _jalur_arsip_riwayat_h0(riwayat_root: Path, run_date: str, run_cycle: str) -> Tuple[Path, Path]:
+    yyyy, mm, dd = run_date.split("-")
+    subdir = riwayat_root / yyyy / mm
+    stem = f"ifs_0p1_riwayat_h0_{yyyy}{mm}{dd}_{run_cycle}"
+    return subdir / f"{stem}.npz", subdir / f"{stem}.meta.json"
+
+
+def _param_diperlukan_riwayat_h0(step_jam: int) -> Tuple[str, ...]:
+    """
+    Hanya 25 pesan GRIB2 optimal untuk h=0 (0..24h):
+      - step 0      : vsw_l1, 2t
+      - step 3..21  : vsw_l1, 2t, mx2t3
+      - step 24     : mx2t3, tp
+    """
+    s = int(step_jam)
+    if s == 0:
+        return ("vsw_l1", "2t")
+    if s == 24:
+        return ("mx2t3", "tp")
+    return ("vsw_l1", "2t", "mx2t3")
+
+
+def unduh_riwayat_h0_run_00z(
+    run_date: str,
+    data_dir: Optional[Path] = None,
+    run_cycle: str = DEFAULT_RUN_CYCLE,
+    dry_run: bool = False,
+    max_retries: int = 3,
+    retry_delay_s: float = 20.0,
+    mirror_urutan: Sequence[Tuple[str, str]] = MIRROR_RESMI_DENGAN_GCS,
+) -> Dict[str, Any]:
+    """
+    Mengunduh potongan ringkas mode `"riwayat_h0"` (h=0, 0..24h, 25 pesan GRIB2) untuk
+    jendela riwayat cuaca 13 hari sebelum skoring prospektif pertama.
+    Disimpan TERPISAH di `kerawanan/arsip_ifs_riwayat_h0/YYYY/MM/` dengan penanda eksplisit
+    `mode_arsip="riwayat_h0"` dan `dihitung_sebagai_arsip_penuh=False` di `.meta.json`
+    (tidak menyentuh `arsip_ifs_prospektif/manifest_sha256.jsonl` maupun arsip penuh berjalan).
+    """
+    t0 = time.perf_counter()
+    dd = Path(data_dir) if data_dir else get_data_dir()
+    full_root = dd / DEFAULT_SUBDIR_ARSIP
+    riwayat_root = dd / DEFAULT_SUBDIR_RIWAYAT_H0
+    full_npz, full_meta = _jalur_arsip_run(full_root, run_date, run_cycle)
+    h0_npz, h0_meta = _jalur_arsip_riwayat_h0(riwayat_root, run_date, run_cycle)
+    manifes_path = riwayat_root / "manifest_sha256_riwayat_h0.jsonl"
+    celah_path = riwayat_root / "celah_riwayat_h0.jsonl"
+
+    # 1. Lewati jika sudah ada di arsip penuh 0..96h & lolos SHA-256
+    if full_npz.exists() and full_meta.exists():
+        try:
+            meta_f = json.loads(full_meta.read_text(encoding="utf-8"))
+            if hitung_sha256_berkas(full_npz) == meta_f.get("sha256_npz"):
+                return {
+                    "status": "SUDAH_ADA_ARSIP_PENUH",
+                    "run_date": run_date,
+                    "run_cycle": run_cycle,
+                    "npz_path": str(full_npz),
+                    "sha256_npz": meta_f["sha256_npz"],
+                    "size_bytes_npz": int(full_npz.stat().st_size),
+                }
+        except Exception:
+            pass
+
+    # 2. Lewati jika sudah ada di riwayat_h0 & lolos SHA-256
+    if not dry_run and h0_npz.exists() and h0_meta.exists():
+        try:
+            meta_h = json.loads(h0_meta.read_text(encoding="utf-8"))
+            if hitung_sha256_berkas(h0_npz) == meta_h.get("sha256_npz"):
+                return {
+                    "status": "SUDAH_ADA_RIWAYAT_H0",
+                    "run_date": run_date,
+                    "run_cycle": run_cycle,
+                    "npz_path": str(h0_npz),
+                    "sha256_npz": meta_h["sha256_npz"],
+                    "size_bytes_npz": int(h0_npz.stat().st_size),
+                }
+        except Exception:
+            pass
+
+    steps = STEPS_H0_RIWAYAT
+    last_error = ""
+    sumber_terpakai: set[str] = set()
+
+    for percobaan in range(1, max(1, int(max_retries)) + 1):
+        try:
+            total_range_bytes = 0
+            total_msgs = 0
+            index_per_step: Dict[int, Tuple[str, str, Dict[str, Dict[str, Any]], Optional[str]]] = {}
+            last_mods: List[str] = []
+
+            for st in steps:
+                m_name, base_url, parsed, lm = _ambil_index_dan_sumber(
+                    run_date, int(st), run_cycle=run_cycle, mirror_urutan=mirror_urutan
+                )
+                sumber_terpakai.add(m_name)
+                if lm:
+                    last_mods.append(lm)
+                index_per_step[int(st)] = (m_name, base_url, parsed, lm)
+                for pk in _param_diperlukan_riwayat_h0(st):
+                    if pk not in parsed:
+                        raise ValueError(f"Parameter wajib riwayat_h0 hilang di step={st}h: {pk}")
+                    total_range_bytes += int(parsed[pk]["_length"])
+                    total_msgs += 1
+
+            if dry_run:
+                return {
+                    "status": "DRY_RUN_SIAP",
+                    "mode_arsip": "riwayat_h0",
+                    "run_date": run_date,
+                    "run_cycle": run_cycle,
+                    "jumlah_step": len(steps),
+                    "jumlah_pesan_range": total_msgs,
+                    "total_unduh_range_bytes": total_range_bytes,
+                    "total_unduh_range_mib": round(total_range_bytes / (1024 * 1024), 2),
+                    "mirror_terpakai": sorted(sumber_terpakai),
+                    "last_modified_teramati": sorted(set(last_mods)),
+                    "durasi_detik": round(time.perf_counter() - t0, 2),
+                }
+
+            n_steps = len(steps)
+            arrays_simpan: Dict[str, np.ndarray] = {"steps_jam": np.array(steps, dtype=np.int16)}
+            koord_simpan: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+            jejak_pesan: List[Dict[str, Any]] = []
+            meta_grib_contoh: Dict[str, Any] = {}
+
+            for si, st in enumerate(steps):
+                m_name, base_url, parsed, _lm = index_per_step[int(st)]
+                for pk in _param_diperlukan_riwayat_h0(st):
+                    rec = parsed[pk]
+                    off, length = int(rec["_offset"]), int(rec["_length"])
+                    b_start, b_end = off, off + length - 1
+
+                    raw_msg: Optional[bytes] = None
+                    url_sukses = ""
+                    for try_m, try_base in [(m_name, base_url)] + [x for x in mirror_urutan if x[0] != m_name]:
+                        try_url = bangun_url_ecmwf_0p1_sfc(try_base, run_date, int(st), "grib2", run_cycle=run_cycle)
+                        try:
+                            raw_msg, _hdr = _http_get_dengan_retry(
+                                try_url, byte_range=(b_start, b_end), max_attempts=2, base_delay_s=0.6
+                            )
+                            url_sukses = try_url
+                            sumber_terpakai.add(try_m)
+                            break
+                        except Exception:
+                            continue
+                    if raw_msg is None:
+                        raise RuntimeError(f"Gagal unduh HTTP Range riwayat_h0 step={st}h param={pk}")
+
+                    potongan_p, koord_p, meta_msg = _dekode_pesan_grib2_dan_potong(raw_msg)
+                    if pk not in meta_grib_contoh:
+                        meta_grib_contoh[pk] = meta_msg
+
+                    for p_name in PULAU_URUTAN:
+                        arr_key = f"{p_name}_{pk}"
+                        if arr_key not in arrays_simpan:
+                            ny, nx = potongan_p[p_name].shape
+                            arrays_simpan[arr_key] = np.full((n_steps, ny, nx), np.nan, dtype=np.float32)
+                        arrays_simpan[arr_key][si] = potongan_p[p_name]
+                        if p_name not in koord_simpan:
+                            koord_simpan[p_name] = koord_p[p_name]
+
+                    jejak_pesan.append(
+                        {"step": int(st), "param_kunci": pk, "offset": off, "length": length, "url": url_sukses}
+                    )
+
+            for p_name in PULAU_URUTAN:
+                lats_p, lons_p = koord_simpan[p_name]
+                arrays_simpan[f"lat_{p_name}"] = lats_p.astype(np.float32)
+                arrays_simpan[f"lon_{p_name}"] = lons_p.astype(np.float32)
+
+            _tulis_npz_atomik(h0_npz, arrays_simpan)
+
+            sha_npz = hitung_sha256_berkas(h0_npz)
+            sz_npz = int(h0_npz.stat().st_size)
+
+            qc_pulau: Dict[str, Any] = {}
+            for p_name in PULAU_URUTAN:
+                d_param = {pk: arrays_simpan[f"{p_name}_{pk}"] for pk in PARAM_KUNCI_URUTAN}
+                h0_out = turunkan_harian_dari_potongan_ifs(d_param, steps, horizons=(0,))[0]
+                qc_pulau[p_name] = {
+                    "shape_lat_lon": [int(koord_simpan[p_name][0].size), int(koord_simpan[p_name][1].size)],
+                    "h0_precip_mm_max": round(float(np.nanmax(h0_out["precip_mm"])), 2),
+                    "h0_tmax_mx2t3_c_max": round(float(np.nanmax(h0_out["tmax_mx2t3_c"])), 2),
+                    "h0_tmax_2t_c_max": round(float(np.nanmax(h0_out["tmax_2t_c"])), 2),
+                    "h0_sm_mean_m3m3_max": round(float(np.nanmax(h0_out["sm_mean_m3m3"])), 4),
+                    "cakupan_jam_mx2t3_h0": int(h0_out["cakupan_jam_mx2t3"]),
+                }
+
+            dur = round(time.perf_counter() - t0, 2)
+            now_dl = datetime.now(timezone.utc)
+            info_terlambat = hitung_status_diambil_terlambat(run_date, now_dl, sorted(set(last_mods)))
+            meta_obj = {
+                "schema_version": "arsip_ifs_riwayat_h0_0p1_v1",
+                "mode_arsip": "riwayat_h0",
+                "dihitung_sebagai_arsip_penuh": False,
+                "catatan": (
+                    "Mode ringkas h=0 (0..24h, 25 pesan GRIB2) khusus jendela riwayat cuaca 13 hari "
+                    "sebelum skoring prospektif pertama; TIDAK dihitung sebagai arsip penuh 0..96h."
+                ),
+                "run_date": run_date,
+                "run_cycle": run_cycle,
+                "downloaded_utc": now_dl.isoformat(),
+                "diambil_terlambat": info_terlambat,
+                "mirror_terpakai": sorted(sumber_terpakai),
+                "last_modified_teramati": sorted(set(last_mods)),
+                "steps_jam": list(steps),
+                "params": list(PARAM_KUNCI_URUTAN),
+                "bbox_3_pulau": BBOX_3_PULAU_0P1,
+                "meta_grib_per_param": meta_grib_contoh,
+                "jumlah_pesan_range": total_msgs,
+                "total_unduh_range_bytes": total_range_bytes,
+                "total_unduh_range_mib": round(total_range_bytes / (1024 * 1024), 2),
+                "npz_path": str(h0_npz),
+                "size_bytes_npz": sz_npz,
+                "size_mib_npz": round(sz_npz / (1024 * 1024), 3),
+                "sha256_npz": sha_npz,
+                "durasi_detik": dur,
+                "ringkasan_qc_3_pulau": qc_pulau,
+                "jejak_pesan_range": jejak_pesan,
+            }
+            _tulis_teks_atomik(h0_meta, json.dumps(meta_obj, indent=2, ensure_ascii=False))
+
+            catat_manifes_sha256(manifes_path, h0_npz, run_date, run_cycle, jenis="riwayat_h0_npz")
+            catat_manifes_sha256(manifes_path, h0_meta, run_date, run_cycle, jenis="riwayat_h0_meta_json")
+
+            return {
+                "status": "BERHASIL_RIWAYAT_H0",
+                "mode_arsip": "riwayat_h0",
+                "dihitung_sebagai_arsip_penuh": False,
+                "run_date": run_date,
+                "run_cycle": run_cycle,
+                "npz_path": str(h0_npz),
+                "meta_path": str(h0_meta),
+                "sha256_npz": sha_npz,
+                "size_bytes_npz": sz_npz,
+                "size_mib_npz": meta_obj["size_mib_npz"],
+                "total_unduh_range_bytes": total_range_bytes,
+                "total_unduh_range_mib": meta_obj["total_unduh_range_mib"],
+                "diambil_terlambat": info_terlambat,
+                "mirror_terpakai": meta_obj["mirror_terpakai"],
+                "durasi_detik": dur,
+                "ringkasan_qc_3_pulau": qc_pulau,
+            }
+        except Exception as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            if percobaan < max_retries and not dry_run:
+                time.sleep(float(retry_delay_s))
+
+    if not dry_run:
+        celah_rec = catat_celah_run(
+            celah_path=celah_path,
+            run_date=run_date,
+            run_cycle=run_cycle,
+            jumlah_percobaan=max_retries,
+            alasan_gagal=f"[riwayat_h0] {last_error}",
+            sumber_dicoba=sorted(sumber_terpakai) or [m[0] for m in mirror_urutan],
+        )
+        return {"status": "GAGAL_DICATAT_SEBAGAI_CELAH", "mode_arsip": "riwayat_h0", "celah": celah_rec}
+    return {"status": "DRY_RUN_GAGAL", "mode_arsip": "riwayat_h0", "run_date": run_date, "alasan": last_error}
+
+
+def jalankan_kejar_riwayat_h0(
+    mulai: str,
+    akhir: str,
+    data_dir: Optional[Path] = None,
+    run_cycle: str = DEFAULT_RUN_CYCLE,
+    dry_run: bool = False,
+    max_retries: int = 3,
+    retry_delay_s: float = 20.0,
+) -> Dict[str, Any]:
+    """Mengambil rentang tanggal `[mulai..akhir]` dalam mode ringkas `riwayat_h0` (melewati arsip penuh valid)."""
+    d0 = date.fromisoformat(mulai)
+    d1 = date.fromisoformat(akhir)
+    if d1 < d0:
+        raise ValueError(f"Rentang tanggal riwayat_h0 tidak valid: {mulai}..{akhir}")
+
+    t_start = time.perf_counter()
+    rincian: List[Dict[str, Any]] = []
+    n_penuh = n_h0_ada = n_baru = n_dry = n_gagal = 0
+    total_range_bytes = 0
+    total_npz_bytes = 0
+
+    cur = d0
+    while cur <= d1:
+        tgl = cur.isoformat()
+        res = unduh_riwayat_h0_run_00z(
+            run_date=tgl,
+            data_dir=data_dir,
+            run_cycle=run_cycle,
+            dry_run=dry_run,
+            max_retries=max_retries,
+            retry_delay_s=retry_delay_s,
+        )
+        st = str(res.get("status", ""))
+        if st == "SUDAH_ADA_ARSIP_PENUH":
+            n_penuh += 1
+        elif st == "SUDAH_ADA_RIWAYAT_H0":
+            n_h0_ada += 1
+        elif st == "BERHASIL_RIWAYAT_H0":
+            n_baru += 1
+            total_range_bytes += int(res.get("total_unduh_range_bytes", 0))
+            total_npz_bytes += int(res.get("size_bytes_npz", 0))
+        elif st == "DRY_RUN_SIAP":
+            n_dry += 1
+            total_range_bytes += int(res.get("total_unduh_range_bytes", 0))
+        else:
+            n_gagal += 1
+        rincian.append(res)
+        print(
+            f"[riwayat_h0] {tgl}: {st}"
+            + (f" range={res.get('total_unduh_range_mib')} MiB npz={res.get('size_mib_npz')} MiB" if st == "BERHASIL_RIWAYAT_H0" else ""),
+            flush=True,
+        )
+        cur += timedelta(days=1)
+
+    return {
+        "mode_arsip": "riwayat_h0",
+        "dihitung_sebagai_arsip_penuh": False,
+        "rentang": f"{d0.isoformat()}..{d1.isoformat()}",
+        "dry_run": bool(dry_run),
+        "durasi_total_detik": round(time.perf_counter() - t_start, 2),
+        "ringkasan_jumlah": {
+            "total_hari": (d1 - d0).days + 1,
+            "sudah_ada_arsip_penuh": n_penuh,
+            "sudah_ada_riwayat_h0": n_h0_ada,
+            "berhasil_unduh_baru": n_baru,
+            "dry_run_siap": n_dry,
+            "gagal_atau_celah": n_gagal,
+        },
+        "total_unduh_range_bytes": total_range_bytes,
+        "total_unduh_range_mib": round(total_range_bytes / (1024 * 1024), 2),
+        "total_simpan_npz_bytes": total_npz_bytes,
+        "total_simpan_npz_mib": round(total_npz_bytes / (1024 * 1024), 3),
+        "rincian": rincian,
+    }
 
 
 def jalankan_kejar_ketinggalan(
@@ -912,6 +1298,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_cu.add_argument("--retry-delay-s", type=float, default=120.0)
     p_cu.add_argument("--sertakan-hari-ini", action="store_true", help="Paksa cek tanggal hari ini UTC meski < 09:45 UTC.")
 
+    p_h0 = sub.add_parser(
+        "kejar-riwayat-h0",
+        help="Unduh mode ringkas riwayat_h0 (h=0, 0..24h, 25 pesan) untuk riwayat cuaca 13 hari sebelum skoring pertama.",
+    )
+    p_h0.add_argument("--mulai", required=True, help="Tanggal mulai YYYY-MM-DD (mis. 2026-12-18).")
+    p_h0.add_argument("--akhir", required=True, help="Tanggal akhir YYYY-MM-DD (mis. 2026-12-27).")
+    p_h0.add_argument("--data-dir", type=Path, default=None)
+    p_h0.add_argument("--dry-run", action="store_true", help="Cek .index & ukuran byte saja tanpa menulis berkas.")
+    p_h0.add_argument("--max-retries", type=int, default=3)
+    p_h0.add_argument("--retry-delay-s", type=float, default=20.0)
+
     args = parser.parse_args(argv)
 
     if args.cmd == "periksa-tersedia":
@@ -945,6 +1342,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             max_retries=int(args.max_retries),
             retry_delay_s=float(args.retry_delay_s),
             sertakan_hari_ini_paksa=bool(args.sertakan_hari_ini),
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res["ringkasan_jumlah"]["gagal_atau_celah"] == 0 else 2
+
+    if args.cmd == "kejar-riwayat-h0":
+        res = jalankan_kejar_riwayat_h0(
+            mulai=str(args.mulai),
+            akhir=str(args.akhir),
+            data_dir=args.data_dir,
+            dry_run=bool(args.dry_run),
+            max_retries=int(args.max_retries),
+            retry_delay_s=float(args.retry_delay_s),
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res["ringkasan_jumlah"]["gagal_atau_celah"] == 0 else 2
