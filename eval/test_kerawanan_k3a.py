@@ -22,7 +22,12 @@ import pytest
 from scripts.kerawanan_k3.arsip_ifs_prospektif import (
     BBOX_3_PULAU_0P1,
     MAKS_HARI_CATCHUP,
+    MAKS_WORKERS_UNDUH,
+    MIRROR_RESMI_ECMWF,
     STEPS_WAJIB_00Z,
+    LoggerArsip,
+    _jalur_cache_pesan,
+    _jalur_parsial_run,
     catat_celah_run,
     catat_manifes_sha256,
     daftar_tanggal_catchup,
@@ -30,9 +35,11 @@ from scripts.kerawanan_k3.arsip_ifs_prospektif import (
     hitung_sha256_berkas,
     hitung_status_diambil_terlambat,
     jalankan_kejar_ketinggalan,
+    main as arsip_main,
     parse_index_ecmwf,
     petakan_step_ke_horizon_harian,
     turunkan_harian_dari_potongan_ifs,
+    unduh_arsip_mentah_run_00z,
     verifikasi_manifes_sha256,
 )
 
@@ -179,13 +186,13 @@ def test_unit_systemd_arsip_terpisah_dan_nice_idle():
 
 
 def test_kejar_ketinggalan_daftar_tanggal_dan_diambil_terlambat():
-    # Sebelum 09:45 UTC (mis. 01:00 UTC): hari ini 2026-12-28 BELUM dimasukkan, terbaru 2026-12-27
+    # Sebelum 09:45 UTC (mis. 01:00 UTC): hari ini 2026-12-28 BELUM dimasukkan, terbaru 2026-12-27 (urut terbaru -> terlama)
     d_pagi = daftar_tanggal_catchup(datetime(2026, 12, 28, 1, 0, tzinfo=timezone.utc), jumlah_hari=3)
-    assert d_pagi == ["2026-12-25", "2026-12-26", "2026-12-27"]
+    assert d_pagi == ["2026-12-27", "2026-12-26", "2026-12-25"]
 
-    # Setelah 09:45 UTC (mis. 10:20 UTC): hari ini 2026-12-28 dimasukkan
+    # Setelah 09:45 UTC (mis. 10:20 UTC): hari ini 2026-12-28 dimasukkan di urutan PERTAMA
     d_sore = daftar_tanggal_catchup(datetime(2026, 12, 28, 10, 20, tzinfo=timezone.utc), jumlah_hari=3)
-    assert d_sore == ["2026-12-26", "2026-12-27", "2026-12-28"]
+    assert d_sore == ["2026-12-28", "2026-12-27", "2026-12-26"]
 
     # Batas keras maks 10 hari
     with pytest.raises(ValueError):
@@ -243,12 +250,177 @@ def test_jalankan_kejar_ketinggalan_skip_valid_ulang_korup_dan_celah(tmp_path: P
         sekarang_utc=datetime(2026, 12, 28, 1, 0, tzinfo=timezone.utc),
         unduh_fn=fake_unduh,
     )
-    assert dipanggil == ["2026-12-26", "2026-12-27"]  # 2026-12-25 di-skip!
+    assert dipanggil == ["2026-12-27", "2026-12-26"]  # prioritas terbaru dulu; 2026-12-25 di-skip!
+    assert res["status"] == "SELESAI_DENGAN_CELAH"
+    assert res["prioritas_urutan"] == "terbaru_ke_terlama"
     assert res["ringkasan_jumlah"]["sudah_ada_terverifikasi"] == 1
     assert res["ringkasan_jumlah"]["berhasil_diunduh"] == 1
     assert res["ringkasan_jumlah"]["gagal_atau_celah"] == 1
     celah_lines = (tmp_path / "kerawanan" / "arsip_ifs_prospektif" / "celah_run.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(celah_lines) == 1 and "2026-12-27" in celah_lines[0]
+
+
+def test_k3d_mirror_gcs_pertama_dan_log_arsip_flush(tmp_path: Path):
+    assert MIRROR_RESMI_ECMWF[0][0] == "gcp_gcs"
+    nama_mirror = [m[0] for m in MIRROR_RESMI_ECMWF]
+    assert set(nama_mirror) == {"gcp_gcs", "ecmwf_portal", "aws_s3", "aws_cloudfront"}
+
+    log_dir = tmp_path / "log_arsip"
+    lg = LoggerArsip(log_dir=log_dir, aktif=True)
+    assert lg.log_path is not None and lg.log_path.parent == log_dir
+    lg.tulis("MULAI_UJI", "baris pertama di-flush", run_date="2026-12-29")
+    isi = lg.log_path.read_text(encoding="utf-8")
+    assert "[MULAI_UJI]" in isi
+    assert "[run=2026-12-29]" in isi
+    assert "baris pertama di-flush" in isi
+
+
+def test_k3d_parsial_resume_korup_sha256_paralel_dan_budget_sebagian(tmp_path: Path, monkeypatch):
+    import scripts.kerawanan_k3.arsip_ifs_prospektif as mod
+
+    steps_mini = (0, 24)  # 2 pesan di step 0 (vsw_l1, 2t) + 4 pesan di step 24 = 6 pesan total
+    peta_idx = {
+        0: parse_index_ecmwf(_buat_teks_index(0), step_jam=0),
+        24: parse_index_ecmwf(_buat_teks_index(24), step_jam=24),
+    }
+
+    def fake_ambil_index(run_date, step_jam, run_cycle="00z", mirror_urutan=MIRROR_RESMI_ECMWF):
+        return "gcp_gcs", "https://storage.googleapis.com/ecmwf-open-data", peta_idx[int(step_jam)], "Mon, 28 Dec 2026 09:34:40 GMT"
+
+    # Buat payload palsu dengan panjang tepat sesuai _length di _buat_teks_index
+    panjang_map = {
+        (0, "vsw_l1"): 1465000,
+        (0, "2t"): 1360000,
+        (24, "vsw_l1"): 1465000,
+        (24, "2t"): 1360000,
+        (24, "mx2t3"): 1310000,
+        (24, "tp"): 1340000,
+    }
+    panggilan_http = []
+    fake_clock = [100.0]
+
+    def fake_http_get(url, byte_range=None, timeout_s=35.0, max_attempts=4, base_delay_s=1.5):
+        assert byte_range is not None
+        length = int(byte_range[1]) - int(byte_range[0]) + 1
+        panggilan_http.append((url, byte_range, length))
+        return (b"X" * length), {}
+
+    def fake_dekode(raw_bytes):
+        arr = np.full((1, 2), 300.15, dtype=np.float32)
+        if len(raw_bytes) == 1465000:
+            arr = np.full((1, 2), 0.35, dtype=np.float32)
+        elif len(raw_bytes) == 1340000:
+            arr = np.full((1, 2), 0.01, dtype=np.float32)
+        pot = {p: arr.copy() for p in ("sumatra", "kalimantan", "papua")}
+        koord = {p: (np.array([0.0], dtype=np.float32), np.array([100.0, 100.1], dtype=np.float32)) for p in ("sumatra", "kalimantan", "papua")}
+        return pot, koord, {"shortName": "mock", "stepRange": "0", "stepType": "instant", "units": "mock"}
+
+    monkeypatch.setattr(mod, "_ambil_index_dan_sumber", fake_ambil_index)
+    monkeypatch.setattr(mod, "_http_get_dengan_retry", fake_http_get)
+    monkeypatch.setattr(mod, "_dekode_pesan_grib2_dan_potong", fake_dekode)
+
+    # Skenario 1: budget habis tepat sesudah 2 pesan (memakai max_workers=1 & monotonic palsu)
+    def fake_http_budget(url, byte_range=None, timeout_s=35.0, max_attempts=4, base_delay_s=1.5):
+        res = fake_http_get(url, byte_range=byte_range, timeout_s=timeout_s, max_attempts=max_attempts, base_delay_s=base_delay_s)
+        if len(panggilan_http) >= 2:
+            fake_clock[0] += 500.0  # melampaui budget -> keluar rapi SEBAGIAN
+        return res
+
+    monkeypatch.setattr(mod, "_http_get_dengan_retry", fake_http_budget)
+    monkeypatch.setattr(mod.time, "monotonic", lambda: fake_clock[0])
+
+    res_seb = unduh_arsip_mentah_run_00z(
+        run_date="2026-12-28",
+        data_dir=tmp_path,
+        steps_wajib=steps_mini,
+        max_workers=1,
+        budget_detik=100.0,
+    )
+    assert res_seb["status"] == "SEBAGIAN"
+    assert res_seb["alasan"] == "ANGGARAN_WAKTU_HABIS"
+    assert res_seb["pesan_selesai_cache"] == 2
+    assert res_seb["pesan_total"] == 6
+
+    arsip_root = tmp_path / "kerawanan" / "arsip_ifs_prospektif"
+    parsial_dir = _jalur_parsial_run(arsip_root, "2026-12-28", "00z")
+    assert parsial_dir.exists()
+    assert (parsial_dir / "index_cache.json").exists()
+    assert not (arsip_root / "celah_run.jsonl").exists()  # budget habis BUKAN celah!
+    assert res_seb["log_path"] and Path(res_seb["log_path"]).exists()
+
+    # Skenario 2: rusak 1 berkas cache (step=0, param=vsw_l1) -> wajib dideteksi KORUP_SHA256 & diunduh ulang;
+    # pesan cache valid lain (step=0, param=2t) wajib HIT tanpa diunduh ulang!
+    g0_vsw, _ = _jalur_cache_pesan(parsial_dir, 0, "vsw_l1")
+    assert g0_vsw.exists()
+    g0_vsw.write_bytes(b"Y" * panjang_map[(0, "vsw_l1")])  # korupsi 100% tanpa ubah ukuran!
+
+    panggilan_http.clear()
+    monkeypatch.setattr(mod, "_http_get_dengan_retry", fake_http_get)
+    # Jangan panggil turunkan_harian penuh karena steps_mini hanya (0, 24)
+    monkeypatch.setattr(
+        mod,
+        "turunkan_harian_dari_potongan_ifs",
+        lambda *_a, **_kw: {
+            h: {
+                "precip_mm": np.zeros((1, 2), dtype=np.float32),
+                "tmax_mx2t3_c": np.full((1, 2), 27.0, dtype=np.float32),
+                "tmax_2t_c": np.full((1, 2), 26.0, dtype=np.float32),
+                "sm_mean_m3m3": np.full((1, 2), 0.35, dtype=np.float32),
+                "cakupan_jam_mx2t3": 24,
+                "mx2t3_cakupan_penuh_24j": True,
+            }
+            for h in range(4)
+        },
+    )
+
+    res_ok = unduh_arsip_mentah_run_00z(
+        run_date="2026-12-28",
+        data_dir=tmp_path,
+        steps_wajib=steps_mini,
+        max_workers=99,  # wajib dijepit <= MAKS_WORKERS_UNDUH (4)
+        budget_detik=1000.0,
+    )
+    assert MAKS_WORKERS_UNDUH == 4
+    assert res_ok["status"] == "BERHASIL"
+    assert res_ok["pesan_cache_hit"] == 1  # step=0, param=2t di-resume!
+    assert res_ok["pesan_diunduh_baru"] == 5  # 1 korup + 4 belum ada
+    assert len(panggilan_http) == 5
+    assert not parsial_dir.exists()  # wajib dibersihkan setelah sukses!
+    assert verifikasi_manifes_sha256(arsip_root / "manifest_sha256.jsonl")["lulus"] == 2
+    assert "KORUP_SHA256" in Path(res_ok["log_path"]).read_text(encoding="utf-8")
+
+
+def test_k3d_kejar_ketinggalan_budget_sebagian_exit_0(tmp_path: Path, monkeypatch):
+    import scripts.kerawanan_k3.arsip_ifs_prospektif as mod
+
+    # 2026-12-25 sudah valid; 2026-12-27 berhenti SEBAGIAN -> 2026-12-26 masuk sisa_tunggakan, exit 0!
+    sub_dir = tmp_path / "kerawanan" / "arsip_ifs_prospektif" / "2026" / "12"
+    sub_dir.mkdir(parents=True)
+    f25 = sub_dir / "ifs_0p1_mentah_20261225_00z.npz"
+    f25.write_bytes(b"valid_25")
+    (sub_dir / "ifs_0p1_mentah_20261225_00z.meta.json").write_text(
+        json.dumps({"sha256_npz": hitung_sha256_berkas(f25)}), encoding="utf-8"
+    )
+
+    def fake_sebagian(**kwargs):
+        return {"status": "SEBAGIAN", "alasan": "ANGGARAN_WAKTU_HABIS"}
+
+    res = jalankan_kejar_ketinggalan(
+        jumlah_hari=3,
+        data_dir=tmp_path,
+        sekarang_utc=datetime(2026, 12, 28, 1, 0, tzinfo=timezone.utc),
+        unduh_fn=fake_sebagian,
+    )
+    assert res["status"] == "SEBAGIAN"
+    assert res["sisa_tunggakan"] == ["2026-12-27", "2026-12-26"]
+    assert res["ringkasan_jumlah"]["sebagian_atau_ditunda"] == 2
+    assert res["ringkasan_jumlah"]["gagal_atau_celah"] == 0
+    assert not (tmp_path / "kerawanan" / "arsip_ifs_prospektif" / "celah_run.jsonl").exists()
+
+    # Pastikan CLI main() mengembalikan exit code 0 untuk status SEBAGIAN
+    monkeypatch.setattr(mod, "jalankan_kejar_ketinggalan", lambda **_kw: {"status": "SEBAGIAN", "sisa_tunggakan": ["2026-12-28"]})
+    rc = arsip_main(["kejar-ketinggalan", "--jumlah-hari", "3", "--data-dir", str(tmp_path)])
+    assert rc == 0
 
 
 def test_amendemen_sekunder_a_sec_003_dan_004_berhash():
