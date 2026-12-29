@@ -2,9 +2,9 @@
   "schema_version": "kerawanan_protokol_v2_indeks",
   "config_version": "2.0.0",
   "status_primer": "TERKUNCI",
-  "status_sekunder": "DRAF_BELUM_TERKUNCI",
+  "status_sekunder": "TERKUNCI",
   "IZINKAN_EVAL_UJI_SATU_KALI": false,
-  "catatan": "Bagian PRIMER telah berstatus TERKUNCI (2026-12-27, persetujuan 'protokol disetujui, kunci') dan TIDAK BOLEH DIUBAH. Bagian SEKUNDER tetap draf yang boleh diamendemen berhash sampai 2027-01-01.",
+  "catatan": "Bagian PRIMER telah berstatus TERKUNCI (2026-12-27, persetujuan 'protokol disetujui, kunci') dan bagian SEKUNDER telah berstatus TERKUNCI / dibekukan (2026-12-29, persetujuan 'sekunder dibekukan'). Keduanya TIDAK BOLEH DIUBAH; perbaikan bug teknis kode operasional dicatat terpisah di docs/CATATAN_KODE_KERAWANAN_PROSPEKTIF.md.",
   "primer": {
     "config_version": "2.0.0",
     "status": "TERKUNCI",
@@ -15,12 +15,17 @@
     "sha256_doc_terkunci": "607e9cb2ea6789a5a3b0f66ee3059abbeeca478af661789a8e649f046c46fcfa"
   },
   "sekunder": {
-    "config_version": "2.0.0-draft.10",
-    "status": "DRAF_BELUM_TERKUNCI",
+    "config_version": "2.0.0",
+    "status": "TERKUNCI",
+    "tanggal_dikunci_utc": "2026-12-29",
+    "persetujuan_pengguna": "sekunder dibekukan",
+    "dibekukan_dari_versi": "2.0.0-draft.10",
     "boleh_diamendemen_sampai": "2027-01-01",
     "config_path": "config/kerawanan_protokol_v2_sekunder.json",
     "doc_path": "docs/protokol_kerawanan_v2_sekunder.md",
-    "sha256_config_draf": "a7863ea720caf35f1a40ee5f95506bfa094c52b498ebace1af240152de01f108",
-    "sha256_doc_draf": "e6bfd36a4c6e44e865f743260a564cdac4e7202c39c0c25e07113c7774bf902f"
+    "sha256_config_terkunci": "2cdbd7038e46d4c57eff2dc419ae9b2f6c304ffea8ade9f97c68a9d07e0701ec",
+    "sha256_doc_terkunci": "1adac31bd9b6d3544ec9f9fa5e2a5bd241ee94247371a2f3cd19233e90d84c4c",
+    "sha256_config_draf_terakhir": "a7863ea720caf35f1a40ee5f95506bfa094c52b498ebace1af240152de01f108",
+    "sha256_doc_draf_terakhir": "e6bfd36a4c6e44e865f743260a564cdac4e7202c39c0c25e07113c7774bf902f"
   }
 }

@@ -429,7 +429,8 @@ def test_amendemen_sekunder_a_sec_003_dan_004_berhash():
     s_cfg_path = REPO_ROOT / "config" / "kerawanan_protokol_v2_sekunder.json"
     s_doc_path = REPO_ROOT / "docs" / "protokol_kerawanan_v2_sekunder.md"
     s_cfg = json.loads(s_cfg_path.read_text(encoding="utf-8"))
-    assert s_cfg["config_version"] == "2.0.0-draft.10"
+    assert s_cfg["config_version"] == "2.0.0"
+    assert s_cfg["status_protokol"] == "TERKUNCI"
     amend_ids = [a["id"] for a in s_cfg["kebijakan_amendemen"]["riwayat_amendemen"]]
     assert all(x in amend_ids for x in ("A-SEC-003", "A-SEC-004", "A-SEC-005", "A-SEC-006", "A-SEC-007"))
     arsip = s_cfg["rantai_operasional_harian_rencana"]["arsip_potongan_mentah_3_kotak_pulau_a_sec_003"]

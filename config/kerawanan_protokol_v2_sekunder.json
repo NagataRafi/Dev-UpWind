@@ -1,11 +1,17 @@
 {
   "schema_version": "kerawanan_protokol_v2_sekunder",
-  "config_version": "2.0.0-draft.10",
+  "config_version": "2.0.0",
   "bagian": "SEKUNDER",
-  "status_protokol": "DRAF_BELUM_TERKUNCI",
+  "kebijakan_perubahan": "TIDAK BOLEH DIUBAH setelah status_protokol diubah menjadi TERKUNCI (dibekukan untuk periode uji prospektif 2027). Perbaikan bug teknis kode dicatat terpisah secara append-only di docs/CATATAN_KODE_KERAWANAN_PROSPEKTIF.md.",
+  "status_protokol": "TERKUNCI",
+  "tanggal_dikunci_utc": "2026-12-29",
+  "persetujuan_pengguna": "sekunder dibekukan",
+  "dibekukan_dari_versi": "2.0.0-draft.10",
+  "sha256_draf_terakhir_sebelum_beku": "a7863ea720caf35f1a40ee5f95506bfa094c52b498ebace1af240152de01f108",
   "kebijakan_amendemen": {
     "boleh_diamendemen_sampai": "2027-01-01",
-    "syarat_amendemen": "Setiap amendemen sebelum 2027-01-01 wajib mencatat alasan tertulis, nomor versi baru, dan hash SHA-256 baru di docs/protokol_kerawanan_v2_sekunder.md serta Changelog.md; mulai 2027-01-01 bagian sekunder dibekukan untuk periode uji prospektif 2027.",
+    "status_pembekuan": "DIBEKUKAN_LEBIH_AWAL_2026-12-29",
+    "syarat_amendemen": "Setiap amendemen sebelum 2027-01-01 wajib mencatat alasan tertulis, nomor versi baru, dan hash SHA-256 baru di docs/protokol_kerawanan_v2_sekunder.md serta Changelog.md; mulai 2027-01-01 bagian sekunder dibekukan untuk periode uji prospektif 2027. Catatan: bagian sekunder telah dibekukan lebih awal pada 2026-12-29 atas persetujuan eksplisit pengguna 'sekunder dibekukan' dan tidak boleh diubah lagi.",
     "riwayat_amendemen": [
       {
         "id": "A-SEC-001",

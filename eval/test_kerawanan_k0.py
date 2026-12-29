@@ -279,6 +279,8 @@ def test_hitung_perbandingan_hujan_dan_lag_mendeteksi_geser_hari():
 
 HASH_PRIMER_JSON_TERKUNCI = "13855eb3cc0799c159200fd3d10c7904d3abde7614241c87df09fb591f60a66f"
 HASH_PRIMER_MD_TERKUNCI = "607e9cb2ea6789a5a3b0f66ee3059abbeeca478af661789a8e649f046c46fcfa"
+HASH_SEKUNDER_JSON_TERKUNCI = "2cdbd7038e46d4c57eff2dc419ae9b2f6c304ffea8ade9f97c68a9d07e0701ec"
+HASH_SEKUNDER_MD_TERKUNCI = "1adac31bd9b6d3544ec9f9fa5e2a5bd241ee94247371a2f3cd19233e90d84c4c"
 
 
 def test_hash_primer_terkunci_tidak_berubah():
@@ -303,6 +305,32 @@ def test_hash_primer_terkunci_tidak_berubah():
     )
 
 
+def test_hash_sekunder_terkunci_tidak_berubah():
+    """
+    Pengaman integritas protokol SEKUNDER v2 (pola sama dengan PRIMER terkunci):
+    wajib GAGAL jika satu byte pun pada config/kerawanan_protokol_v2_sekunder.json atau
+    docs/protokol_kerawanan_v2_sekunder.md diubah setelah dibekukan ('sekunder dibekukan').
+    """
+    s_cfg_path = REPO_ROOT / "config" / "kerawanan_protokol_v2_sekunder.json"
+    s_doc_path = REPO_ROOT / "docs" / "protokol_kerawanan_v2_sekunder.md"
+
+    actual_json_sha = hashlib.sha256(s_cfg_path.read_bytes()).hexdigest()
+    actual_md_sha = hashlib.sha256(s_doc_path.read_bytes()).hexdigest()
+
+    assert actual_json_sha == HASH_SEKUNDER_JSON_TERKUNCI, (
+        "PELANGGARAN INTEGRITAS: config/kerawanan_protokol_v2_sekunder.json berubah setelah TERKUNCI! "
+        f"Diharapkan {HASH_SEKUNDER_JSON_TERKUNCI}, aktual {actual_json_sha}"
+    )
+    assert actual_md_sha == HASH_SEKUNDER_MD_TERKUNCI, (
+        "PELANGGARAN INTEGRITAS: docs/protokol_kerawanan_v2_sekunder.md berubah setelah TERKUNCI! "
+        f"Diharapkan {HASH_SEKUNDER_MD_TERKUNCI}, aktual {actual_md_sha}"
+    )
+    s_cfg = json.loads(s_cfg_path.read_text(encoding="utf-8"))
+    assert s_cfg["status_protokol"] == "TERKUNCI"
+    assert s_cfg["config_version"] == "2.0.0"
+    assert s_cfg["persetujuan_pengguna"] == "sekunder dibekukan"
+
+
 def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     idx_path = REPO_ROOT / "config" / "kerawanan_protokol_v2.json"
     p_cfg_path = REPO_ROOT / "config" / "kerawanan_protokol_v2_primer.json"
@@ -318,11 +346,11 @@ def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     s_cfg = json.loads(s_cfg_path.read_text(encoding="utf-8"))
     idx = json.loads(idx_path.read_text(encoding="utf-8"))
 
-    # PRIMER sudah TERKUNCI, SEKUNDER tetap DRAF sampai 2027-01-01, gerbang uji tetap false
+    # PRIMER dan SEKUNDER keduanya sudah TERKUNCI (dibekukan), gerbang uji tetap false
     assert p_cfg["status_protokol"] == "TERKUNCI"
     assert p_cfg["IZINKAN_EVAL_UJI_SATU_KALI"] is False
     assert idx["IZINKAN_EVAL_UJI_SATU_KALI"] is False
-    assert s_cfg["status_protokol"] == "DRAF_BELUM_TERKUNCI"
+    assert s_cfg["status_protokol"] == "TERKUNCI"
     assert s_cfg["kebijakan_amendemen"]["boleh_diamendemen_sampai"] == "2027-01-01"
 
     # Aturan primer inti (versi final 2.0.0, Opsi Cadangan K1e, Opsi 1 K2, batas waktu SP 2027-03-31, 11.484 sel)
@@ -347,8 +375,8 @@ def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     assert p_cfg["skala_komponen_fisik"]["komponen"]["riwayat_hotspot"]["skala_v2_deg"] == 0.7
     assert sum(w["sel_darat"] for w in p_cfg["grid"]["wilayah"].values()) == p_cfg["grid"]["total_sel_darat"] == 11484
 
-    # Verifikasi temuan IFS historis dan amendemen A-SEC-001..A-SEC-007 di sekunder
-    assert s_cfg["config_version"] == "2.0.0-draft.10"
+    # Verifikasi temuan IFS historis dan amendemen A-SEC-001..A-SEC-007 di sekunder (telah dibekukan 2.0.0)
+    assert s_cfg["config_version"] == "2.0.0"
     ecmwf = s_cfg["verifikasi_sumber_ifs_historis"]["ecmwf_open_data_0_1_deg"]
     assert ecmwf["mencakup_2022_2025"] is False
     assert ecmwf["verifikasi_swvl1_di_stream_sfc"]["tersedia"] is True
@@ -371,15 +399,17 @@ def test_protokol_v2_terpisah_primer_dan_sekunder_serta_hash_cocok():
     s_doc_sha = hashlib.sha256(s_doc_path.read_bytes()).hexdigest()
     assert p_sha == HASH_PRIMER_JSON_TERKUNCI
     assert p_doc_sha == HASH_PRIMER_MD_TERKUNCI
+    assert s_sha == HASH_SEKUNDER_JSON_TERKUNCI
+    assert s_doc_sha == HASH_SEKUNDER_MD_TERKUNCI
     assert p_sha != s_sha
     assert p_sha in p_doc_path.read_text(encoding="utf-8")
     assert s_sha in s_doc_path.read_text(encoding="utf-8")
     assert idx["primer"]["status"] == "TERKUNCI"
     assert idx["primer"]["sha256_config_terkunci"] == p_sha
     assert idx["primer"]["sha256_doc_terkunci"] == p_doc_sha
-    assert idx["sekunder"]["status"] == "DRAF_BELUM_TERKUNCI"
-    assert idx["sekunder"]["sha256_config_draf"] == s_sha
-    assert idx["sekunder"]["sha256_doc_draf"] == s_doc_sha
+    assert idx["sekunder"]["status"] == "TERKUNCI"
+    assert idx["sekunder"]["sha256_config_terkunci"] == s_sha
+    assert idx["sekunder"]["sha256_doc_terkunci"] == s_doc_sha
     idx_md_txt = idx_doc_path.read_text(encoding="utf-8")
     assert p_sha in idx_md_txt and p_doc_sha in idx_md_txt
     assert s_sha in idx_md_txt and s_doc_sha in idx_md_txt
