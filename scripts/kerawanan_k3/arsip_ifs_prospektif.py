@@ -9,9 +9,12 @@ per-step & per-parameter disimpan terkompresi (.npz + .meta.json) beserta checks
 TANPA backfill dari hari/sumber lain).
 
 Sumber resmi identik byte-per-byte:
-- Primer : AWS Open Data s3://ecmwf-forecasts (https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com)
-- Fallback mirror resmi: ECMWF Open Data Portal (https://data.ecmwf.int/forecasts)
-  (hanya dipakai bila AWS S3 mengembalikan HTTP 503 SlowDown/galat jaringan; BUKAN model lain).
+- Primer : Google Cloud Storage Open Data (https://storage.googleapis.com/ecmwf-open-data)
+- Mirror resmi identik byte-per-byte:
+  - ECMWF Open Data Portal (https://data.ecmwf.int/forecasts)
+  - AWS Open Data s3://ecmwf-forecasts (https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com)
+  - AWS CloudFront mirror (https://d2zvc0wgha4k2l.cloudfront.net)
+  (hanya dipakai bila mirror sebelumnya mengembalikan galat jaringan/HTTP 503/404; BUKAN model lain).
 """
 
 from __future__ import annotations
@@ -20,10 +23,13 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -66,31 +72,59 @@ STEPS_WAJIB_00Z: Tuple[int, ...] = tuple(range(0, 97, 3))
 # 4 parameter target di stream -sfc: vsw level 1 (sol), 2t (sfc), mx2t3 (sfc), tp (sfc)
 PARAM_KUNCI_URUTAN: Tuple[str, ...] = ("vsw_l1", "2t", "mx2t3", "tp")
 
+# Urutan mirror resmi identik byte-per-byte (K3d-ARSIP):
+# gcp_gcs di urutan pertama karena bebas throttling HTTP 503 & menyimpan tanggal catch-up lama;
+# diikuti ecmwf_portal, aws_s3, dan aws_cloudfront sebagai fallback resmi yang sama.
 MIRROR_RESMI_ECMWF: Tuple[Tuple[str, str], ...] = (
+    ("gcp_gcs", "https://storage.googleapis.com/ecmwf-open-data"),
+    ("ecmwf_portal", "https://data.ecmwf.int/forecasts"),
     ("aws_s3", "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"),
     ("aws_cloudfront", "https://d2zvc0wgha4k2l.cloudfront.net"),
-    ("ecmwf_portal", "https://data.ecmwf.int/forecasts"),
 )
 
-# Mirror resmi identik dengan Google Cloud di urutan pertama untuk catch-up tanggal lama
-# (bebas throttling HTTP 503 SlowDown pada tanggal >3 hari sebagaimana terverifikasi di Tahap 2 K3b).
-MIRROR_RESMI_DENGAN_GCS: Tuple[Tuple[str, str], ...] = (
-    ("gcp_gcs", "https://storage.googleapis.com/ecmwf-open-data"),
-    ("aws_s3", "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"),
-    ("aws_cloudfront", "https://d2zvc0wgha4k2l.cloudfront.net"),
-    ("ecmwf_portal", "https://data.ecmwf.int/forecasts"),
-)
+# Alias kompatibilitas ke urutan mirror resmi yang sudah mengutamakan gcp_gcs.
+MIRROR_RESMI_DENGAN_GCS: Tuple[Tuple[str, str], ...] = MIRROR_RESMI_ECMWF
 
 STEPS_H0_RIWAYAT: Tuple[int, ...] = (0, 3, 6, 9, 12, 15, 18, 21, 24)
 DEFAULT_SUBDIR_RIWAYAT_H0 = Path("kerawanan") / "arsip_ifs_riwayat_h0"
 
-USER_AGENT = "Upwind-K3a-ArsipIFS/1.2 (non-commercial research; CC-BY-4.0)"
+USER_AGENT = "Upwind-K3d-ArsipIFS/1.3 (non-commercial research; CC-BY-4.0)"
 DEFAULT_RUN_CYCLE = "00z"
 DEFAULT_SUBDIR_ARSIP = Path("kerawanan") / "arsip_ifs_prospektif"
+DEFAULT_SUBDIR_LOG = "log_arsip"
+DEFAULT_SUBDIR_PARSIAL = ".parsial"
 MAKS_HARI_CATCHUP = 10
 DEFAULT_HARI_CATCHUP = 7
+MAKS_WORKERS_UNDUH = 4
+DEFAULT_WORKERS_UNDUH = 4
+DEFAULT_BUDGET_DETIK = 9000.0  # 2 jam 30 mnt (jauh di bawah TimeoutStartSec=10800 = 3 jam)
+MARGIN_STOP_BUDGET_DETIK = 15.0
 JAM_RILIS_00Z_UTC_MENIT = 9 * 60 + 45  # 09:45 UTC (buffer 11 mnt setelah rilis teramati 09:34 UTC)
 AMBANG_TERLAMBAT_JAM = 6.0  # > 6 jam setelah waktu rilis teramati -> diambil_terlambat = True
+
+
+class LoggerArsip:
+    """Logger aplikasi berstempel waktu per tahap/langkah ke `log_arsip/` (flush tiap baris + stdout)."""
+
+    def __init__(self, log_dir: Optional[Path] = None, aktif: bool = True) -> None:
+        self._lock = threading.Lock()
+        self.aktif = bool(aktif and log_dir is not None)
+        self.log_path: Optional[Path] = None
+        if self.aktif and log_dir is not None:
+            log_dir.mkdir(parents=True, exist_ok=True)
+            tgl_utc = datetime.now(timezone.utc).date().isoformat()
+            self.log_path = log_dir / f"arsip_ifs_{tgl_utc}.log"
+
+    def tulis(self, tahap: str, pesan: str, run_date: Optional[str] = None) -> None:
+        ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+        tag_run = f" [run={run_date}]" if run_date else ""
+        baris = f"[{ts}] [{tahap}]{tag_run} {pesan}"
+        with self._lock:
+            print(baris, flush=True)
+            if self.aktif and self.log_path is not None:
+                with self.log_path.open("a", encoding="utf-8") as f:
+                    f.write(baris + "\n")
+                    f.flush()
 
 
 def hitung_sha256_berkas(path: Path) -> str:
@@ -410,7 +444,12 @@ def daftar_tanggal_catchup(
 ) -> List[str]:
     """
     Menghasilkan daftar N tanggal run `00z` terakhir (N dibatasi 1..MAKS_HARI_CATCHUP=10),
-    terurut dari terlama ke terbaru agar run yang paling dekat kedaluwarsa diselamatkan lebih dulu.
+    terurut dari TERBARU ke TERLAMA (`t, t-1, t-2, ...`).
+    Alasan operasional (K3d-ARSIP):
+    - Run hari ini (`t`) wajib tersedia lebih dulu untuk skoring 0..96h hari ini.
+    - Jendela riwayat cuaca 13 hari skoring `[t-13..t-1]` paling bergantung pada tanggal terbaru
+      (`t-1, t-2, ...`); mengutamakan terbaru mencegah tanggal lama yang bermasalah (503/404)
+      menghabiskan anggaran waktu sebelum `t` dan tunggakan terdekat berhasil diamankan.
     Hari ini UTC hanya disertakan jika `sekarang_utc >= 09:45 UTC` (atau `sertakan_hari_ini_paksa=True`)
     agar tidak mencatat celah palsu sebelum run 00z hari ini dirilis (~09:34 UTC).
     """
@@ -420,7 +459,7 @@ def daftar_tanggal_catchup(
     now_u = sekarang_utc.astimezone(timezone.utc)
     menit_hari = now_u.hour * 60 + now_u.minute
     tgl_terbaru = now_u.date() if (sertakan_hari_ini_paksa or menit_hari >= JAM_RILIS_00Z_UTC_MENIT) else (now_u.date() - timedelta(days=1))
-    return [(tgl_terbaru - timedelta(days=offset)).isoformat() for offset in range(n - 1, -1, -1)]
+    return [(tgl_terbaru - timedelta(days=offset)).isoformat() for offset in range(n)]
 
 
 def _dekode_pesan_grib2_dan_potong(
@@ -479,6 +518,197 @@ def _fsync_dir(dir_path: Path) -> None:
             os.close(dfd)
     except OSError:
         pass
+
+
+def _tulis_bytes_atomik(target_path: Path, data: bytes) -> None:
+    """Menulis berkas biner sementara secara atomik (berkas sementara + flush + fsync + os.replace)."""
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target_path.with_name(target_path.name + ".tmp")
+    with tmp_path.open("wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, target_path)
+    _fsync_dir(target_path.parent)
+
+
+def _jalur_parsial_run(arsip_root: Path, run_date: str, run_cycle: str) -> Path:
+    yyyymmdd = run_date.replace("-", "")
+    return arsip_root / DEFAULT_SUBDIR_PARSIAL / f"{yyyymmdd}_{run_cycle}"
+
+
+def _jalur_cache_pesan(parsial_dir: Path, step_jam: int, param_kunci: str) -> Tuple[Path, Path]:
+    stem = f"msg_{int(step_jam):03d}_{param_kunci}"
+    return parsial_dir / f"{stem}.grib2", parsial_dir / f"{stem}.json"
+
+
+def _muat_cache_index_parsial(
+    parsial_dir: Path,
+) -> Dict[int, Tuple[str, str, Dict[str, Dict[str, Any]], Optional[str]]]:
+    idx_path = parsial_dir / "index_cache.json"
+    if not idx_path.exists():
+        return {}
+    try:
+        raw = json.loads(idx_path.read_text(encoding="utf-8"))
+        out: Dict[int, Tuple[str, str, Dict[str, Dict[str, Any]], Optional[str]]] = {}
+        for k, v in raw.items():
+            out[int(k)] = (str(v["mirror_name"]), str(v["base_url"]), dict(v["parsed"]), v.get("last_modified"))
+        return out
+    except Exception:
+        return {}
+
+
+def _simpan_cache_index_parsial(
+    parsial_dir: Path,
+    index_per_step: Mapping[int, Tuple[str, str, Dict[str, Dict[str, Any]], Optional[str]]],
+) -> None:
+    payload = {
+        str(int(st)): {
+            "mirror_name": m_name,
+            "base_url": base_url,
+            "parsed": parsed,
+            "last_modified": lm,
+        }
+        for st, (m_name, base_url, parsed, lm) in index_per_step.items()
+    }
+    _tulis_teks_atomik(parsial_dir / "index_cache.json", json.dumps(payload, ensure_ascii=False))
+
+
+def _cek_pesan_parsial_valid(
+    parsial_dir: Path,
+    step_jam: int,
+    param_kunci: str,
+    expected_offset: int,
+    expected_length: int,
+) -> Tuple[Optional[Dict[str, Any]], str]:
+    """
+    Memvalidasi cache pesan parsial (`.grib2` + `.json`) terhadap offset, panjang byte, dan SHA-256.
+    Mengembalikan `(meta_dict, status_cache)` dengan `status_cache` in
+    `{"HIT", "MISS", "KORUP_META", "BEDA_INDEX", "KORUP_UKURAN", "KORUP_SHA256"}`.
+    """
+    grib_p, meta_p = _jalur_cache_pesan(parsial_dir, step_jam, param_kunci)
+    if not (grib_p.exists() and meta_p.exists()):
+        return None, "MISS"
+    try:
+        meta = json.loads(meta_p.read_text(encoding="utf-8"))
+    except Exception:
+        return None, "KORUP_META"
+    if int(meta.get("offset", -1)) != int(expected_offset) or int(meta.get("length", -1)) != int(expected_length):
+        return None, "BEDA_INDEX"
+    if int(grib_p.stat().st_size) != int(expected_length):
+        return None, "KORUP_UKURAN"
+    sha_exp = str(meta.get("sha256", ""))
+    sha_act = hitung_sha256_berkas(grib_p)
+    if len(sha_exp) != 64 or sha_act != sha_exp:
+        return None, "KORUP_SHA256"
+    return {**meta, "grib_path": str(grib_p)}, "HIT"
+
+
+def _simpan_pesan_parsial(
+    parsial_dir: Path,
+    step_jam: int,
+    param_kunci: str,
+    raw_bytes: bytes,
+    offset: int,
+    length: int,
+    url: str,
+    mirror: str,
+) -> Dict[str, Any]:
+    grib_p, meta_p = _jalur_cache_pesan(parsial_dir, step_jam, param_kunci)
+    _tulis_bytes_atomik(grib_p, raw_bytes)
+    sha = hitung_sha256_berkas(grib_p)
+    meta = {
+        "step": int(step_jam),
+        "param_kunci": param_kunci,
+        "offset": int(offset),
+        "length": int(length),
+        "sha256": sha,
+        "url": url,
+        "mirror": mirror,
+    }
+    _tulis_teks_atomik(meta_p, json.dumps(meta, ensure_ascii=False))
+    return {**meta, "grib_path": str(grib_p)}
+
+
+def _sisa_budget_detik(deadline_monotonic: Optional[float]) -> Optional[float]:
+    if deadline_monotonic is None:
+        return None
+    return float(deadline_monotonic) - time.monotonic()
+
+
+def _unduh_satu_pesan_range(
+    parsial_dir: Path,
+    run_date: str,
+    run_cycle: str,
+    step_jam: int,
+    param_kunci: str,
+    m_name: str,
+    base_url: str,
+    offset: int,
+    length: int,
+    mirror_urutan: Sequence[Tuple[str, str]],
+    deadline_monotonic: Optional[float],
+    cancel_event: threading.Event,
+    logger: Optional[LoggerArsip],
+) -> Dict[str, Any]:
+    """Mengambil 1 pesan GRIB2 via HTTP Range (resume dari `.parsial/` bila valid & cocok SHA-256)."""
+    if cancel_event.is_set():
+        return {"budget_habis": True, "step": int(step_jam), "param_kunci": param_kunci}
+
+    meta_hit, st_cache = _cek_pesan_parsial_valid(parsial_dir, step_jam, param_kunci, offset, length)
+    if meta_hit is not None:
+        if logger is not None:
+            logger.tulis("PESAN_CACHE", f"step={step_jam:02d}h param={param_kunci} HIT ({length} B, sha256={meta_hit['sha256'][:12]}...)", run_date=run_date)
+        return {"budget_habis": False, "cache_hit": True, "status_cache": st_cache, "meta": meta_hit, "durasi_s": 0.0}
+
+    if st_cache != "MISS" and logger is not None:
+        logger.tulis("PESAN_ULANG", f"step={step_jam:02d}h param={param_kunci} cache tidak valid ({st_cache}) -> unduh ulang", run_date=run_date)
+
+    sisa = _sisa_budget_detik(deadline_monotonic)
+    if sisa is not None and sisa <= MARGIN_STOP_BUDGET_DETIK:
+        cancel_event.set()
+        return {"budget_habis": True, "step": int(step_jam), "param_kunci": param_kunci}
+
+    t_m = time.perf_counter()
+    b_start, b_end = int(offset), int(offset) + int(length) - 1
+    kandidat_mirror = [(m_name, base_url)] + [x for x in mirror_urutan if x[0] != m_name]
+    err_list: List[str] = []
+    for try_m, try_base in kandidat_mirror:
+        if cancel_event.is_set():
+            return {"budget_habis": True, "step": int(step_jam), "param_kunci": param_kunci}
+        sisa_m = _sisa_budget_detik(deadline_monotonic)
+        if sisa_m is not None and sisa_m <= MARGIN_STOP_BUDGET_DETIK:
+            cancel_event.set()
+            return {"budget_habis": True, "step": int(step_jam), "param_kunci": param_kunci}
+        try_url = bangun_url_ecmwf_0p1_sfc(try_base, run_date, int(step_jam), "grib2", run_cycle=run_cycle)
+        try:
+            raw_msg, _hdr = _http_get_dengan_retry(
+                try_url, byte_range=(b_start, b_end), timeout_s=35.0, max_attempts=2, base_delay_s=0.5
+            )
+            meta_saved = _simpan_pesan_parsial(
+                parsial_dir=parsial_dir,
+                step_jam=step_jam,
+                param_kunci=param_kunci,
+                raw_bytes=raw_msg,
+                offset=offset,
+                length=length,
+                url=try_url,
+                mirror=try_m,
+            )
+            dur_m = round(time.perf_counter() - t_m, 2)
+            if logger is not None:
+                logger.tulis(
+                    "PESAN_OK",
+                    f"step={step_jam:02d}h param={param_kunci} mirror={try_m} {length} B {dur_m:.2f} dtk sha256={meta_saved['sha256'][:12]}...",
+                    run_date=run_date,
+                )
+            return {"budget_habis": False, "cache_hit": False, "status_cache": st_cache, "meta": meta_saved, "durasi_s": dur_m}
+        except Exception as exc:
+            err_list.append(f"{try_m}:{type(exc).__name__}:{exc}")
+            if logger is not None:
+                logger.tulis("PESAN_RETRY", f"step={step_jam:02d}h param={param_kunci} mirror={try_m} gagal: {exc}", run_date=run_date)
+
+    raise RuntimeError(f"Gagal unduh HTTP Range step={step_jam}h param={param_kunci} -> {'; '.join(err_list)}")
 
 
 def _tulis_npz_atomik(target_path: Path, arrays: Mapping[str, np.ndarray]) -> None:
@@ -643,11 +873,19 @@ def unduh_arsip_mentah_run_00z(
     max_retries: int = 3,
     retry_delay_s: float = 30.0,
     steps_wajib: Sequence[int] = STEPS_WAJIB_00Z,
+    max_workers: int = DEFAULT_WORKERS_UNDUH,
+    budget_detik: Optional[float] = DEFAULT_BUDGET_DETIK,
+    mirror_urutan: Sequence[Tuple[str, str]] = MIRROR_RESMI_ECMWF,
+    logger: Optional[LoggerArsip] = None,
 ) -> Dict[str, Any]:
     """
     Mengunduh potongan MENTAH 3 pulau dari ECMWF Open Data 0,1 deg (`-sfc`, run `00z`) via HTTP Range
     untuk seluruh `steps_wajib` (default 0..96h per 3 jam = 33 step).
-    - `dry_run=True`: cek seluruh `.index`, hitung total byte Range, tidak menulis arsip/manifes/celah.
+    - `dry_run=True`: cek seluruh `.index`, hitung total byte Range, tidak menulis arsip/parsial/manifes/celah.
+    - Unduhan paralel terbatas (`max_workers`, dijepit 1..4) dengan cache parsial resumable ber-SHA-256
+      di `.parsial/<YYYYMMDD>_<run_cycle>/`, yang dihapus hanya sesudah `.npz` + `.meta.json` + manifes sukses.
+    - Dekode GRIB2 (`eccodes`) tetap satu-utas berurutan agar aman secara thread-safety.
+    - Jika `budget_detik` habis sebelum selesai, keluar rapi dengan status `SEBAGIAN` (tidak mencatat celah palsu).
     - Idempoten: jika `.npz` + `.meta.json` sudah ada & cocok SHA-256, kembalikan tanpa unduh ulang.
     - Kegagalan persisten dicatat di `celah_run.jsonl` (append-only, TANPA backfill).
     """
@@ -657,11 +895,16 @@ def unduh_arsip_mentah_run_00z(
     npz_path, meta_path = _jalur_arsip_run(arsip_root, run_date, run_cycle)
     manifes_path = arsip_root / "manifest_sha256.jsonl"
     celah_path = arsip_root / "celah_run.jsonl"
+    parsial_dir = _jalur_parsial_run(arsip_root, run_date, run_cycle)
+    eff_workers = max(1, min(MAKS_WORKERS_UNDUH, int(max_workers)))
+    deadline_monotonic = (time.monotonic() + float(budget_detik)) if budget_detik is not None else None
+    log = logger if logger is not None else LoggerArsip(log_dir=arsip_root / DEFAULT_SUBDIR_LOG, aktif=not dry_run)
 
     # Cek idempoten bila bukan dry-run
     if not dry_run and npz_path.exists() and meta_path.exists():
         meta_lama = json.loads(meta_path.read_text(encoding="utf-8"))
         if hitung_sha256_berkas(npz_path) == meta_lama.get("sha256_npz"):
+            log.tulis("SKIP_VALID", f"arsip sudah ada & lolos SHA-256 ({npz_path.name})", run_date=run_date)
             return {
                 "status": "SUDAH_ADA_TERVERIFIKASI",
                 "run_date": run_date,
@@ -671,28 +914,81 @@ def unduh_arsip_mentah_run_00z(
                 "size_bytes_npz": npz_path.stat().st_size,
             }
 
+    log.tulis(
+        "MULAI_RUN",
+        f"cycle={run_cycle} dry_run={dry_run} workers={eff_workers} budget_s={budget_detik} mirror={[m[0] for m in mirror_urutan]}",
+        run_date=run_date,
+    )
+
     last_error = ""
     sumber_terpakai: set[str] = set()
 
     for percobaan in range(1, max(1, int(max_retries)) + 1):
+        sisa_awal = _sisa_budget_detik(deadline_monotonic)
+        if not dry_run and sisa_awal is not None and sisa_awal <= MARGIN_STOP_BUDGET_DETIK:
+            dur = round(time.perf_counter() - t0, 2)
+            log.tulis("BUDGET_HABIS", f"anggaran waktu habis sebelum percobaan {percobaan}; cache parsial dipertahankan", run_date=run_date)
+            return {
+                "status": "SEBAGIAN",
+                "run_date": run_date,
+                "run_cycle": run_cycle,
+                "alasan": "ANGGARAN_WAKTU_HABIS",
+                "parsial_dir": str(parsial_dir),
+                "durasi_detik": dur,
+                "log_path": str(log.log_path) if log.log_path else None,
+            }
+
         try:
             total_range_bytes = 0
             total_msgs = 0
-            index_per_step: Dict[int, Tuple[str, str, Dict[str, Dict[str, Any]], Optional[str]]] = {}
+            index_per_step: Dict[int, Tuple[str, str, Dict[str, Dict[str, Any]], Optional[str]]] = (
+                {} if dry_run else _muat_cache_index_parsial(parsial_dir)
+            )
             last_mods: List[str] = []
+            idx_baru = False
 
+            log.tulis("TAHAP_INDEX", f"percobaan={percobaan}/{max_retries} cek {len(steps_wajib)} .index (cache_awal={len(index_per_step)})", run_date=run_date)
             for st in steps_wajib:
-                m_name, base_url, parsed, lm = _ambil_index_dan_sumber(run_date, int(st), run_cycle=run_cycle)
+                st_i = int(st)
+                if st_i in index_per_step:
+                    m_name, base_url, parsed, lm = index_per_step[st_i]
+                else:
+                    sisa_idx = _sisa_budget_detik(deadline_monotonic)
+                    if not dry_run and sisa_idx is not None and sisa_idx <= MARGIN_STOP_BUDGET_DETIK:
+                        if idx_baru:
+                            _simpan_cache_index_parsial(parsial_dir, index_per_step)
+                        dur = round(time.perf_counter() - t0, 2)
+                        log.tulis("BUDGET_HABIS", f"anggaran waktu habis saat ambil .index step={st_i}h", run_date=run_date)
+                        return {
+                            "status": "SEBAGIAN",
+                            "run_date": run_date,
+                            "run_cycle": run_cycle,
+                            "alasan": "ANGGARAN_WAKTU_HABIS",
+                            "parsial_dir": str(parsial_dir),
+                            "index_selesai": len(index_per_step),
+                            "index_total": len(steps_wajib),
+                            "durasi_detik": dur,
+                            "log_path": str(log.log_path) if log.log_path else None,
+                        }
+                    m_name, base_url, parsed, lm = _ambil_index_dan_sumber(
+                        run_date, st_i, run_cycle=run_cycle, mirror_urutan=mirror_urutan
+                    )
+                    index_per_step[st_i] = (m_name, base_url, parsed, lm)
+                    idx_baru = True
+                    log.tulis("INDEX_OK", f"step={st_i:02d}h mirror={m_name} params={list(parsed.keys())}", run_date=run_date)
                 sumber_terpakai.add(m_name)
                 if lm:
                     last_mods.append(lm)
-                index_per_step[int(st)] = (m_name, base_url, parsed, lm)
                 for p_info in parsed.values():
                     total_range_bytes += int(p_info["_length"])
                     total_msgs += 1
 
+            if not dry_run and idx_baru:
+                _simpan_cache_index_parsial(parsial_dir, index_per_step)
+
             if dry_run:
                 dur = round(time.perf_counter() - t0, 2)
+                log.tulis("DRY_RUN_SIAP", f"{len(steps_wajib)} step, {total_msgs} pesan, {round(total_range_bytes/(1024*1024), 2)} MiB, {dur} dtk", run_date=run_date)
                 return {
                     "status": "DRY_RUN_SIAP",
                     "run_date": run_date,
@@ -706,63 +1002,131 @@ def unduh_arsip_mentah_run_00z(
                     "durasi_detik": dur,
                 }
 
-            # Eksekusi nyata: unduh tiap pesan HTTP Range, dekode langsung di memori, potong ke 3 kotak pulau
+            # Siapkan daftar tugas pesan (urut step, param)
+            daftar_tugas: List[Tuple[int, int, str, str, str, int, int]] = []
+            for si, st in enumerate(steps_wajib):
+                st_i = int(st)
+                m_name, base_url, parsed, _lm = index_per_step[st_i]
+                for pk in PARAM_KUNCI_URUTAN:
+                    if pk not in parsed:
+                        continue
+                    rec = parsed[pk]
+                    daftar_tugas.append((si, st_i, pk, m_name, base_url, int(rec["_offset"]), int(rec["_length"])))
+
+            # Eksekusi paralel terbatas (maks 4 koneksi) ke cache .parsial/
+            log.tulis(
+                "TAHAP_UNDUH",
+                f"{len(daftar_tugas)} pesan ({round(total_range_bytes/(1024*1024), 2)} MiB), workers={eff_workers}",
+                run_date=run_date,
+            )
+            cancel_event = threading.Event()
+            hasil_pesan: Dict[Tuple[int, str], Dict[str, Any]] = {}
+            n_cache_hit = 0
+            n_unduh_baru = 0
+            budget_habis = False
+
+            with ThreadPoolExecutor(max_workers=eff_workers) as pool:
+                fut_map = {}
+                for si, st_i, pk, m_name, base_url, off, length in daftar_tugas:
+                    sisa_sub = _sisa_budget_detik(deadline_monotonic)
+                    if sisa_sub is not None and sisa_sub <= MARGIN_STOP_BUDGET_DETIK:
+                        budget_habis = True
+                        cancel_event.set()
+                        break
+                    fut = pool.submit(
+                        _unduh_satu_pesan_range,
+                        parsial_dir,
+                        run_date,
+                        run_cycle,
+                        st_i,
+                        pk,
+                        m_name,
+                        base_url,
+                        off,
+                        length,
+                        mirror_urutan,
+                        deadline_monotonic,
+                        cancel_event,
+                        log,
+                    )
+                    fut_map[fut] = (si, st_i, pk)
+
+                for fut in as_completed(fut_map):
+                    res_p = fut.result()
+                    if res_p.get("budget_habis"):
+                        budget_habis = True
+                        cancel_event.set()
+                        continue
+                    meta_p = res_p["meta"]
+                    hasil_pesan[(int(meta_p["step"]), str(meta_p["param_kunci"]))] = meta_p
+                    sumber_terpakai.add(str(meta_p["mirror"]))
+                    if res_p.get("cache_hit"):
+                        n_cache_hit += 1
+                    else:
+                        n_unduh_baru += 1
+
+            if budget_habis or len(hasil_pesan) < len(daftar_tugas):
+                dur = round(time.perf_counter() - t0, 2)
+                log.tulis(
+                    "BUDGET_HABIS",
+                    f"status=SEBAGIAN selesai={len(hasil_pesan)}/{len(daftar_tugas)} (cache_hit={n_cache_hit}, baru={n_unduh_baru}) dur={dur} dtk; .parsial dipertahankan",
+                    run_date=run_date,
+                )
+                return {
+                    "status": "SEBAGIAN",
+                    "run_date": run_date,
+                    "run_cycle": run_cycle,
+                    "alasan": "ANGGARAN_WAKTU_HABIS",
+                    "pesan_selesai_cache": len(hasil_pesan),
+                    "pesan_total": len(daftar_tugas),
+                    "pesan_cache_hit": n_cache_hit,
+                    "pesan_diunduh_baru": n_unduh_baru,
+                    "parsial_dir": str(parsial_dir),
+                    "durasi_detik": dur,
+                    "log_path": str(log.log_path) if log.log_path else None,
+                }
+
+            # Dekode GRIB2 berurutan (single-threaded demi keamanan eccodes C) dari cache .parsial/
+            log.tulis(
+                "TAHAP_DEKODE",
+                f"semua {len(daftar_tugas)} pesan siap (cache_hit={n_cache_hit}, baru={n_unduh_baru}); mulai dekode & potong 3 pulau",
+                run_date=run_date,
+            )
             n_steps = len(steps_wajib)
             arrays_simpan: Dict[str, np.ndarray] = {"steps_jam": np.array(steps_wajib, dtype=np.int16)}
             koord_simpan: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
             jejak_pesan: List[Dict[str, Any]] = []
             meta_grib_contoh: Dict[str, Any] = {}
 
-            for si, st in enumerate(steps_wajib):
-                m_name, base_url, parsed, _lm = index_per_step[int(st)]
-                grib_url_primary = bangun_url_ecmwf_0p1_sfc(base_url, run_date, int(st), "grib2", run_cycle=run_cycle)
+            for si, st_i, pk, _m_name, _base_url, off, length in daftar_tugas:
+                meta_p = hasil_pesan[(st_i, pk)]
+                grib_p = Path(meta_p["grib_path"])
+                raw_msg = grib_p.read_bytes()
+                if hitung_sha256_berkas(grib_p) != meta_p["sha256"]:
+                    raise RuntimeError(f"SHA-256 cache parsial berubah sebelum dekode: {grib_p.name}")
 
-                for pk in PARAM_KUNCI_URUTAN:
-                    if pk not in parsed:
-                        continue
-                    rec = parsed[pk]
-                    off, length = int(rec["_offset"]), int(rec["_length"])
-                    b_start, b_end = off, off + length - 1
+                potongan_p, koord_p, meta_msg = _dekode_pesan_grib2_dan_potong(raw_msg)
+                if pk not in meta_grib_contoh:
+                    meta_grib_contoh[pk] = meta_msg
 
-                    # Coba mirror utama untuk step ini; jika gagal, coba mirror resmi lainnya
-                    raw_msg: Optional[bytes] = None
-                    url_sukses = grib_url_primary
-                    for try_m, try_base in [(m_name, base_url)] + [x for x in MIRROR_RESMI_ECMWF if x[0] != m_name]:
-                        try_url = bangun_url_ecmwf_0p1_sfc(try_base, run_date, int(st), "grib2", run_cycle=run_cycle)
-                        try:
-                            raw_msg, _hdr = _http_get_dengan_retry(
-                                try_url, byte_range=(b_start, b_end), max_attempts=2, base_delay_s=0.5
-                            )
-                            url_sukses = try_url
-                            sumber_terpakai.add(try_m)
-                            break
-                        except Exception:
-                            continue
-                    if raw_msg is None:
-                        raise RuntimeError(f"Gagal unduh HTTP Range step={st}h param={pk}")
+                for p_name in PULAU_URUTAN:
+                    arr_key = f"{p_name}_{pk}"
+                    if arr_key not in arrays_simpan:
+                        ny, nx = potongan_p[p_name].shape
+                        arrays_simpan[arr_key] = np.full((n_steps, ny, nx), np.nan, dtype=np.float32)
+                    arrays_simpan[arr_key][si] = potongan_p[p_name]
+                    if p_name not in koord_simpan:
+                        koord_simpan[p_name] = koord_p[p_name]
 
-                    potongan_p, koord_p, meta_msg = _dekode_pesan_grib2_dan_potong(raw_msg)
-                    if pk not in meta_grib_contoh:
-                        meta_grib_contoh[pk] = meta_msg
-
-                    for p_name in PULAU_URUTAN:
-                        arr_key = f"{p_name}_{pk}"
-                        if arr_key not in arrays_simpan:
-                            ny, nx = potongan_p[p_name].shape
-                            arrays_simpan[arr_key] = np.full((n_steps, ny, nx), np.nan, dtype=np.float32)
-                        arrays_simpan[arr_key][si] = potongan_p[p_name]
-                        if p_name not in koord_simpan:
-                            koord_simpan[p_name] = koord_p[p_name]
-
-                    jejak_pesan.append(
-                        {
-                            "step": int(st),
-                            "param_kunci": pk,
-                            "offset": off,
-                            "length": length,
-                            "url": url_sukses,
-                        }
-                    )
+                jejak_pesan.append(
+                    {
+                        "step": int(st_i),
+                        "param_kunci": pk,
+                        "offset": off,
+                        "length": length,
+                        "url": meta_p["url"],
+                    }
+                )
 
             # Tambahkan koordinat lat/lon asli tiap kotak pulau
             for p_name in PULAU_URUTAN:
@@ -822,6 +1186,18 @@ def unduh_arsip_mentah_run_00z(
             catat_manifes_sha256(manifes_path, npz_path, run_date, run_cycle, jenis="potongan_mentah_npz")
             catat_manifes_sha256(manifes_path, meta_path, run_date, run_cycle, jenis="metadata_json")
 
+            # Hapus cache sementara .parsial/ hanya sesudah .npz, .meta.json, & manifes sukses di-fsync
+            if parsial_dir.exists():
+                shutil.rmtree(parsial_dir)
+                log.tulis("BERSIH_PARSIAL", f"cache sementara dihapus setelah sukses: {parsial_dir.name}", run_date=run_date)
+
+            log.tulis(
+                "SELESAI_RUN",
+                f"status=BERHASIL npz={meta_obj['size_mib_npz']} MiB range={meta_obj['total_unduh_range_mib']} MiB "
+                f"dur={dur} dtk cache_hit={n_cache_hit} baru={n_unduh_baru} mirror={meta_obj['mirror_terpakai']}",
+                run_date=run_date,
+            )
+
             return {
                 "status": "BERHASIL",
                 "run_date": run_date,
@@ -837,13 +1213,31 @@ def unduh_arsip_mentah_run_00z(
                 "mirror_terpakai": meta_obj["mirror_terpakai"],
                 "last_modified_teramati": meta_obj["last_modified_teramati"],
                 "durasi_detik": dur,
+                "pesan_cache_hit": n_cache_hit,
+                "pesan_diunduh_baru": n_unduh_baru,
+                "log_path": str(log.log_path) if log.log_path else None,
                 "ringkasan_qc_3_pulau": qc_pulau,
             }
 
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
+            log.tulis("GALAT_PERCOBAAN", f"percobaan={percobaan}/{max_retries}: {last_error}", run_date=run_date)
             if percobaan < max_retries and not dry_run:
-                time.sleep(float(retry_delay_s))
+                sisa_tidur = _sisa_budget_detik(deadline_monotonic)
+                jeda = float(retry_delay_s)
+                if sisa_tidur is not None and (sisa_tidur - MARGIN_STOP_BUDGET_DETIK) <= jeda:
+                    dur = round(time.perf_counter() - t0, 2)
+                    log.tulis("BUDGET_HABIS", f"sisa budget {sisa_tidur:.1f} dtk tidak cukup untuk retry jeda {jeda:.1f} dtk", run_date=run_date)
+                    return {
+                        "status": "SEBAGIAN",
+                        "run_date": run_date,
+                        "run_cycle": run_cycle,
+                        "alasan": "ANGGARAN_WAKTU_HABIS",
+                        "parsial_dir": str(parsial_dir),
+                        "durasi_detik": dur,
+                        "log_path": str(log.log_path) if log.log_path else None,
+                    }
+                time.sleep(jeda)
 
     if not dry_run:
         celah_rec = catat_celah_run(
@@ -852,9 +1246,14 @@ def unduh_arsip_mentah_run_00z(
             run_cycle=run_cycle,
             jumlah_percobaan=max_retries,
             alasan_gagal=last_error,
-            sumber_dicoba=sorted(sumber_terpakai) or [m[0] for m in MIRROR_RESMI_ECMWF],
+            sumber_dicoba=sorted(sumber_terpakai) or [m[0] for m in mirror_urutan],
         )
-        return {"status": "GAGAL_DICATAT_SEBAGAI_CELAH", "celah": celah_rec}
+        log.tulis("CELAH_DICATAT", f"alasan={last_error[:200]}", run_date=run_date)
+        return {
+            "status": "GAGAL_DICATAT_SEBAGAI_CELAH",
+            "celah": celah_rec,
+            "log_path": str(log.log_path) if log.log_path else None,
+        }
     return {"status": "DRY_RUN_GAGAL", "run_date": run_date, "alasan": last_error}
 
 
@@ -1195,6 +1594,18 @@ def jalankan_kejar_riwayat_h0(
     }
 
 
+def _arsip_sudah_valid(arsip_root: Path, run_date: str, run_cycle: str) -> Tuple[bool, Path]:
+    npz_path, meta_path = _jalur_arsip_run(arsip_root, run_date, run_cycle)
+    if npz_path.exists() and meta_path.exists():
+        try:
+            meta_lama = json.loads(meta_path.read_text(encoding="utf-8"))
+            if hitung_sha256_berkas(npz_path) == meta_lama.get("sha256_npz"):
+                return True, npz_path
+        except Exception:
+            return False, npz_path
+    return False, npz_path
+
+
 def jalankan_kejar_ketinggalan(
     jumlah_hari: int = DEFAULT_HARI_CATCHUP,
     data_dir: Optional[Path] = None,
@@ -1204,65 +1615,125 @@ def jalankan_kejar_ketinggalan(
     retry_delay_s: float = 60.0,
     sekarang_utc: Optional[datetime] = None,
     sertakan_hari_ini_paksa: bool = False,
+    max_workers: int = DEFAULT_WORKERS_UNDUH,
+    budget_detik: Optional[float] = DEFAULT_BUDGET_DETIK,
     unduh_fn: Any = None,
 ) -> Dict[str, Any]:
     """
-    Memeriksa N tanggal run `00z` terakhir (N <= 10) dan mengambil setiap tanggal yang belum ada
-    atau gagal verifikasi SHA-256 dari sumber resmi yang SAMA (AWS S3 / CloudFront / portal ECMWF).
-    Hanya mencatat ke `celah_run.jsonl` jika run tidak tersedia di mirror resmi mana pun.
+    Memeriksa N tanggal run `00z` terakhir (N <= 10) dengan prioritas TERBARU -> TERLAMA
+    (`t, t-1, t-2, ...`) dan mengambil setiap tanggal yang belum ada atau gagal verifikasi SHA-256
+    dari sumber resmi yang SAMA (gcp_gcs -> ecmwf_portal -> aws_s3 -> aws_cloudfront).
+    Jika anggaran waktu `budget_detik` habis, berhenti rapi dengan status `SEBAGIAN` dan
+    mencatat sisa tunggakan (TANPA menulis celah palsu di `celah_run.jsonl`).
     """
     now_u = sekarang_utc or datetime.now(timezone.utc)
     tgl_daftar = daftar_tanggal_catchup(now_u, jumlah_hari=jumlah_hari, sertakan_hari_ini_paksa=sertakan_hari_ini_paksa)
     dd = Path(data_dir) if data_dir else get_data_dir()
     arsip_root = dd / DEFAULT_SUBDIR_ARSIP
     fn_unduh = unduh_fn or unduh_arsip_mentah_run_00z
+    eff_workers = max(1, min(MAKS_WORKERS_UNDUH, int(max_workers)))
+    deadline_monotonic = (time.monotonic() + float(budget_detik)) if budget_detik is not None else None
+    log = LoggerArsip(log_dir=arsip_root / DEFAULT_SUBDIR_LOG, aktif=not dry_run)
+
+    log.tulis(
+        "MULAI_CATCHUP",
+        f"prioritas_terbaru_dulu={tgl_daftar} workers={eff_workers} budget_s={budget_detik} dry_run={dry_run}",
+    )
 
     ringkasan: List[Dict[str, Any]] = []
+    sisa_tunggakan: List[str] = []
     n_sudah_ada = n_diunduh = n_dry_run_perlu = n_celah = 0
+    budget_habis = False
 
-    for tgl in tgl_daftar:
-        npz_path, meta_path = _jalur_arsip_run(arsip_root, tgl, run_cycle)
-        sudah_valid = False
-        if npz_path.exists() and meta_path.exists():
-            try:
-                meta_lama = json.loads(meta_path.read_text(encoding="utf-8"))
-                if hitung_sha256_berkas(npz_path) == meta_lama.get("sha256_npz"):
-                    sudah_valid = True
-            except Exception:
-                sudah_valid = False
-
+    for idx_t, tgl in enumerate(tgl_daftar):
+        sudah_valid, npz_path = _arsip_sudah_valid(arsip_root, tgl, run_cycle)
         if sudah_valid:
             n_sudah_ada += 1
+            log.tulis("SKIP_VALID", "arsip terverifikasi SHA-256", run_date=tgl)
             ringkasan.append({"run_date": tgl, "status": "SUDAH_ADA_TERVERIFIKASI", "npz_path": str(npz_path)})
             continue
 
-        res = fn_unduh(
-            run_date=tgl,
-            data_dir=dd,
-            run_cycle=run_cycle,
-            dry_run=dry_run,
-            max_retries=max_retries,
-            retry_delay_s=retry_delay_s,
-        )
+        sisa = _sisa_budget_detik(deadline_monotonic)
+        if not dry_run and sisa is not None and sisa <= MARGIN_STOP_BUDGET_DETIK:
+            budget_habis = True
+            for rem_tgl in tgl_daftar[idx_t:]:
+                ok_rem, _ = _arsip_sudah_valid(arsip_root, rem_tgl, run_cycle)
+                if not ok_rem:
+                    sisa_tunggakan.append(rem_tgl)
+            log.tulis("BUDGET_HABIS", f"sisa budget {sisa:.1f} dtk; tunggakan tersisa={sisa_tunggakan}")
+            break
+
+        if fn_unduh is unduh_arsip_mentah_run_00z:
+            res = fn_unduh(
+                run_date=tgl,
+                data_dir=dd,
+                run_cycle=run_cycle,
+                dry_run=dry_run,
+                max_retries=max_retries,
+                retry_delay_s=retry_delay_s,
+                max_workers=eff_workers,
+                budget_detik=sisa,
+                logger=log,
+            )
+        else:
+            res = fn_unduh(
+                run_date=tgl,
+                data_dir=dd,
+                run_cycle=run_cycle,
+                dry_run=dry_run,
+                max_retries=max_retries,
+                retry_delay_s=retry_delay_s,
+            )
         st = str(res.get("status", ""))
         if st in ("BERHASIL", "SUDAH_ADA_TERVERIFIKASI"):
             n_diunduh += 1
+            ringkasan.append({"run_date": tgl, **res})
         elif st == "DRY_RUN_SIAP":
             n_dry_run_perlu += 1
+            ringkasan.append({"run_date": tgl, **res})
+        elif st == "SEBAGIAN":
+            budget_habis = True
+            ringkasan.append({"run_date": tgl, **res})
+            sisa_tunggakan.append(tgl)
+            for rem_tgl in tgl_daftar[idx_t + 1 :]:
+                ok_rem, _ = _arsip_sudah_valid(arsip_root, rem_tgl, run_cycle)
+                if not ok_rem:
+                    sisa_tunggakan.append(rem_tgl)
+            log.tulis("SEBAGIAN_CATCHUP", f"berhenti rapi karena anggaran waktu; sisa_tunggakan={sisa_tunggakan}", run_date=tgl)
+            break
         else:
             n_celah += 1
-        ringkasan.append({"run_date": tgl, **res})
+            ringkasan.append({"run_date": tgl, **res})
+
+    if budget_habis:
+        status_akhir = "SEBAGIAN"
+    elif n_celah > 0:
+        status_akhir = "SELESAI_DENGAN_CELAH"
+    else:
+        status_akhir = "SELESAI"
+
+    log.tulis(
+        "SELESAI_CATCHUP",
+        f"status={status_akhir} valid={n_sudah_ada} diunduh={n_diunduh} celah={n_celah} sisa_tunggakan={sisa_tunggakan}",
+    )
 
     return {
+        "status": status_akhir,
         "waktu_jalan_utc": now_u.isoformat(),
         "dry_run": bool(dry_run),
+        "prioritas_urutan": "terbaru_ke_terlama",
+        "max_workers": eff_workers,
+        "budget_detik": budget_detik,
+        "log_path": str(log.log_path) if log.log_path else None,
         "jumlah_hari_diperiksa": len(tgl_daftar),
         "tanggal_diperiksa": tgl_daftar,
+        "sisa_tunggakan": sisa_tunggakan,
         "ringkasan_jumlah": {
             "sudah_ada_terverifikasi": n_sudah_ada,
             "berhasil_diunduh": n_diunduh,
             "dry_run_siap_diunduh": n_dry_run_perlu,
             "gagal_atau_celah": n_celah,
+            "sebagian_atau_ditunda": len(sisa_tunggakan),
         },
         "rincian": ringkasan,
     }
@@ -1283,19 +1754,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_unduh.add_argument("--dry-run", action="store_true", help="Cek .index & ukuran byte saja tanpa menulis berkas.")
     p_unduh.add_argument("--max-retries", type=int, default=4)
     p_unduh.add_argument("--retry-delay-s", type=float, default=60.0)
+    p_unduh.add_argument("--max-workers", type=int, default=DEFAULT_WORKERS_UNDUH, help="Koneksi unduh paralel (1..4, default 4).")
+    p_unduh.add_argument("--budget-detik", type=float, default=DEFAULT_BUDGET_DETIK, help="Anggaran waktu internal detik (default 9000).")
 
     p_ver = sub.add_parser("verifikasi-manifes", help="Verifikasi 100%% SHA-256 pada manifest_sha256.jsonl.")
     p_ver.add_argument("--data-dir", type=Path, default=None)
 
     p_cu = sub.add_parser(
         "kejar-ketinggalan",
-        help="Periksa N tanggal run terakhir (maks 10) dan ambil yang belum terarsip/gagal SHA-256.",
+        help="Periksa N tanggal run terakhir (maks 10, terbaru dulu) dan ambil yang belum terarsip/gagal SHA-256.",
     )
     p_cu.add_argument("--jumlah-hari", type=int, default=DEFAULT_HARI_CATCHUP, help="Jumlah hari terakhir (1..10, default 7).")
     p_cu.add_argument("--data-dir", type=Path, default=None)
     p_cu.add_argument("--dry-run", action="store_true", help="Periksa status & .index tanpa menulis berkas.")
     p_cu.add_argument("--max-retries", type=int, default=3)
     p_cu.add_argument("--retry-delay-s", type=float, default=120.0)
+    p_cu.add_argument("--max-workers", type=int, default=DEFAULT_WORKERS_UNDUH, help="Koneksi unduh paralel (1..4, default 4).")
+    p_cu.add_argument("--budget-detik", type=float, default=DEFAULT_BUDGET_DETIK, help="Anggaran waktu internal detik (default 9000).")
     p_cu.add_argument("--sertakan-hari-ini", action="store_true", help="Paksa cek tanggal hari ini UTC meski < 09:45 UTC.")
 
     p_h0 = sub.add_parser(
@@ -1330,9 +1805,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             dry_run=bool(args.dry_run),
             max_retries=int(args.max_retries),
             retry_delay_s=float(args.retry_delay_s),
+            max_workers=int(args.max_workers),
+            budget_detik=float(args.budget_detik),
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
-        return 0 if res.get("status") in ("BERHASIL", "SUDAH_ADA_TERVERIFIKASI", "DRY_RUN_SIAP") else 2
+        return 0 if res.get("status") in ("BERHASIL", "SUDAH_ADA_TERVERIFIKASI", "DRY_RUN_SIAP", "SEBAGIAN") else 2
 
     if args.cmd == "kejar-ketinggalan":
         res = jalankan_kejar_ketinggalan(
@@ -1341,10 +1818,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             dry_run=bool(args.dry_run),
             max_retries=int(args.max_retries),
             retry_delay_s=float(args.retry_delay_s),
+            max_workers=int(args.max_workers),
+            budget_detik=float(args.budget_detik),
             sertakan_hari_ini_paksa=bool(args.sertakan_hari_ini),
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
-        return 0 if res["ringkasan_jumlah"]["gagal_atau_celah"] == 0 else 2
+        if res.get("status") in ("SELESAI", "SEBAGIAN"):
+            return 0
+        return 2
 
     if args.cmd == "kejar-riwayat-h0":
         res = jalankan_kejar_riwayat_h0(

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import fcntl
 import gzip
 import hashlib
 import io
@@ -48,7 +49,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
-VERSI_SKRIP = "1.1.0"
+VERSI_SKRIP = "1.2.0"
 SCHEMA_VERSION_SKOR = "kerawanan_v2_skor_prospektif_v1"
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -59,6 +60,8 @@ JAM_RILIS_00Z_UTC_MENIT = 9 * 60 + 45
 TZ_WIB = timezone(timedelta(hours=7))
 PEMICU_TERAKHIR_HARIAN_WIB_JAM = 22
 PEMICU_TERAKHIR_HARIAN_WIB_MENIT = 10
+DEFAULT_LOCK_WAIT_DETIK = 7200.0  # 2 jam (menutupi anggaran arsip 2j30m dari pemicu 17:20/21:20 WIB)
+NAMA_BERKAS_KUNCI_FLOCK = ".kerawanan_arsip_skor.lock"
 
 # Hash SHA-256 artefak beku (wajib diverifikasi di awal setiap proses)
 HASH_PARAM_BEKU_JSON = "b5892fb43e4aa52ce8a347b20156227df22ccb91241b0318a84be5dc25ef079e"
@@ -1145,6 +1148,70 @@ def _catat_jsonl(path: Path, rec: Mapping[str, Any]) -> None:
         os.fsync(f.fileno())
 
 
+def _peroleh_kunci_flock(lock_path: Path, wait_detik: float, poll_detik: float = 0.5) -> Optional[Any]:
+    """
+    Mencoba memperoleh kunci eksklusif `flock` non-blocking berulang hingga `wait_detik`.
+    Mengembalikan objek berkas terbuka bila berhasil (wajib ditutup oleh pemanggil),
+    atau `None` bila batas tunggu habis (agar skoring bisa keluar rapi dengan status `MENUNGGU`).
+    """
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fh = lock_path.open("a+", encoding="utf-8")
+    deadline = time.monotonic() + max(0.0, float(wait_detik))
+    while True:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fh
+        except BlockingIOError:
+            sisa = deadline - time.monotonic()
+            if sisa <= 0.0:
+                fh.close()
+                return None
+            time.sleep(min(float(poll_detik), sisa))
+        except Exception:
+            fh.close()
+            raise
+
+
+def _tangani_flock_sibuk(
+    run_date: str,
+    run_cycle: str,
+    lock_path: Path,
+    lock_wait_detik: float,
+    celah_path: Path,
+    now_cek_utc: datetime,
+    dry_run: bool,
+) -> Dict[str, Any]:
+    """Mengembalikan `MENUNGGU` sebelum 22:10 WIB, atau mencatat celah sesudah 22:10 WIB."""
+    if not boleh_catat_celah_cuaca(run_date, now_cek_utc):
+        d_t_obj = date.fromisoformat(run_date)
+        batas_wib = datetime(
+            d_t_obj.year, d_t_obj.month, d_t_obj.day,
+            PEMICU_TERAKHIR_HARIAN_WIB_JAM, PEMICU_TERAKHIR_HARIAN_WIB_MENIT, 0,
+            tzinfo=TZ_WIB,
+        )
+        return {
+            "status": "MENUNGGU",
+            "run_date": run_date,
+            "run_cycle": run_cycle,
+            "kode_alasan": "KUNCI_FLOCK_SIBUK",
+            "rincian": {"lock_path": str(lock_path), "lock_wait_detik": float(lock_wait_detik)},
+            "batas_pemicu_terakhir_wib": batas_wib.isoformat(),
+            "waktu_cek_wib": now_cek_utc.astimezone(TZ_WIB).isoformat(),
+        }
+    celah_rec = {
+        "recorded_utc": now_cek_utc.isoformat(),
+        "run_date": run_date,
+        "run_cycle": run_cycle,
+        "status": "CELAH_SKOR_TANPA_BACKFILL",
+        "kode_alasan": "KUNCI_FLOCK_TIMEOUT",
+        "rincian": {"lock_path": str(lock_path), "lock_wait_detik": float(lock_wait_detik)},
+        "versi_skrip": VERSI_SKRIP,
+    }
+    if not dry_run:
+        _catat_jsonl(celah_path, celah_rec)
+    return {"status": "GAGAL_DICATAT_SEBAGAI_CELAH", "celah": celah_rec}
+
+
 def jalankan_skoring_satu_tanggal(
     run_date: str,
     data_dir: Optional[Path] = None,
@@ -1158,19 +1225,84 @@ def jalankan_skoring_satu_tanggal(
     firms_opener: Optional[Callable[..., Any]] = None,
     repo_root: Path = REPO_ROOT,
     sekarang_utc: Optional[datetime] = None,
+    lock_wait_detik: float = DEFAULT_LOCK_WAIT_DETIK,
+    lock_path: Optional[Path] = None,
+    lock_sudah_dipegang: bool = False,
 ) -> Dict[str, Any]:
     """
     Menjalankan satu siklus skoring prospektif harian secara deterministik dan append-only.
     """
     t0 = time.perf_counter()
-    now_cek_utc = (sekarang_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    now_cek_utc = (sekarang_utc if sekarang_utc is not None else datetime.now(timezone.utc)).astimezone(timezone.utc)
     validasi_tanggal_segel_skoring(run_date, mode_sintetis=mode_uji_sintetis)
 
     dd = Path(data_dir) if data_dir else get_data_dir()
     skor_root = dd / DEFAULT_SUBDIR_ARSIP_SKOR
     manifes_path = skor_root / "manifest_sha256_skor.jsonl"
     celah_path = skor_root / "celah_skor.jsonl"
+    eff_lock_path = Path(lock_path) if lock_path is not None else (dd / "kerawanan" / NAMA_BERKAS_KUNCI_FLOCK)
 
+    lock_fh = None
+    if not lock_sudah_dipegang:
+        lock_fh = _peroleh_kunci_flock(eff_lock_path, wait_detik=lock_wait_detik)
+        if lock_fh is None:
+            now_eff = now_cek_utc if sekarang_utc is not None else datetime.now(timezone.utc)
+            return _tangani_flock_sibuk(
+                run_date=run_date,
+                run_cycle=run_cycle,
+                lock_path=eff_lock_path,
+                lock_wait_detik=lock_wait_detik,
+                celah_path=celah_path,
+                now_cek_utc=now_eff,
+                dry_run=dry_run,
+            )
+
+    try:
+        # 1. WAJIB verifikasi SHA-256 artefak beku di awal setiap proses
+        return _jalankan_skoring_satu_tanggal_terkunci(
+            t0=t0,
+            now_cek_utc=now_cek_utc,
+            run_date=run_date,
+            dd=dd,
+            skor_root=skor_root,
+            manifes_path=manifes_path,
+            celah_path=celah_path,
+            run_cycle=run_cycle,
+            hitung_ulang=hitung_ulang,
+            alasan_hitung_ulang=alasan_hitung_ulang,
+            dry_run=dry_run,
+            mode_uji_sintetis=mode_uji_sintetis,
+            expected_hashes=expected_hashes,
+            firms_api_key=firms_api_key,
+            firms_opener=firms_opener,
+            repo_root=repo_root,
+        )
+    finally:
+        if lock_fh is not None:
+            try:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+            finally:
+                lock_fh.close()
+
+
+def _jalankan_skoring_satu_tanggal_terkunci(
+    t0: float,
+    now_cek_utc: datetime,
+    run_date: str,
+    dd: Path,
+    skor_root: Path,
+    manifes_path: Path,
+    celah_path: Path,
+    run_cycle: str,
+    hitung_ulang: bool,
+    alasan_hitung_ulang: str,
+    dry_run: bool,
+    mode_uji_sintetis: bool,
+    expected_hashes: Optional[Mapping[str, str]],
+    firms_api_key: Optional[str],
+    firms_opener: Optional[Callable[..., Any]],
+    repo_root: Path,
+) -> Dict[str, Any]:
     # 1. WAJIB verifikasi SHA-256 artefak beku di awal setiap proses
     beku = verifikasi_integritas_masukan_beku(dd, expected_hashes=expected_hashes)
 
@@ -1431,12 +1563,16 @@ def jalankan_skor_terbaru(
     data_dir: Optional[Path] = None,
     dry_run: bool = False,
     sekarang_utc: Optional[datetime] = None,
+    lock_wait_detik: float = DEFAULT_LOCK_WAIT_DETIK,
+    lock_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
     Mode timer idempoten: memeriksa N tanggal terakhir (maks 7) yang `>= 2026-12-31`.
     Jika belum mencapai `2026-12-31`, keluar bersih tanpa menulis celah palsu.
+    Jika kunci `flock` arsip/skor tidak diperoleh dalam `lock_wait_detik`, mengembalikan
+    status `MENUNGGU` (exit 0) sebelum pemicu terakhir 22:10 WIB, atau mencatat celah sesudahnya.
     """
-    now_u = (sekarang_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    now_u = (sekarang_utc if sekarang_utc is not None else datetime.now(timezone.utc)).astimezone(timezone.utc)
     n = max(1, min(7, int(jumlah_hari)))
     menit = now_u.hour * 60 + now_u.minute
     tgl_akhir = now_u.date() if menit >= JAM_RILIS_00Z_UTC_MENIT else (now_u.date() - timedelta(days=1))
@@ -1453,31 +1589,73 @@ def jalankan_skor_terbaru(
             "rincian": [],
         }
 
-    rincian: List[Dict[str, Any]] = []
-    n_gagal = 0
-    n_menunggu = 0
-    for tgl in kandidat:
-        res = jalankan_skoring_satu_tanggal(run_date=tgl, data_dir=data_dir, dry_run=dry_run, sekarang_utc=now_u)
-        rincian.append(res)
-        st = res.get("status")
-        if st == "MENUNGGU_ARSIP":
-            n_menunggu += 1
-        elif st not in ("BERHASIL", "SUDAH_ADA_TERVERIFIKASI", "DRY_RUN_SIAP"):
-            n_gagal += 1
-    if n_gagal > 0:
-        status_akhir = "SELESAI_DENGAN_CELAH"
-    elif n_menunggu == len(kandidat):
-        status_akhir = "MENUNGGU_ARSIP"
-    else:
-        status_akhir = "SELESAI"
-    return {
-        "status": status_akhir,
-        "waktu_jalan_utc": now_u.isoformat(),
-        "tanggal_diperiksa": kandidat,
-        "jumlah_menunggu_arsip": n_menunggu,
-        "jumlah_gagal_atau_celah": n_gagal,
-        "rincian": rincian,
-    }
+    dd = Path(data_dir) if data_dir else get_data_dir()
+    eff_lock_path = Path(lock_path) if lock_path is not None else (dd / "kerawanan" / NAMA_BERKAS_KUNCI_FLOCK)
+    celah_path = dd / DEFAULT_SUBDIR_ARSIP_SKOR / "celah_skor.jsonl"
+    lock_fh = _peroleh_kunci_flock(eff_lock_path, wait_detik=lock_wait_detik)
+    if lock_fh is None:
+        now_eff = now_u if sekarang_utc is not None else datetime.now(timezone.utc)
+        res_busy = _tangani_flock_sibuk(
+            run_date=kandidat[-1],
+            run_cycle=DEFAULT_RUN_CYCLE,
+            lock_path=eff_lock_path,
+            lock_wait_detik=lock_wait_detik,
+            celah_path=celah_path,
+            now_cek_utc=now_eff,
+            dry_run=dry_run,
+        )
+        if res_busy["status"] == "MENUNGGU":
+            return {
+                **res_busy,
+                "waktu_jalan_utc": now_eff.isoformat(),
+                "tanggal_diperiksa": kandidat,
+            }
+        return {
+            "status": "SELESAI_DENGAN_CELAH",
+            "waktu_jalan_utc": now_eff.isoformat(),
+            "tanggal_diperiksa": kandidat,
+            "jumlah_menunggu_arsip": 0,
+            "jumlah_gagal_atau_celah": 1,
+            "rincian": [res_busy],
+        }
+
+    try:
+        rincian: List[Dict[str, Any]] = []
+        n_gagal = 0
+        n_menunggu = 0
+        for tgl in kandidat:
+            res = jalankan_skoring_satu_tanggal(
+                run_date=tgl,
+                data_dir=dd,
+                dry_run=dry_run,
+                sekarang_utc=now_u,
+                lock_sudah_dipegang=True,
+            )
+            rincian.append(res)
+            st = res.get("status")
+            if st in ("MENUNGGU_ARSIP", "MENUNGGU"):
+                n_menunggu += 1
+            elif st not in ("BERHASIL", "SUDAH_ADA_TERVERIFIKASI", "DRY_RUN_SIAP"):
+                n_gagal += 1
+        if n_gagal > 0:
+            status_akhir = "SELESAI_DENGAN_CELAH"
+        elif n_menunggu == len(kandidat):
+            status_akhir = "MENUNGGU_ARSIP"
+        else:
+            status_akhir = "SELESAI"
+        return {
+            "status": status_akhir,
+            "waktu_jalan_utc": now_u.isoformat(),
+            "tanggal_diperiksa": kandidat,
+            "jumlah_menunggu_arsip": n_menunggu,
+            "jumlah_gagal_atau_celah": n_gagal,
+            "rincian": rincian,
+        }
+    finally:
+        try:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+        finally:
+            lock_fh.close()
 
 
 def verifikasi_manifes_skor(manifes_path: Path) -> Dict[str, Any]:
@@ -1518,11 +1696,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_skor.add_argument("--hitung-ulang", action="store_true", help="Tulis ke folder dihitung_ulang/ tanpa menimpa.")
     p_skor.add_argument("--alasan", default="hitung_ulang_manual", help="Alasan tertulis saat --hitung-ulang.")
     p_skor.add_argument("--dry-run", action="store_true")
+    p_skor.add_argument("--lock-wait-detik", type=float, default=DEFAULT_LOCK_WAIT_DETIK, help="Batas tunggu kunci flock detik (default 7200).")
+    p_skor.add_argument("--lock-path", type=Path, default=None, help="Jalur berkas kunci flock (default: UPWIND_DATA_DIR/kerawanan/.kerawanan_arsip_skor.lock).")
 
     p_auto = sub.add_parser("skor-terbaru", help="Mode timer idempoten untuk N tanggal terakhir (>= 2026-12-31).")
     p_auto.add_argument("--jumlah-hari", type=int, default=3)
     p_auto.add_argument("--data-dir", type=Path, default=None)
     p_auto.add_argument("--dry-run", action="store_true")
+    p_auto.add_argument("--lock-wait-detik", type=float, default=DEFAULT_LOCK_WAIT_DETIK, help="Batas tunggu kunci flock detik (default 7200).")
+    p_auto.add_argument("--lock-path", type=Path, default=None, help="Jalur berkas kunci flock (default: UPWIND_DATA_DIR/kerawanan/.kerawanan_arsip_skor.lock).")
 
     p_ver = sub.add_parser("verifikasi-manifes", help="Verifikasi 100%% SHA-256 manifest_sha256_skor.jsonl.")
     p_ver.add_argument("--data-dir", type=Path, default=None)
@@ -1541,18 +1723,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             hitung_ulang=bool(args.hitung_ulang),
             alasan_hitung_ulang=str(args.alasan),
             dry_run=bool(args.dry_run),
+            lock_wait_detik=float(args.lock_wait_detik),
+            lock_path=args.lock_path,
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
-        return 0 if res.get("status") in ("BERHASIL", "BERHASIL_DIHITUNG_ULANG", "SUDAH_ADA_TERVERIFIKASI", "DRY_RUN_SIAP", "MENUNGGU_ARSIP") else 2
+        return 0 if res.get("status") in ("BERHASIL", "BERHASIL_DIHITUNG_ULANG", "SUDAH_ADA_TERVERIFIKASI", "DRY_RUN_SIAP", "MENUNGGU_ARSIP", "MENUNGGU") else 2
 
     if args.cmd == "skor-terbaru":
         res = jalankan_skor_terbaru(
             jumlah_hari=int(args.jumlah_hari),
             data_dir=args.data_dir,
             dry_run=bool(args.dry_run),
+            lock_wait_detik=float(args.lock_wait_detik),
+            lock_path=args.lock_path,
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
-        return 0 if res.get("status") in ("SELESAI", "MENUNGGU_ARSIP", "MENUNGGU_TANGGAL_MULAI_2026_12_31") else 2
+        return 0 if res.get("status") in ("SELESAI", "MENUNGGU_ARSIP", "MENUNGGU", "MENUNGGU_TANGGAL_MULAI_2026_12_31") else 2
 
     return 1
 

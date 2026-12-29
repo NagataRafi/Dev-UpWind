@@ -607,13 +607,81 @@ def test_celah_palsu_menunggu_arsip_baca_parsial_manifes_dan_flock(tmp_path: Pat
     assert target_npz.exists()
     assert not any(p.name.endswith(".tmp") or p.name.endswith(".tmp.npz") for p in at_dir.iterdir())
 
-    # 4. Kedua unit service memakai kunci flock yang sama + After=upwind-kerawanan-arsip.service
+    # 4. Koordinasi flock bersama (.kerawanan_arsip_skor.lock) + anggaran TimeoutStartSec (K3d-ARSIP)
     svc_arsip = (REPO_ROOT / "scripts/kerawanan_k3/systemd/upwind-kerawanan-arsip.service").read_text(encoding="utf-8")
     svc_skor = (REPO_ROOT / "scripts/kerawanan_k3/systemd/upwind-kerawanan-skor.service").read_text(encoding="utf-8")
     lock_path = "/home/tarica/upwind_data/kerawanan/.kerawanan_arsip_skor.lock"
-    assert "/usr/bin/flock" in svc_arsip and lock_path in svc_arsip
-    assert "/usr/bin/flock" in svc_skor and lock_path in svc_skor
+    assert "/usr/bin/flock -w 1200" in svc_arsip and lock_path in svc_arsip
+    assert "TimeoutStartSec=10800" in svc_arsip
+    assert "--max-workers 4" in svc_arsip and "--budget-detik 9000" in svc_arsip
+    assert "upwind-heavy -w 4" in svc_arsip
+    assert "/usr/bin/flock" not in svc_skor  # diakuisisi di dalam skor_prospektif_harian.py (fcntl.flock)
+    assert "--lock-wait-detik 7200" in svc_skor
+    assert "TimeoutStartSec=9000" in svc_skor
     assert "After=network-online.target upwind-kerawanan-arsip.service" in svc_skor
+
+
+def test_k3d_skor_flock_sibuk_menunggu_sebelum_2210_dan_celah_sesudah_2210(tmp_path: Path):
+    import fcntl
+    from scripts.kerawanan_k3.skor_prospektif_harian import (
+        NAMA_BERKAS_KUNCI_FLOCK,
+        jalankan_skor_terbaru,
+        main as skor_main,
+    )
+
+    lock_p = tmp_path / "kerawanan" / NAMA_BERKAS_KUNCI_FLOCK
+    lock_p.parent.mkdir(parents=True, exist_ok=True)
+    holder = lock_p.open("a+", encoding="utf-8")
+    fcntl.flock(holder.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        # 18:10 WIB (11:10 UTC) sebelum pemicu terakhir 22:10 WIB -> status MENUNGGU, TANPA celah!
+        res_wait = jalankan_skoring_satu_tanggal(
+            run_date="2027-01-05",
+            data_dir=tmp_path,
+            lock_wait_detik=0.05,
+            lock_path=lock_p,
+            sekarang_utc=datetime(2027, 1, 5, 11, 10, tzinfo=timezone.utc),
+        )
+        assert res_wait["status"] == "MENUNGGU"
+        assert res_wait["kode_alasan"] == "KUNCI_FLOCK_SIBUK"
+        assert not (tmp_path / DEFAULT_SUBDIR_ARSIP_SKOR / "celah_skor.jsonl").exists()
+
+        # skor-terbaru saat flock sibuk sebelum 22:10 WIB -> MENUNGGU, TANPA celah
+        res_batch = jalankan_skor_terbaru(
+            jumlah_hari=3,
+            data_dir=tmp_path,
+            lock_wait_detik=0.05,
+            lock_path=lock_p,
+            sekarang_utc=datetime(2027, 1, 5, 11, 10, tzinfo=timezone.utc),
+        )
+        assert res_batch["status"] == "MENUNGGU"
+        assert res_batch["kode_alasan"] == "KUNCI_FLOCK_SIBUK"
+        assert not (tmp_path / DEFAULT_SUBDIR_ARSIP_SKOR / "celah_skor.jsonl").exists()
+
+        # 22:15 WIB (15:15 UTC) sesudah pemicu terakhir 22:10 WIB -> baru dicatat di celah_skor.jsonl
+        res_gap = jalankan_skoring_satu_tanggal(
+            run_date="2027-01-05",
+            data_dir=tmp_path,
+            lock_wait_detik=0.05,
+            lock_path=lock_p,
+            sekarang_utc=datetime(2027, 1, 5, 15, 15, tzinfo=timezone.utc),
+        )
+        assert res_gap["status"] == "GAGAL_DICATAT_SEBAGAI_CELAH"
+        assert res_gap["celah"]["kode_alasan"] == "KUNCI_FLOCK_TIMEOUT"
+        assert (tmp_path / DEFAULT_SUBDIR_ARSIP_SKOR / "celah_skor.jsonl").exists()
+    finally:
+        fcntl.flock(holder.fileno(), fcntl.LOCK_UN)
+        holder.close()
+
+    # Pastikan CLI main() mengembalikan exit code 0 untuk status MENUNGGU
+    holder2 = lock_p.open("a+", encoding="utf-8")
+    fcntl.flock(holder2.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        rc = skor_main(["skor", "--run-date", "2099-01-05", "--data-dir", str(tmp_path), "--lock-wait-detik", "0.02", "--lock-path", str(lock_p)])
+        assert rc == 0
+    finally:
+        fcntl.flock(holder2.fileno(), fcntl.LOCK_UN)
+        holder2.close()
 
 
 def test_a_sec_007_dan_catatan_kode_terpisah_konsisten():

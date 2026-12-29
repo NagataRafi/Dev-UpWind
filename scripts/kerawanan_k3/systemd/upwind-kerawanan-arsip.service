@@ -11,8 +11,8 @@ WorkingDirectory=/home/tarica/upwind_kerawanan
 Environment=UPWIND_DATA_DIR=/home/tarica/upwind_data
 Nice=10
 IOSchedulingClass=idle
-ExecStart=/usr/bin/flock -w 1800 /home/tarica/upwind_data/kerawanan/.kerawanan_arsip_skor.lock /home/tarica/bin/upwind-heavy -w 2 -- /home/tarica/upwind_kerawanan/.venv/bin/python /home/tarica/upwind_kerawanan/scripts/kerawanan_k3/arsip_ifs_prospektif.py kejar-ketinggalan --jumlah-hari 7 --max-retries 3 --retry-delay-s 120
-TimeoutStartSec=3600
+ExecStart=/usr/bin/flock -w 1200 /home/tarica/upwind_data/kerawanan/.kerawanan_arsip_skor.lock /home/tarica/bin/upwind-heavy -w 4 -- /home/tarica/upwind_kerawanan/.venv/bin/python /home/tarica/upwind_kerawanan/scripts/kerawanan_k3/arsip_ifs_prospektif.py kejar-ketinggalan --jumlah-hari 7 --max-retries 3 --retry-delay-s 120 --max-workers 4 --budget-detik 9000
+TimeoutStartSec=10800
 
 [Install]
 WantedBy=multi-user.target
