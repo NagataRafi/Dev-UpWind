@@ -686,8 +686,8 @@ def test_k3d_skor_flock_sibuk_menunggu_sebelum_2210_dan_celah_sesudah_2210(tmp_p
 
 def test_a_sec_007_dan_catatan_kode_terpisah_konsisten():
     """
-    Memastikan Amendemen SEKUNDER A-SEC-007 (2.0.0-draft.10) memindahkan hash/versi skrip
-    ke docs/CATATAN_KODE_KERAWANAN_PROSPEKTIF.md, isi substantif A-SEC-006 utuh, dan belum dibekukan.
+    Memastikan SEKUNDER telah dibekukan (2.0.0, TERKUNCI via 'sekunder dibekukan'),
+    hash/versi skrip terpisah di docs/CATATAN_KODE_KERAWANAN_PROSPEKTIF.md, dan isi substantif utuh.
     """
     s_cfg_p = REPO_ROOT / "config" / "kerawanan_protokol_v2_sekunder.json"
     s_md_p = REPO_ROOT / "docs" / "protokol_kerawanan_v2_sekunder.md"
@@ -695,10 +695,11 @@ def test_a_sec_007_dan_catatan_kode_terpisah_konsisten():
     assert catatan_p.exists()
 
     s_cfg = json.loads(s_cfg_p.read_text(encoding="utf-8"))
-    assert s_cfg["status_protokol"] == "DRAF_BELUM_TERKUNCI"
-    assert s_cfg["config_version"] == "2.0.0-draft.10"
-    assert hashlib.sha256(s_cfg_p.read_bytes()).hexdigest() == "a7863ea720caf35f1a40ee5f95506bfa094c52b498ebace1af240152de01f108"
-    assert hashlib.sha256(s_md_p.read_bytes()).hexdigest() == "e6bfd36a4c6e44e865f743260a564cdac4e7202c39c0c25e07113c7774bf902f"
+    assert s_cfg["status_protokol"] == "TERKUNCI"
+    assert s_cfg["config_version"] == "2.0.0"
+    assert s_cfg["persetujuan_pengguna"] == "sekunder dibekukan"
+    assert hashlib.sha256(s_cfg_p.read_bytes()).hexdigest() == "2cdbd7038e46d4c57eff2dc419ae9b2f6c304ffea8ade9f97c68a9d07e0701ec"
+    assert hashlib.sha256(s_md_p.read_bytes()).hexdigest() == "1adac31bd9b6d3544ec9f9fa5e2a5bd241ee94247371a2f3cd19233e90d84c4c"
 
     u27 = s_cfg["uji_prospektif_2027_rencana"]
     assert u27["aturan_evaluasi_sementara_nrt"]["label_wajib"] == "SEMENTARA_NRT_BUKAN_FINAL"

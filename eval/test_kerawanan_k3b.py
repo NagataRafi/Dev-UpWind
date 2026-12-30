@@ -33,8 +33,8 @@ HASH_B2_BEKU_NPZ_TERKUNCI = "f630d7c1ec69959aa3fea04054325651bcae3f3e7f7a826135a
 HASH_SAMPEL_180_TERKUNCI = "6e28e8580b4f52a81ae75f9209589e4c523c04d5f0df880956e19e51eb4c5735"
 HASH_KALIBRASI_IFS_TERKUNCI = "74fcc0c67420d57efe36dc80b3cbee8a0468c2f087670e3a08a1b6a26b644e25"
 HASH_TAHAP2_KESETARAAN_TERKUNCI = "05d58cb13c77f879a45cfa7c0b198e0ef89460eba0c847a33b38e7a556fc1b7a"
-HASH_SEKUNDER_A_SEC_007_JSON = "a7863ea720caf35f1a40ee5f95506bfa094c52b498ebace1af240152de01f108"
-HASH_SEKUNDER_A_SEC_007_MD = "e6bfd36a4c6e44e865f743260a564cdac4e7202c39c0c25e07113c7774bf902f"
+HASH_SEKUNDER_TERKUNCI_JSON = "2cdbd7038e46d4c57eff2dc419ae9b2f6c304ffea8ade9f97c68a9d07e0701ec"
+HASH_SEKUNDER_TERKUNCI_MD = "1adac31bd9b6d3544ec9f9fa5e2a5bd241ee94247371a2f3cd19233e90d84c4c"
 
 
 def test_hash_parameter_operasional_beku_tidak_berubah():
@@ -176,17 +176,17 @@ def test_agregasi_open_meteo_dan_subsampel_23_hari_serta_anti_kebocoran(tmp_path
 def test_hash_artefak_k3b_dan_amendemen_a_sec_007_konsisten():
     """
     Memastikan integritas SHA-256 artefak luar-git K3b (sampel 180 sel, peta kuantil 41 simpul,
-    hasil Uji Kesetaraan Tahap 2) serta konsistensi Amendemen SEKUNDER A-SEC-007 (2.0.0-draft.10).
+    hasil Uji Kesetaraan Tahap 2) serta konsistensi SEKUNDER TERKUNCI (2.0.0, dibekukan 2026-12-29).
     """
     repo_root = Path(__file__).resolve().parent.parent
     s_cfg_p = repo_root / "config" / "kerawanan_protokol_v2_sekunder.json"
     s_md_p = repo_root / "docs" / "protokol_kerawanan_v2_sekunder.md"
-    assert hashlib.sha256(s_cfg_p.read_bytes()).hexdigest() == HASH_SEKUNDER_A_SEC_007_JSON
-    assert hashlib.sha256(s_md_p.read_bytes()).hexdigest() == HASH_SEKUNDER_A_SEC_007_MD
+    assert hashlib.sha256(s_cfg_p.read_bytes()).hexdigest() == HASH_SEKUNDER_TERKUNCI_JSON
+    assert hashlib.sha256(s_md_p.read_bytes()).hexdigest() == HASH_SEKUNDER_TERKUNCI_MD
 
     s_cfg = json.loads(s_cfg_p.read_text(encoding="utf-8"))
-    assert s_cfg["config_version"] == "2.0.0-draft.10"
-    assert s_cfg["status_protokol"] == "DRAF_BELUM_TERKUNCI"
+    assert s_cfg["config_version"] == "2.0.0"
+    assert s_cfg["status_protokol"] == "TERKUNCI"
     assert s_cfg["pembekuan_parameter_operasional_k3b"]["manifes_sha256"]["parameter_operasional_beku_2019_2025.json"] == HASH_PARAM_BEKU_JSON_TERKUNCI
     assert s_cfg["pembekuan_parameter_operasional_k3b"]["manifes_sha256"]["b2_klimatologi_2019_2025.npz"] == HASH_B2_BEKU_NPZ_TERKUNCI
     assert s_cfg["hasil_kalibrasi_kuantil_tahap_1_k3b"]["manifes_sha256"]["hasil_kalibrasi_kuantil_ifs_2022_2025.json"] == HASH_KALIBRASI_IFS_TERKUNCI
