@@ -76,6 +76,17 @@ def test_muat_firms_jendela_3jam(tmp_path):
     assert len(pts) == 1
     assert pts[0]["lat"] == 0.5
 
+    # Regresi bug batas bulan berkas *_5d.csv (contoh 2025-07-29_5d.csv mencakup 2025-08-02)
+    csv_5d = reg_dir / "riau_VIIRS_NOAA20_SP_2025-07-29_5d.csv"
+    csv_5d.write_text(
+        "latitude,longitude,acq_date,acq_time\n"
+        "0.4,101.4,2025-08-02,0624\n"
+        "0.4,101.4,2025-07-30,0624\n",
+        encoding="utf-8",
+    )
+    pts2 = muat_firms_jendela_lokal(tmp_path, "riau", dt, bbox, setengah_jam=3.0)
+    assert len(pts2) == 2
+
 
 def test_estimasi_biaya_dan_render_sintetis(tmp_path):
     scenes = [{"scene_id": "riau_2025-08-02_0700", "region": "riau", "date": "2025-08-02", "key_time_utc": "0700", "multi_seg": True}]
