@@ -9,13 +9,18 @@ from scripts.segmentasi_s1.buat_quicklook_v2 import (
     PILOT_V2_SCENES,
     buat_animasi_rgb_gif,
     estimasi_biaya_latar,
+    filter_median_nan,
     hitung_anomali_latar,
     hitung_masker_awan_gabungan,
     hitung_persentil_latar,
+    hitung_rentang_persentil,
     hitung_split_window,
+    hitung_std_lokal,
     muat_firms_jendela_lokal,
     periksa_ruang_disk_aman,
+    render_v2b_dari_cache,
     simpan_quicklook_v2,
+    simpan_quicklook_v2b,
 )
 
 
@@ -121,3 +126,81 @@ def test_daftar_pilot_v2_dan_pengaman_disk(tmp_path):
 
     with pytest.raises(RuntimeError):
         periksa_ruang_disk_aman(tmp_path, min_free_gib=1e9)
+
+
+def test_std_lokal_median_dan_rentang_persentil():
+    # Bidang datar harus punya std = 0; lonjakan tunggal menaikkan std lokal
+    flat = np.full((12, 12), 0.10, dtype=np.float32)
+    std_flat = hitung_std_lokal(flat, jendela=5)
+    assert np.allclose(std_flat, 0.0, atol=1e-6)
+
+    noisy = flat.copy()
+    noisy[6, 6] = 0.40
+    std_n = hitung_std_lokal(noisy, jendela=5)
+    assert std_n[6, 6] > 0.05
+    assert np.isclose(std_n[0, 0], 0.0, atol=1e-6)
+
+    # Median 3x3 meredam bintik tunggal & menghormati all-NaN
+    med = filter_median_nan(noisy, jendela=3)
+    assert np.isclose(med[6, 6], 0.10, atol=1e-6)
+    med_off = filter_median_nan(noisy, jendela=1)
+    assert np.isclose(med_off[6, 6], 0.40, atol=1e-6)
+
+    all_nan = np.full((5, 5), np.nan, dtype=np.float32)
+    assert np.isnan(filter_median_nan(all_nan, jendela=3)).all()
+    assert hitung_rentang_persentil(all_nan, fallback=(0.0, 8.0)) == (0.0, 8.0)
+
+    vals = np.linspace(0.0, 10.0, 101, dtype=np.float32)
+    lo, hi = hitung_rentang_persentil(vals, 2.0, 98.0)
+    assert np.isclose(lo, 0.2, atol=1e-3) and np.isclose(hi, 9.8, atol=1e-3)
+
+
+def test_render_v2b_dari_cache_tanpa_jaringan(tmp_path):
+    cache_root = tmp_path / "cache"
+    out_v2b = tmp_path / "v2b"
+    firms_root = tmp_path / "firms"
+    (cache_root / "cache_t0").mkdir(parents=True)
+    bg_dir = cache_root / "cache_latar" / "B01" / "riau"
+    bg_dir.mkdir(parents=True)
+
+    h, w = 24, 32
+    b01 = np.full((h, w), 0.15, dtype=np.float32)
+    b01[4:10, 4:10] = 0.28  # blok halus meningkat
+    b01[16, 20] = 0.85  # bintik kasar tunggal
+    b13 = np.full((h, w), 290.0, dtype=np.float32)
+    b13[:3, :3] = 240.0  # awan dingin
+    np.savez_compressed(
+        cache_root / "cache_t0" / "riau_2025-08-02_0700_t0.npz",
+        B01=b01,
+        B02=np.full((h, w), 0.14, dtype=np.float32),
+        B03=np.full((h, w), 0.16, dtype=np.float32),
+        B07=np.full((h, w), 305.0, dtype=np.float32),
+        B13=b13,
+        B14=np.full((h, w), 287.0, dtype=np.float32),
+        B15=np.full((h, w), 284.0, dtype=np.float32),
+    )
+    for d_str in ("2025-07-30", "2025-07-31", "2025-08-01", "2025-08-03"):
+        np.save(bg_dir / f"noaa-himawari9_{d_str}_0700_B01.npy", np.full((h, w), 0.10, dtype=np.float32))
+
+    sc = {
+        "scene_id": "riau_2025-08-02_0700",
+        "region": "riau",
+        "date": "2025-08-02",
+        "key_time_utc": "0700",
+        "kelompok": "sintetis",
+    }
+    meta = render_v2b_dari_cache(
+        sc, cache_root=cache_root, out_v2b_dir=out_v2b, firms_cache=firms_root,
+        half_window_days=5, bg_band=1, median_anom=3, std_window=5, ambang_std_halus=0.020,
+    )
+    assert Path(meta["png_path"]).is_file() and meta["png_bytes"] > 10000
+    assert Path(meta["sw_banding_path"]).is_file() and meta["sw_banding_bytes"] > 10000
+    assert meta["bg_ok"] == 4
+    assert meta["sw_label"] == "B13 − B15"
+    assert meta["anom_med_p95"] <= meta["anom_raw_p95"] + 1e-4
+
+    # Pastikan fungsi simpan langsung juga bekerja tanpa menyebutkan kata 'asap' di judul (cek statis)
+    src = Path("scripts/segmentasi_s1/buat_quicklook_v2.py").read_text(encoding="utf-8")
+    body = src.split("def simpan_quicklook_v2b(")[1].split("def render_v2b_dari_cache(")[0]
+    judul_lines = [l for l in body.splitlines() if ("_hias(" in l or "suptitle" in l)]
+    assert all("asap" not in l.lower() for l in judul_lines)
