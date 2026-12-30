@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from scripts.segmentasi_s1.buat_quicklook_v2 import (
+    PILOT_V2_SCENES,
     buat_animasi_rgb_gif,
     estimasi_biaya_latar,
     hitung_anomali_latar,
@@ -13,6 +14,7 @@ from scripts.segmentasi_s1.buat_quicklook_v2 import (
     hitung_persentil_latar,
     hitung_split_window,
     muat_firms_jendela_lokal,
+    periksa_ruang_disk_aman,
     simpan_quicklook_v2,
 )
 
@@ -97,5 +99,25 @@ def test_estimasi_biaya_dan_render_sintetis(tmp_path):
     assert out_png.is_file() and out_png.stat().st_size > 10000
 
     out_gif = tmp_path / "anim.gif"
-    buat_animasi_rgb_gif([np.zeros((8, 8, 3)), np.ones((8, 8, 3))], out_gif)
+    buat_animasi_rgb_gif([np.zeros((8, 8, 3)), np.ones((8, 8, 3))], out_gif, labels=["t0", "t1"])
     assert out_gif.is_file() and out_gif.stat().st_size > 100
+
+
+def test_daftar_pilot_v2_dan_pengaman_disk(tmp_path):
+    import pytest
+
+    assert len(PILOT_V2_SCENES) == 11
+    assert [s["scene_id"] for s in PILOT_V2_SCENES[:4]] == [
+        "kalteng_2023-09-25_0700",
+        "kalteng_2023-08-20_0600",
+        "riau_2025-08-02_0700",
+        "riau_2023-10-14_0100",
+    ]
+    ids = {s["scene_id"] for s in PILOT_V2_SCENES}
+    assert "riau_2024-03-09_0200" in ids and "kalteng_2025-04-18_0400" in ids
+    assert "riau_2023-01-24_0700" not in ids and "kalteng_2022-12-23_0200" not in ids
+    gif_ids = sorted(s["scene_id"] for s in PILOT_V2_SCENES if s.get("buat_gif"))
+    assert gif_ids == ["kalteng_2023-08-20_0600", "kalteng_2023-09-25_0700", "riau_2025-08-02_0700"]
+
+    with pytest.raises(RuntimeError):
+        periksa_ruang_disk_aman(tmp_path, min_free_gib=1e9)

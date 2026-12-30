@@ -24,6 +24,7 @@ import os
 import re
 import shutil
 import sys
+import time
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
@@ -35,7 +36,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -44,7 +45,11 @@ sys.path.insert(0, str(REPO_ROOT / "pipeline"))
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "segmentasi_s1"))
 
 from pipeline.config import get_data_dir  # noqa: E402
-from buat_quicklook import _muat_garis_pantai, buat_rgb_tetap  # noqa: E402  (read-only reuse)
+from buat_quicklook import _muat_garis_pantai, buat_rgb_tetap, hitung_sudut_glint_min_laut  # noqa: E402  (read-only reuse)
+from navigasi_ahi import penjaga_grid_rektifikasi, resampel_ke_grid  # noqa: E402
+from olah_himawari_fm1 import potong_lalo, tb_ir  # noqa: E402
+from pembuat_dataset import KOTAK_GRID, muat_satu_berkas_band, saring_sentinel  # noqa: E402
+from unduh_dan_bangun_s1 import _daftar_objek_s3, _pilih_objek_band_seg, _unduh_satu_berkas  # noqa: E402
 
 H9_HANDOVER_DATE = date(2022, 12, 13)
 
@@ -54,7 +59,25 @@ BAND_MB_MULTI_KALTENG = {1: 10.9, 2: 10.9, 3: 41.9, 7: 2.9, 13: 3.0, 14: 3.0, 15
 BAND_MB_SINGLE_2019 = {1: 84.0, 2: 87.0, 3: 86.2, 7: 22.9, 13: 23.9, 14: 23.9, 15: 23.3}  # S0101 (B03 R10)
 
 DEFAULT_OUT_DIR = get_data_dir() / "quicklook_v2"
+DEFAULT_LOG_DIR = get_data_dir() / "laporan_lokal" / "quicklook_v2"
+DEFAULT_TMP_RAW = get_data_dir() / "tmp_raw_qlv2"
 DEFAULT_FIRMS_CACHE = get_data_dir() / "kerawanan_cache" / "firms"
+MIN_FREE_D_GIB = 3.0
+
+# Daftar tetap 11 adegan batch pilot quicklook v2 sesuai urutan persetujuan pengguna
+PILOT_V2_SCENES: List[Dict[str, Any]] = [
+    {"scene_id": "kalteng_2023-09-25_0700", "region": "kalteng", "date": "2023-09-25", "key_time_utc": "0700", "sat": "noaa-himawari9", "multi_seg": True, "kelompok": "kering_pilot", "buat_gif": True},
+    {"scene_id": "kalteng_2023-08-20_0600", "region": "kalteng", "date": "2023-08-20", "key_time_utc": "0600", "sat": "noaa-himawari9", "multi_seg": True, "kelompok": "kering_pilot", "buat_gif": True},
+    {"scene_id": "riau_2025-08-02_0700", "region": "riau", "date": "2025-08-02", "key_time_utc": "0700", "sat": "noaa-himawari9", "multi_seg": True, "kelompok": "kering_pilot", "buat_gif": True},
+    {"scene_id": "riau_2023-10-14_0100", "region": "riau", "date": "2023-10-14", "key_time_utc": "0100", "sat": "noaa-himawari9", "multi_seg": True, "kelompok": "kering_pilot", "buat_gif": False},
+    {"scene_id": "riau_2024-03-09_0200", "region": "riau", "date": "2024-03-09", "key_time_utc": "0200", "sat": "noaa-himawari9", "multi_seg": True, "kelompok": "negatif_basah_pengganti", "buat_gif": False},
+    {"scene_id": "kalteng_2025-04-18_0400", "region": "kalteng", "date": "2025-04-18", "key_time_utc": "0400", "sat": "noaa-himawari9", "multi_seg": True, "kelompok": "negatif_basah_pengganti", "buat_gif": False},
+    {"scene_id": "riau_2020-08-21_0600", "region": "riau", "date": "2020-08-21", "key_time_utc": "0600", "sat": "noaa-himawari8", "multi_seg": True, "kelompok": "pembanding", "buat_gif": False},
+    {"scene_id": "riau_2022-04-18_0600", "region": "riau", "date": "2022-04-18", "key_time_utc": "0600", "sat": "noaa-himawari8", "multi_seg": True, "kelompok": "pembanding", "buat_gif": False},
+    {"scene_id": "riau_2022-07-04_0300", "region": "riau", "date": "2022-07-04", "key_time_utc": "0300", "sat": "noaa-himawari8", "multi_seg": True, "kelompok": "pembanding", "buat_gif": False},
+    {"scene_id": "kalteng_2019-10-25_0500", "region": "kalteng", "date": "2019-10-25", "key_time_utc": "0500", "sat": "noaa-himawari8", "multi_seg": False, "kelompok": "pembanding", "buat_gif": False},
+    {"scene_id": "kalteng_2020-02-17_0400", "region": "kalteng", "date": "2020-02-17", "key_time_utc": "0400", "sat": "noaa-himawari8", "multi_seg": True, "kelompok": "pembanding", "buat_gif": False},
+]
 
 
 def hitung_persentil_latar(stack_ref: np.ndarray, persentil: float = 20.0, min_valid: int = 3) -> np.ndarray:
@@ -419,36 +442,346 @@ def simpan_quicklook_v2(
     return out_path
 
 
-def buat_animasi_rgb_gif(frames_rgb: Sequence[np.ndarray], out_gif: Path, duration_ms: int = 500) -> Path:
-    """Simpan 3-5 frame RGB berurutan menjadi GIF animasi ringan."""
+def buat_animasi_rgb_gif(
+    frames_rgb: Sequence[np.ndarray],
+    out_gif: Path,
+    duration_ms: int = 550,
+    labels: Optional[Sequence[str]] = None,
+) -> Path:
+    """Simpan 3-5 frame RGB berurutan menjadi GIF animasi ringan (dengan label UTC opsional)."""
     if not frames_rgb:
         raise ValueError("Daftar frame kosong")
-    imgs = [Image.fromarray(np.clip(fr * 255.0, 0, 255).astype(np.uint8)) for fr in frames_rgb]
+    imgs: List[Image.Image] = []
+    for idx, fr in enumerate(frames_rgb):
+        im = Image.fromarray(np.clip(fr * 255.0, 0, 255).astype(np.uint8))
+        if labels and idx < len(labels):
+            draw = ImageDraw.Draw(im)
+            txt = str(labels[idx])
+            draw.rectangle([6, 6, 6 + 8 * len(txt) + 12, 26], fill=(0, 0, 0))
+            draw.text((12, 10), txt, fill=(255, 255, 255))
+        imgs.append(im)
     out_gif.parent.mkdir(parents=True, exist_ok=True)
     imgs[0].save(out_gif, save_all=True, append_images=imgs[1:], duration=duration_ms, loop=0)
     return out_gif
 
 
+def periksa_ruang_disk_aman(path: Path, min_free_gib: float = MIN_FREE_D_GIB) -> float:
+    """Hentikan eksekusi bila ruang kosong mount data < min_free_gib GiB."""
+    cur = path if path.exists() else path.parent
+    while not cur.exists() and cur.parent != cur:
+        cur = cur.parent
+    free_gib = shutil.disk_usage(cur).free / (1024**3)
+    if free_gib < min_free_gib:
+        raise RuntimeError(
+            f"Pengaman disk terpicu: ruang kosong {cur} = {free_gib:.2f} GiB < batas {min_free_gib:.2f} GiB."
+        )
+    return free_gib
+
+
+def _resampel_band_lokal(
+    folder_raw: Path,
+    region: str,
+    hhmm: str,
+    band: int,
+    is_multi: bool,
+    label: str,
+) -> np.ndarray:
+    """Muat, kalibrasi, rektifikasi navigasi_ahi, dan resampel 1 band ke grid wilayah."""
+    g_info = KOTAK_GRID[region]
+    ltu, lsl, lob, lot = g_info["bbox"]
+    h, w = g_info["grid_shape"]
+    margin_n = 0.12 if (is_multi and region == "kalteng") else 0.50
+
+    _, _, info, plane, res = muat_satu_berkas_band((str(folder_raw), hhmm, band))
+    if info is None or plane is None:
+        raise FileNotFoundError(f"Band B{band:02d} {hhmm} tidak ditemukan di {folder_raw}")
+    box, sub = potong_lalo(info, plane, ltu + margin_n, lsl - 0.50, lob - 0.50, lot + 0.50)
+    l0_m, _, c0_m, _ = box
+    info_sub = dict(info)
+    info_sub["line0"] = float(info.get("line0") or 0.0) + l0_m
+    info_sub["coff"] = float(info["coff"]) - c0_m
+    info_sub["lines"], info_sub["cols"] = sub.shape
+    penjaga_grid_rektifikasi(info_sub, (h, w), (ltu, lsl, lob, lot), ambang_deg=1e-3, label=f"{label} B{band:02d}")
+    sub, _ = saring_sentinel(info_sub, sub)
+    if band in (1, 2, 3):
+        rad = sub.astype(np.float32) * float(info_sub["gain"]) + float(info_sub["off"])
+        c_prime = float(info_sub.get("c_prime", 0.0) or 0.0)
+        val = np.maximum(0.0, rad * c_prime).astype(np.float32)
+    else:
+        val = tb_ir(info_sub, sub).astype(np.float32)
+    metode_r = "area" if res == "R05" else "bilinear"
+    return resampel_ke_grid(info_sub, val, (ltu, lsl, lob, lot), (h, w), metode=metode_r).astype(np.float32)
+
+
+def _unduh_resampel_dan_hapus(
+    sat: str,
+    date_str: str,
+    hhmm: str,
+    region: str,
+    bands: Sequence[int],
+    is_multi: bool,
+    tmp_root: Path,
+    label: str,
+    min_free_gib: float = MIN_FREE_D_GIB,
+) -> Tuple[Dict[int, np.ndarray], int, float]:
+    """Unduh segmen minimum per band secara berurutan, resampel, lalu hapus .DAT.bz2 segera."""
+    periksa_ruang_disk_aman(tmp_root, min_free_gib)
+    seg_list = ("S0610",) if (is_multi and region == "kalteng") else ("S0510", "S0610")
+    t0 = time.perf_counter()
+    keys: List[str] = []
+    for attempt in range(3):
+        try:
+            keys = _daftar_objek_s3(sat, date_str, hhmm)
+            break
+        except Exception:
+            if attempt == 2:
+                raise
+            time.sleep(3.0 * (attempt + 1))
+    slot_dir = tmp_root / f"{label}_{date_str}_{hhmm}"
+    slot_dir.mkdir(parents=True, exist_ok=True)
+    out: Dict[int, np.ndarray] = {}
+    tot_bytes = 0
+    try:
+        for b in bands:
+            periksa_ruang_disk_aman(tmp_root, min_free_gib)
+            pilih = _pilih_objek_band_seg(keys, b, is_multi_seg=is_multi, seg_list=seg_list, prefer_r10_for_b03=not is_multi)
+            if not pilih:
+                raise FileNotFoundError(f"Band B{b:02d} {date_str} {hhmm} absen di {sat} (seg={seg_list})")
+            downloaded: List[Path] = []
+            try:
+                for k in pilih:
+                    dest = slot_dir / k.split("/")[-1]
+                    _, nb, _ = _unduh_satu_berkas((f"https://{sat}.s3.amazonaws.com/{k}", dest))
+                    tot_bytes += nb
+                    downloaded.append(dest)
+                out[b] = _resampel_band_lokal(slot_dir, region, hhmm, b, is_multi, label=f"{label}_{date_str}_{hhmm}")
+            finally:
+                for dp in downloaded:
+                    dp.unlink(missing_ok=True)
+    finally:
+        shutil.rmtree(slot_dir, ignore_errors=True)
+    return out, tot_bytes, time.perf_counter() - t0
+
+
+def _log_qlv2(log_path: Path, msg: str) -> None:
+    line = f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {msg}"
+    print(line, flush=True)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def proses_satu_adegan_streaming(
+    sc: Dict[str, Any],
+    out_dir: Path,
+    log_dir: Path,
+    tmp_root: Path,
+    firms_cache: Path,
+    half_window_days: int = 14,
+    bg_band: int = 1,
+    max_ref: float = 0.35,
+    gamma: float = 0.8,
+    min_free_gib: float = MIN_FREE_D_GIB,
+) -> Dict[str, Any]:
+    """Unduh streaming, simpan cache grid ringkas (resumable), buat PNG (dan GIF opsional)."""
+    sid = sc["scene_id"]
+    reg = sc["region"]
+    d_str = sc["date"]
+    kt = sc["key_time_utc"]
+    sat0 = sc["sat"]
+    is_multi0 = bool(sc.get("multi_seg", True))
+    g_info = KOTAK_GRID[reg]
+    bbox = g_info["bbox"]
+    dt_utc = datetime.strptime(f"{d_str} {kt}", "%Y-%m-%d %H%M").replace(tzinfo=timezone.utc)
+
+    log_path = log_dir / "progres_quicklook_v2.log"
+    meta_p = log_dir / f"meta_{sid}.json"
+    png_out = out_dir / f"quicklook_v2_{sid}.png"
+    gif_out = out_dir / f"anim_{sid}.gif"
+    want_gif = bool(sc.get("buat_gif", False))
+
+    if png_out.is_file() and meta_p.is_file() and ((not want_gif) or gif_out.is_file()):
+        _log_qlv2(log_path, f"SKIP {sid}: PNG{' + GIF' if want_gif else ''} & metadata sudah ada.")
+        return json.loads(meta_p.read_text(encoding="utf-8"))
+
+    t_start = time.perf_counter()
+    bytes_dl = 0
+    _log_qlv2(log_path, f"=== MULAI {sid} (reg={reg}, sat={sat0}, multi={is_multi0}, gif={want_gif}, free_D={periksa_ruang_disk_aman(out_dir, min_free_gib):.2f} GiB) ===")
+
+    # 1. t0 (B01, B02, B03, B07, B13, B14, B15)
+    t0_cache = out_dir / "cache_t0" / f"{sid}_t0.npz"
+    t0_cache.parent.mkdir(parents=True, exist_ok=True)
+    if t0_cache.is_file():
+        npz = np.load(t0_cache, allow_pickle=False)
+        bands_t0 = {f"B{b:02d}": npz[f"B{b:02d}"] for b in (1, 2, 3, 7, 13, 14, 15) if f"B{b:02d}" in npz}
+        _log_qlv2(log_path, f"  t0 cache ditemukan: {t0_cache.name}")
+    else:
+        got_t0, nb, dt_s = _unduh_resampel_dan_hapus(
+            sat0, d_str, kt, reg, (1, 2, 3, 7, 13, 14, 15), is_multi0, tmp_root, sid, min_free_gib,
+        )
+        bytes_dl += nb
+        bands_t0 = {f"B{b:02d}": arr for b, arr in got_t0.items()}
+        np.savez_compressed(t0_cache, **bands_t0)
+        _log_qlv2(log_path, f"  t0 selesai: {nb/1e6:.1f} MB dalam {dt_s:.1f}s ({nb/1e6/max(dt_s,1e-6):.2f} MB/s)")
+
+    # 2. Latar +-half_window_days (B01 saja, jam UTC sama, streaming + cache grid)
+    bg_dir = out_dir / "cache_latar" / f"B{bg_band:02d}" / reg
+    bg_dir.mkdir(parents=True, exist_ok=True)
+    d0 = date.fromisoformat(d_str)
+    bg_arrays: List[np.ndarray] = []
+    bg_ok = 0
+    bg_miss = 0
+    bg_sat_set = set()
+    for off in range(-half_window_days, half_window_days + 1):
+        if off == 0:
+            continue
+        dd = d0 + timedelta(days=off)
+        dd_str = dd.isoformat()
+        dd_sat = "noaa-himawari9" if dd >= H9_HANDOVER_DATE else "noaa-himawari8"
+        dd_multi = dd.year >= 2020
+        bg_fp = bg_dir / f"{dd_sat}_{dd_str}_{kt}_B{bg_band:02d}.npy"
+        if bg_fp.is_file():
+            bg_arrays.append(np.load(bg_fp, allow_pickle=False))
+            bg_ok += 1
+            bg_sat_set.add(dd_sat)
+            continue
+        try:
+            got_bg, nb, dt_s = _unduh_resampel_dan_hapus(
+                dd_sat, dd_str, kt, reg, (bg_band,), dd_multi, tmp_root, f"bg_{sid}", min_free_gib,
+            )
+            bytes_dl += nb
+            arr = got_bg[bg_band]
+            np.save(bg_fp, arr)
+            bg_arrays.append(arr)
+            bg_ok += 1
+            bg_sat_set.add(dd_sat)
+            _log_qlv2(log_path, f"    latar {dd_str} {kt} ({dd_sat}): {nb/1e6:.1f} MB / {dt_s:.1f}s [{bg_ok}/{2*half_window_days}]")
+        except FileNotFoundError as exc:
+            bg_miss += 1
+            _log_qlv2(log_path, f"    latar {dd_str} {kt} dilewati (tidak ada di S3): {exc}")
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            bg_miss += 1
+            _log_qlv2(log_path, f"    latar {dd_str} {kt} galat dilewati: {type(exc).__name__}: {exc}")
+
+    bg_lbl = f"B{bg_band:02d}"
+    if len(bg_arrays) >= 3:
+        latar_p20 = hitung_persentil_latar(np.stack(bg_arrays, axis=0), persentil=20.0, min_valid=3)
+        anomali = hitung_anomali_latar(bands_t0[bg_lbl], latar_p20)
+    else:
+        anomali = np.full_like(bands_t0[bg_lbl], np.nan, dtype=np.float32)
+
+    # 3. FIRMS +-3 jam dari cache lokal (tanpa baca .env)
+    firms_pts = muat_firms_jendela_lokal(firms_cache, reg, dt_utc, bbox, setengah_jam=3.0)
+    firms_src = ",".join(sorted({p["sumber"] for p in firms_pts})) if firms_pts else ""
+
+    # 4. Render PNG quicklook v2 segera
+    glint_min = hitung_sudut_glint_min_laut(dt_utc, bbox)
+    simpan_quicklook_v2(
+        sid, reg, dt_utc, bbox, bands_t0, anomali, bg_lbl, half_window_days,
+        firms_pts, png_out, max_ref=max_ref, gamma=gamma, firms_sumber_label=firms_src,
+    )
+    _log_qlv2(log_path, f"  PNG disimpan: {png_out} ({png_out.stat().st_size} B, n_bg={bg_ok}, miss={bg_miss}, n_firms={len(firms_pts)}, glint_min={glint_min:.1f} deg)")
+
+    # 5. GIF opsional 5 frame (+-1 jam, kadens 30 mnt pada slot 10 mnt)
+    gif_frames_meta: List[str] = []
+    if want_gif:
+        offsets_min = (-60, -30, 0, 30, 60)
+        gif_dir = out_dir / "cache_gif" / sid
+        gif_dir.mkdir(parents=True, exist_ok=True)
+        frames_rgb: List[np.ndarray] = []
+        frame_labels: List[str] = []
+        for om in offsets_min:
+            ft = dt_utc + timedelta(minutes=om)
+            f_dstr = ft.strftime("%Y-%m-%d")
+            f_hhmm = ft.strftime("%H%M")
+            gif_frames_meta.append(ft.strftime("%Y-%m-%d %H:%M UTC"))
+            frame_labels.append(ft.strftime("%Y-%m-%d %H:%M UTC"))
+            if om == 0:
+                frames_rgb.append(buat_rgb_tetap(bands_t0["B01"], bands_t0["B02"], bands_t0["B03"], max_ref=max_ref, gamma=gamma))
+                continue
+            f_cache = gif_dir / f"{f_dstr}_{f_hhmm}_rgb.npy"
+            if f_cache.is_file():
+                frames_rgb.append(np.load(f_cache, allow_pickle=False))
+                continue
+            got_f, nb, dt_s = _unduh_resampel_dan_hapus(
+                sat0, f_dstr, f_hhmm, reg, (1, 2, 3), is_multi0, tmp_root, f"gif_{sid}", min_free_gib,
+            )
+            bytes_dl += nb
+            rgb_f = buat_rgb_tetap(got_f[1], got_f[2], got_f[3], max_ref=max_ref, gamma=gamma)
+            np.save(f_cache, rgb_f)
+            frames_rgb.append(rgb_f)
+            _log_qlv2(log_path, f"    GIF frame {f_hhmm} UTC: {nb/1e6:.1f} MB / {dt_s:.1f}s")
+        buat_animasi_rgb_gif(frames_rgb, gif_out, duration_ms=550, labels=frame_labels)
+        _log_qlv2(log_path, f"  GIF disimpan: {gif_out} ({gif_out.stat().st_size} B)")
+
+    dt_tot = time.perf_counter() - t_start
+    meta = {
+        "scene_id": sid,
+        "region": reg,
+        "kelompok": sc.get("kelompok"),
+        "waktu_utc": dt_utc.isoformat(),
+        "sat_t0": sat0,
+        "sat_latar": sorted(bg_sat_set),
+        "bg_band": bg_lbl,
+        "half_window_days": half_window_days,
+        "bg_ok": bg_ok,
+        "bg_missing": bg_miss,
+        "n_firms_pm3h": len(firms_pts),
+        "firms_sumber": firms_src,
+        "glint_min_deg": round(glint_min, 2),
+        "b13_cold_pct": round(100.0 * float(np.mean(np.isfinite(bands_t0["B13"]) & (bands_t0["B13"] < 265.0))), 2),
+        "btd_gt20_pct": round(100.0 * float(np.mean(np.isfinite(bands_t0["B07"] - bands_t0["B13"]) & ((bands_t0["B07"] - bands_t0["B13"]) > 20.0))), 2),
+        "anom_p50": round(float(np.nanmedian(anomali)), 4) if np.any(np.isfinite(anomali)) else None,
+        "anom_p95": round(float(np.nanpercentile(anomali, 95)), 4) if np.any(np.isfinite(anomali)) else None,
+        "bytes_downloaded_this_run": bytes_dl,
+        "elapsed_sec": round(dt_tot, 1),
+        "speed_mb_s": round(bytes_dl / 1e6 / max(dt_tot, 1e-6), 3),
+        "png_path": str(png_out),
+        "png_bytes": png_out.stat().st_size,
+        "gif_path": str(gif_out) if want_gif and gif_out.is_file() else None,
+        "gif_bytes": gif_out.stat().st_size if want_gif and gif_out.is_file() else None,
+        "gif_frames_utc": gif_frames_meta if want_gif else [],
+        "free_d_gib_after": round(shutil.disk_usage(out_dir).free / (1024**3), 2),
+    }
+    meta_p.parent.mkdir(parents=True, exist_ok=True)
+    meta_p.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    _log_qlv2(log_path, f"=== SELESAI {sid}: {bytes_dl/1e6:.1f} MB, {dt_tot:.1f}s ({meta['speed_mb_s']:.3f} MB/s), free_D={meta['free_d_gib_after']:.2f} GiB ===")
+    return meta
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Quicklook v2 buta (mode --estimasi tidak mengunduh apa pun).")
     parser.add_argument("--daftar-json", default=str(REPO_ROOT / "config" / "split_s1" / "latih_val_v1.json"))
+    parser.add_argument("--pilot-v2", action="store_true", help="Gunakan daftar tetap 11 adegan pilot quicklook v2 yang disetujui.")
     parser.add_argument("--estimasi", action="store_true", help="Hanya hitung biaya unduh tanpa mengunduh.")
     parser.add_argument("--half-window", type=int, default=14)
     parser.add_argument("--stride", type=int, default=1)
-    parser.add_argument("--bg-band", choices=["b01_b03", "b03", "b01"], default="b01_b03")
+    parser.add_argument("--bg-band", choices=["b01_b03", "b03", "b01"], default="b01")
     parser.add_argument("--tanpa-cache-bersama", action="store_true")
     parser.add_argument("--throughput-mbs", type=float, default=0.65)
     parser.add_argument("--max-ref", type=float, default=0.35)
     parser.add_argument("--gamma", type=float, default=0.8)
+    parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--out", default=str(DEFAULT_OUT_DIR))
+    parser.add_argument("--log-dir", default=str(DEFAULT_LOG_DIR))
+    parser.add_argument("--raw-tmp", default=str(DEFAULT_TMP_RAW))
     parser.add_argument("--firms-cache", default=str(DEFAULT_FIRMS_CACHE))
-    parser.add_argument("--unduh", action="store_true", help="Flag eksplisit wajib sebelum mengunduh dari AWS S3.")
+    parser.add_argument("--min-free-d-gib", type=float, default=MIN_FREE_D_GIB)
+    parser.add_argument("--unduh", action="store_true", help="Flag eksplisit wajib untuk streaming AWS S3.")
     args = parser.parse_args()
 
-    if args.estimasi or not args.unduh:
+    if args.pilot_v2:
+        scenes = list(PILOT_V2_SCENES)
+    else:
         data = json.loads(Path(args.daftar_json).read_text(encoding="utf-8"))
         scenes = data.get("adegan", data if isinstance(data, list) else [])
-        bg_b = (1, 3) if args.bg_band == "b01_b03" else ((3,) if args.bg_band == "b03" else (1,))
+    if args.limit > 0:
+        scenes = scenes[:args.limit]
+
+    bg_b = (1, 3) if args.bg_band == "b01_b03" else ((3,) if args.bg_band == "b03" else (1,))
+    if args.estimasi or not args.unduh:
         est = estimasi_biaya_latar(
             scenes,
             half_window_days=args.half_window,
@@ -461,10 +794,30 @@ def main() -> int:
         print(json.dumps(est, indent=2, ensure_ascii=False))
         return 0
 
-    raise SystemExit(
-        "Pengunduhan jaringan (--unduh) belum diaktifkan pada tahap estimasi ini. "
-        "Tunggu persetujuan biaya pengguna sebelum menambahkan langkah streaming AWS S3."
-    )
+    if len(bg_b) != 1:
+        raise SystemExit("Mode --unduh streaming saat ini mendukung satu band latar (--bg-band b01 atau b03).")
+
+    out_dir = Path(args.out)
+    log_dir = Path(args.log_dir)
+    tmp_root = Path(args.raw_tmp)
+    firms_cache = Path(args.firms_cache)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    log_dir.mkdir(parents=True, exist_ok=True)
+
+    metas = []
+    for sc in scenes:
+        meta = proses_satu_adegan_streaming(
+            sc, out_dir=out_dir, log_dir=log_dir, tmp_root=tmp_root,
+            firms_cache=firms_cache, half_window_days=args.half_window,
+            bg_band=bg_b[0], max_ref=args.max_ref, gamma=args.gamma,
+            min_free_gib=args.min_free_d_gib,
+        )
+        metas.append(meta)
+        (log_dir / "ringkasan_pilot_v2.json").write_text(
+            json.dumps({"selesai": len(metas), "target": len(scenes), "adegan": metas}, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    return 0
 
 
 if __name__ == "__main__":
