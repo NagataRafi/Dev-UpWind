@@ -265,6 +265,19 @@ def muat_firms_jendela_lokal(
             continue
         for fp in sorted(reg_dir.glob("*.csv")):
             nm = fp.name
+            m_date = re.search(r"(\d{4}-\d{2}-\d{2})", nm)
+            if m_date:
+                try:
+                    fd = date.fromisoformat(m_date.group(1))
+                except ValueError:
+                    fd = None
+                if fd is not None:
+                    m_span = re.search(r"_(\d+)d\.csv$", nm)
+                    span_days = int(m_span.group(1)) if m_span else 1
+                    fd_end = fd + timedelta(days=max(span_days, 1) - 1)
+                    if fd <= t_max.date() and fd_end >= t_min.date():
+                        csv_files.append(fp)
+                    continue
             if any(m in nm for m in months) or any(d in nm for d in dates):
                 csv_files.append(fp)
 
