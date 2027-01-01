@@ -940,7 +940,15 @@ def _unduh_resampel_dan_hapus(
             try:
                 for k in pilih:
                     dest = slot_dir / k.split("/")[-1]
-                    _, nb, _ = _unduh_satu_berkas((f"https://{sat}.s3.amazonaws.com/{k}", dest))
+                    nb = 0
+                    for dl_try in range(3):
+                        try:
+                            _, nb, _ = _unduh_satu_berkas((f"https://{sat}.s3.amazonaws.com/{k}", dest))
+                            break
+                        except Exception:
+                            if dl_try == 2:
+                                raise
+                            time.sleep(5.0 * (dl_try + 1))
                     tot_bytes += nb
                     downloaded.append(dest)
                 out[b] = _resampel_band_lokal(slot_dir, region, hhmm, b, is_multi, label=f"{label}_{date_str}_{hhmm}")
