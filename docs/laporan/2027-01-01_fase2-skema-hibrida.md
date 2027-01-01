@@ -59,3 +59,23 @@
   1. `siapkan_uji_blind_50.py` saat ini baru mengisi **`25/50`** untuk `penanda_A` dan **`26/50`** gabungan `R1–R5` (`riau_2022-08-27_0400` kebetulan selesai di tengah pembangunan `R1–R5`); jalankan ulang `siapkan_uji_blind_50.py` begitu `Batch (d)` selesai untuk melengkapi **`50/50`** (tanpa menimpa GeoJSON yang sudah diedit).
   2. Pada `uji_blind_50`, adegan `gel1` sisa (`16` adegan) memakai PNG+`.pgw`/`.prj` dari `anotasi_uji_gel1`, sedangkan adegan dengan `cache_t0` memakai GeoTIFF `EPSG:4326` (keduanya *georeferenced* identik di `EPSG:4326`).
   3. **`Batch (d)` dan `(e)` belum tuntas seluruhnya** karena total waktu unduh streaming di laptop1 adalah `~14–22 jam`; `Batch (d)` sedang berjalan aktif di latar belakang (`task-1230`).
+
+---
+
+## 5. Pembaruan Batch (d) Tuntas & Paket Uji Blind `50/50` Lengkap (`2027-01-01 23:46 WIB`)
+
+- **`Batch (d)` (`uji 26–50`, HANYA lapisan tanpa usulan agen) TUNTAS `25/25`:**
+  - Total unduhan gabungan (sesi 1 `1–6` pra-retry + sesi 2 `7–25` dengan *retry* 3× pada `_unduh_satu_berkas`, komit `337ffd3`): **`5.167.135.876 B` (`5,167 GB`)** dalam **`11.610,0 dtk` (`3,23 jam`, rerata `0,445 MB/dtk`)** — terdiri dari `9` `v2b` (`3,777 GB`) dan `16` ringan (`1,390 GB`).
+  - `bg_miss > 0`: `kalteng_2022-09-07_0800` (`26/28`, `miss=2`) dan `kalteng_2023-07-18_0200` (`27/28`, `miss=1`).
+  - `tmp_raw_agen` kosong; `uji_TERSEGEL\` tetap **`25` adegan `gel1`** (tanpa usulan untuk `26–50`).
+- **Paket *blind* `D:\upwind_data\anotasi_uji_blind_50\` LENGKAP (`belum_siap=0`):**
+  - `penanda_A` (Nagata): **`50/50`** (`856` berkas, `277,53 MB`, `351` *maplayer*, `qgs OK`).
+  - `penanda_R1`: **`10/10`** (`179` berkas, `49,87 MB`, `72` *maplayer*, `qgs OK`).
+  - `penanda_R2`: **`10/10`** (`161` berkas, `43,03 MB`, `66` *maplayer*, `qgs OK`).
+  - `penanda_R3`: **`10/10`** (`179` berkas, `66,78 MB`, `72` *maplayer*, `qgs OK`).
+  - `penanda_R4`: **`10/10`** (`161` berkas, `50,58 MB`, `66` *maplayer*, `qgs OK`).
+  - `penanda_R5`: **`10/10`** (`188` berkas, `67,28 MB`, `75` *maplayer*, `qgs OK`).
+  - **Total audit:** **`1.724` berkas, `555.080.537 B` (`555,08 MB`), `broken_refs = 0`, `leaks = []` (`0` kebocoran kata `"asap"`, FIRMS, strata, atau usulan agen).**
+  - **SHA-256 `tabel_penugasan_rahasia.json` terbaru** (`seed=20270101` sama, `dibuat_pada` diperbarui saat dibangun ulang): `a30817394b9236210e142adaefa34529f43758ebb07c03f26196bc3e28f76e30`.
+- **Status `Batch (e)` (`latih_val` sisa, `69` adegan):** sedang berjalan di latar belakang (`task-1280`: `3/69` selesai, `D:` kosong **`8,52 GiB`**, pengaman `< 3,0 GiB` aktif).
+- **Hash 3 berkas terkunci (identik `2027-01-01 23:46 WIB`):** `uji_v1.json` (`aef42a02...58c7`), `latih_val_v1.json` (`35592fa9...f051`), `segmentasi_protokol.json` (`be7f0781...ed7fc`).
