@@ -197,17 +197,141 @@ def banding_n_peninjau(
     }
 
 
+def banding_uji_blind_50(
+    paket_uji_root: Path,
+    tabel_penugasan_json: Path,
+    agen_tersegel_dir: Optional[Path],
+    scene_region_map: Dict[str, str],
+) -> Dict[str, Any]:
+    """Evaluasi pasca-anotasi set uji blind 50 (manusia A vs R, agen vs manusia, & FP negatif).
+
+    Catatan: usulan agen tersegel (25 adegan gel1) HANYA dibaca di sini setelah anotasi
+    manusia selesai, tidak pernah dipakai sebagai label set uji.
+    """
+    tbl = json.loads(tabel_penugasan_json.read_text(encoding="utf-8"))
+    rekan_map: Dict[str, List[str]] = tbl["rekan"]
+    scene_to_rekan: Dict[str, str] = {sid: r for r, sids in rekan_map.items() for sid in sids}
+
+    baris: List[Dict[str, Any]] = []
+    ar_ious: List[float] = []
+    ar_kappas: List[float] = []
+    ag_a_ious: List[float] = []
+    ag_a_kappas: List[float] = []
+    ag_fp_neg: List[Dict[str, Any]] = []
+    r_fp_neg: List[Dict[str, Any]] = []
+
+    for sid, reg in sorted(scene_region_map.items()):
+        rekan = scene_to_rekan.get(sid)
+        pa = paket_uji_root / "penanda_A" / sid / f"anotasi_{sid}.geojson"
+        pr = (paket_uji_root / f"penanda_{rekan}" / sid / f"anotasi_{sid}.geojson") if rekan else None
+        if not pa.is_file() or pr is None or not pr.is_file():
+            continue
+        aj, aty = raster_agen(pa, reg)
+        rj, rty = raster_agen(pr, reg)
+        n_grid = int(aj.size)
+
+        iou_ar_i = _iou(aj, rj)
+        iou_ar_ii = _iou(aj | aty, rj | rty)
+        kap_ar = _kappa_kecuali_tidak_yakin(aj, aty, rj, rty)
+        if iou_ar_i is not None:
+            ar_ious.append(iou_ar_i)
+        if kap_ar is not None:
+            ar_kappas.append(kap_ar)
+
+        # Negatif menurut A (0 px jelas & 0 px tidak_yakin): hitung luas FP rekan R terhadap A
+        is_neg_a = (int(np.sum(aj)) == 0 and int(np.sum(aty)) == 0)
+        is_neg_ar = is_neg_a and (int(np.sum(rj)) == 0 and int(np.sum(rty)) == 0)
+        r_fp_px = int(np.sum(rj & (~aj) & (~aty))) if is_neg_a else None
+        if is_neg_a and r_fp_px is not None:
+            r_fp_neg.append({"scene_id": sid, "rekan": rekan, "fp_px": r_fp_px, "fp_pct_grid": round(100.0 * r_fp_px / n_grid, 3)})
+
+        ag_info = None
+        if agen_tersegel_dir is not None:
+            ag_p = agen_tersegel_dir / sid / f"anotasi_agen_{sid}.geojson"
+            if ag_p.is_file():
+                gj, gty = raster_agen(ag_p, reg)
+                iu_ga = _iou(gj, aj)
+                iu_gr = _iou(gj, rj)
+                kp_ga = _kappa_kecuali_tidak_yakin(gj, gty, aj, aty)
+                if iu_ga is not None:
+                    ag_a_ious.append(iu_ga)
+                if kp_ga is not None:
+                    ag_a_kappas.append(kp_ga)
+                ag_fp_px = int(np.sum(gj)) if is_neg_ar else None
+                ag_fp_ty_px = int(np.sum(gj | gty)) if is_neg_ar else None
+                if is_neg_ar and ag_fp_px is not None:
+                    ag_fp_neg.append({
+                        "scene_id": sid,
+                        "fp_jelas_px": ag_fp_px,
+                        "fp_jelas_pct_grid": round(100.0 * ag_fp_px / n_grid, 3),
+                        "fp_union_ty_px": ag_fp_ty_px,
+                    })
+                ag_info = {
+                    "iou_i_agen_vs_A": round(iu_ga, 4) if iu_ga is not None else None,
+                    "iou_i_agen_vs_R": round(iu_gr, 4) if iu_gr is not None else None,
+                    "kappa_agen_vs_A": round(kp_ga, 4) if kp_ga is not None else None,
+                    "fp_jelas_px_pada_negatif_AR": ag_fp_px,
+                }
+
+        baris.append({
+            "scene_id": sid,
+            "region": reg,
+            "rekan": rekan,
+            "px_A_jelas": int(np.sum(aj)),
+            "px_A_ty": int(np.sum(aty)),
+            "px_R_jelas": int(np.sum(rj)),
+            "px_R_ty": int(np.sum(rty)),
+            "iou_i_A_vs_R": round(iou_ar_i, 4) if iou_ar_i is not None else None,
+            "iou_ii_A_vs_R": round(iou_ar_ii, 4) if iou_ar_ii is not None else None,
+            "kappa_A_vs_R": round(kap_ar, 4) if kap_ar is not None else None,
+            "fp_R_vs_A_negatif_px": r_fp_px,
+            "agen_tersegel": ag_info,
+        })
+
+    def _m(v: List[float]) -> Optional[float]:
+        return round(float(np.mean(v)), 4) if v else None
+
+    return {
+        "mode": "evaluasi_uji_blind_50_independen",
+        "n_adegan_berpasangan": len(baris),
+        "ringkasan": {
+            "rerata_iou_i_manusia_A_vs_R": _m(ar_ious),
+            "rerata_kappa_manusia_A_vs_R": _m(ar_kappas),
+            "rerata_iou_i_agen_vs_A": _m(ag_a_ious),
+            "rerata_kappa_agen_vs_A": _m(ag_a_kappas),
+            "n_negatif_A_cek_FP_R": len(r_fp_neg),
+            "n_negatif_AR_cek_FP_agen": len(ag_fp_neg),
+        },
+        "fp_R_pada_negatif_A": r_fp_neg,
+        "fp_agen_pada_negatif_AR": ag_fp_neg,
+        "per_adegan": baris,
+        "catatan": "Anotasi manusia A dan R1..R5 dikerjakan independen dari nol tanpa usulan agen; usulan agen tersegel hanya dibandingkan pasca-anotasi dan tidak dipakai sebagai label uji.",
+    }
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Hitung metrik validasi N peninjau terhadap usulan agen.")
-    parser.add_argument("--agen-dir", required=True)
-    parser.add_argument("--validasi-dir", required=True)
+    parser = argparse.ArgumentParser(description="Hitung metrik validasi N peninjau atau uji blind 50.")
+    parser.add_argument("--mode", choices=["latih_val", "uji_blind_50"], default="latih_val")
+    parser.add_argument("--agen-dir", default="")
+    parser.add_argument("--validasi-dir", default="")
+    parser.add_argument("--paket-uji", default="")
+    parser.add_argument("--tabel-penugasan", default="")
+    parser.add_argument("--agen-tersegel-dir", default="")
     parser.add_argument("--peninjau", nargs="+", default=["R1", "R2"])
     parser.add_argument("--daftar-json", required=True)
     parser.add_argument("--out-json", default="")
     args = parser.parse_args()
     items = json.loads(Path(args.daftar_json).read_text(encoding="utf-8")).get("adegan", [])
     rmap = {x["scene_id"]: x["region"] for x in items}
-    res = banding_n_peninjau(Path(args.agen_dir), Path(args.validasi_dir), args.peninjau, rmap)
+    if args.mode == "uji_blind_50":
+        res = banding_uji_blind_50(
+            Path(args.paket_uji),
+            Path(args.tabel_penugasan),
+            Path(args.agen_tersegel_dir) if args.agen_tersegel_dir else None,
+            rmap,
+        )
+    else:
+        res = banding_n_peninjau(Path(args.agen_dir), Path(args.validasi_dir), args.peninjau, rmap)
     if args.out_json:
         Path(args.out_json).write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(res, indent=2, ensure_ascii=False))
