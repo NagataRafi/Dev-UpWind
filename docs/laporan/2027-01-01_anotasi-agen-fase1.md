@@ -88,5 +88,21 @@ Laju acuan terukur aktual laptop1 = **`0,312 MB/dtk`** (pembanding `0,65 MB/dtk`
 1. **Pengungkapan pra-beku `dataset_g2_v3/manifest.json`:** saat memeriksa skema `dataset_g2_v3/fisik/`, isi `manifest.json` sempat tercetak dan memuat angka agregat `statistik_label_mosaik` (`asap_pasti_px` / `ragu_px` / `is_positif`). Berkas label `.npz` maupun GeoJSON manusia **tidak dibuka** sampai seluruh 3 usulan agen Pilot Gratis dibekukan dan di-hash.
 2. **Bentuk poligon semi-manual (ROI visual + kontur non-awan):** agen tidak menggambar simpul dengan tetikus di QGIS, melainkan menentukan kotak ROI secara visual lalu mengekstrak kontur bebas awan dingin/BTD (dan *overlay* dicek ulang). Pada `kalteng_2023-10-02` dan `kalteng_2019-09-24`, tepi kotak ROI masih memotong sebagian kabut tepi yang samar.
 3. **Keterbatasan komposit pada Batch (c) (`quicklook_blind_s1`):** adegan `gel1` sisa dinilai memakai *panel ringan* tanpa anomali latar `B01` sehingga kepulan sangat tipis di bawah kumulus pecah mungkin terlewat.
-4. **Progres Batch (b)/(d)/(e):** total unduhan `29,48 GB < 60 GB`, tetapi laju aktual `~0,312 MB/dtk` membuat `Batch (b)` `6` adegan butuh `~2–4,4 jam` (sedang berjalan di `task-1119`), dan `(d)+(e)` butuh `~22 jam`. Penghentian otomatis `D: < 3,0 GiB` aktif (`D:` saat ini `10,25 GiB`).
+4. **Progres Batch (b)/(d)/(e):** total unduhan `29,48 GB < 60 GB`; Batch **(b)** sudah tuntas (`6` adegan baru = `3,76 GB`, `2,15 jam`, **`0,485 MB/dtk`**; `tmp_raw_agen` kosong, `D:` kosong **`10,03 GiB`**). Batch **(d)** (`5,74 GB`, `~3,3 jam @ 0,485 MB/dtk` / `~5,1 jam @ 0,312 MB/dtk`) dan **(e)** (`19,01 GB`, `~10,9 jam @ 0,485 MB/dtk` / `~16,9 jam @ 0,312 MB/dtk`) menunggu kelanjutan eksekusi.
 5. **Penyimpangan terhadap `v1`/`v2`:** dijelaskan tegas pada Bagian 1 dan `docs/PROTOKOL_ANOTASI_v2.1.md`.
+
+---
+
+## 7. Pembaruan Batch (b) Selesai (`2027-01-01 17:43 WIB`)
+
+- **Unduhan streaming `Batch (b)` tuntas (`exit 0`):** `6` adegan (`#2, 9, 16, 17, 18, 25`) = **`3.760.708.900 B` (`3,761 GB`)** dalam **`7.747,8 dtk` (`2,15 jam`, rerata `0,485 MB/dtk`)**, `tmp_raw_agen` kosong, `D:` kosong **`10,031 GiB`**. Rincian per adegan:
+  - `riau_2019-08-24_0800`: `bg=28/28`, `1.778,8 MB` / `3.076,1 s` → **`ambigu`** (`keyakinan=2/5`, semburat kabut tipis bercampur kumulus pecah di Riau tengah-timur; GeoJSON kosong untuk ditinjau manusia).
+  - `kalteng_2020-10-30_0600`: `bg=27/28`, `314,9 MB` / `595,9 s` → **`tidak_ada_asap`** (`3/5`; massa terang selatan seluruhnya bermasker awan dingin/`BTD>20K`).
+  - `kalteng_2021-09-07_0600`: `bg=28/28`, `336,1 MB` / `603,9 s` → **`tidak_ada_asap`** (`4/5`).
+  - `kalteng_2021-09-28_0800`: `bg=28/28`, `249,5 MB` / `578,8 s` → **`tidak_ada_asap`** (`4/5`).
+  - `riau_2021-10-15_0400`: `bg=27/28`, `727,9 MB` / `2.018,7 s` → **`tidak_ada_asap`** (`4/5`).
+  - `kalteng_2022-08-11_0400`: `bg=26/28` (`miss=2`), `353,5 MB` / `874,4 s` → **`tidak_ada_asap`** (`4/5`).
+- **Total beku sekarang = `34` adegan** (`Pilot Gratis 3/3` + `Batch a 6/6` + `Batch b 9/9` + `Batch c 16/16` = **seluruh `25/25` adegan `gel1` selesai disegel**).
+- **Manifest `uji_TERSEGEL\manifest_sha256_append_only.jsonl` terbaru (`n=25`):** `1d4c549e6ee38d2e4f1368243fec494cfec31c6fc9952e04829c3d69363ca9be`.
+- **Hash 3 berkas terkunci (identik `2027-01-01 17:43 WIB`):** `uji_v1.json` (`aef42a02...58c7`), `latih_val_v1.json` (`35592fa9...f051`), `segmentasi_protokol.json` (`be7f0781...ed7fc`).
+- **Catatan batas metode:** hasil inspeksi visual agen pada `25` adegan `gel1` menghasilkan `0` `ada_asap`, `2` `ambigu`, `23` `tidak_ada_asap`. Mengingat `IoU(i)` agen pada Pilot Gratis hanya `0,17–0,34` dan banyaknya tutupan kumulus pecah/awan dingin pada `gel1`, angka ini **bukan** bukti ketiadaan asap — peninjauan manusia tetap wajib.
