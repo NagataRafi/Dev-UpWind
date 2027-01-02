@@ -936,17 +936,31 @@ def _unduh_resampel_dan_hapus(
             pilih = _pilih_objek_band_seg(keys, b, is_multi_seg=is_multi, seg_list=seg_list, prefer_r10_for_b03=not is_multi)
             if not pilih:
                 raise FileNotFoundError(f"Band B{b:02d} {date_str} {hhmm} absen di {sat} (seg={seg_list})")
-            downloaded: List[Path] = []
-            try:
-                for k in pilih:
-                    dest = slot_dir / k.split("/")[-1]
-                    _, nb, _ = _unduh_satu_berkas((f"https://{sat}.s3.amazonaws.com/{k}", dest))
-                    tot_bytes += nb
-                    downloaded.append(dest)
-                out[b] = _resampel_band_lokal(slot_dir, region, hhmm, b, is_multi, label=f"{label}_{date_str}_{hhmm}")
-            finally:
-                for dp in downloaded:
-                    dp.unlink(missing_ok=True)
+            for b_try in range(3):
+                downloaded = []
+                try:
+                    for k in pilih:
+                        dest = slot_dir / k.split("/")[-1]
+                        nb = 0
+                        for dl_try in range(3):
+                            try:
+                                _, nb, _ = _unduh_satu_berkas((f"https://{sat}.s3.amazonaws.com/{k}", dest))
+                                break
+                            except Exception:
+                                if dl_try == 2:
+                                    raise
+                                time.sleep(5.0 * (dl_try + 1))
+                        tot_bytes += nb
+                        downloaded.append(dest)
+                    out[b] = _resampel_band_lokal(slot_dir, region, hhmm, b, is_multi, label=f"{label}_{date_str}_{hhmm}")
+                    break
+                except (ValueError, OSError):
+                    if b_try == 2:
+                        raise
+                    time.sleep(5.0 * (b_try + 1))
+                finally:
+                    for dp in downloaded:
+                        dp.unlink(missing_ok=True)
     finally:
         shutil.rmtree(slot_dir, ignore_errors=True)
     return out, tot_bytes, time.perf_counter() - t0
